@@ -14,12 +14,15 @@ public sealed class GameArt : Panel
     private readonly Game _game;
     private readonly int _decode;
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, Transitions = [Ui.Number(OpacityProperty, 250)] };
+    private readonly string? _source;
     private bool _wanted;
 
-    public GameArt(Game game, double width, double height, int decode)
+    /// <param name="wide">Querformat mit dem Hintergrundbild und dem Titel darüber.</param>
+    public GameArt(Game game, double width, double height, int decode, bool wide = false)
     {
         _game = game;
         _decode = decode;
+        _source = wide ? game.HeroImage : game.CoverImage;
         ClipToBounds = true;
         var (a, b, c) = Colors(game);
         Background = new LinearGradientBrush
@@ -45,8 +48,18 @@ public sealed class GameArt : Panel
         title.MaxLines = 4;
         title.VerticalAlignment = VerticalAlignment.Bottom;
         title.Margin = new Thickness(13, 10);
-        Children.Add(new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = 190, Height = 190 * height / width, Child = title } });
+        var label = new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = wide ? 330 : 190, Height = (wide ? 330 : 190) * height / width, Child = title } };
+        if (!wide) { Children.Add(label); Children.Add(_image); return; }
         Children.Add(_image);
+        Children.Add(new Panel
+        {
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0.45, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#C0000000"), 1) }
+            }
+        });
+        Children.Add(label);
     }
 
     public static (Color, Color, Color) Colors(Game game)
@@ -64,7 +77,7 @@ public sealed class GameArt : Panel
         if (_wanted == on) return;
         _wanted = on;
         if (!on) { _image.Source = null; _image.Opacity = 0; return; }
-        var bitmap = _game.Cover is { } cover ? await Images.Load(cover, _decode) : null;
+        var bitmap = _source is { } cover ? await Images.Load(cover, _decode) : null;
         var icon = bitmap is null && _game.IconExe is { } exe ? await Images.Load("icon:" + exe, 256) : null;
         if (!_wanted || (bitmap ?? icon) is not { } image) return;
         _image.Source = image;
@@ -85,7 +98,7 @@ public sealed class GameTile : NavItem
     private readonly bool _grow;
 
     /// <param name="grow">Kachel zoomt beim Anwählen. Reihen mit wachsenden Kacheln (Shelf) regeln die Größe selbst.</param>
-    public GameTile(Skin skin, Game? game, double width, double height, bool grow, Control? content = null)
+    public GameTile(Skin skin, Game? game, double width, double height, bool grow, Control? content = null, bool wide = false, double? radius = null)
     {
         _skin = skin;
         _grow = grow;
@@ -95,8 +108,9 @@ public sealed class GameTile : NavItem
         var ring = skin.Layout == HomeLayout.Center ? 5 : 4;
         BorderThickness = new Thickness(ring);
         Padding = new Thickness(ring);
-        CornerRadius = new CornerRadius(skin.Radius + ring * 2);
-        Art = game is null ? null : new GameArt(game, width, height, height > width ? 300 : 420);
+        var r = radius ?? skin.Radius;
+        CornerRadius = new CornerRadius(r + ring * 2);
+        Art = game is null ? null : new GameArt(game, width, height, wide ? 480 : height > width ? 300 : 420, wide);
         var inner = new Panel { Children = { (Control?)Art ?? content! } };
         if (game?.Favorite == true)
             inner.Children.Add(new Border
@@ -104,14 +118,42 @@ public sealed class GameTile : NavItem
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = Ui.Brush(Avalonia.Media.Colors.Black, 0.6), Margin = new Thickness(10),
                 Child = Ui.Icon("heart", 18, Avalonia.Media.Colors.White, true)
             }.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(9)));
-        Child = new Border { CornerRadius = new CornerRadius(skin.Radius), ClipToBounds = true, Background = Ui.Brush(skin.Panel), Child = inner };
+        Child = new Border { CornerRadius = new CornerRadius(r), ClipToBounds = true, Background = Ui.Brush(skin.Panel), Child = inner };
         Transitions = [Ui.Move(), Ui.Number(WidthProperty), Ui.Number(HeightProperty)];
         RenderTransform = Ui.Scale(1);
         Look = OnLook;
     }
 
+    private CancellationTokenSource? _pulse;
+
+    /// <summary>Atmender Rahmen im Switch-Stil.</summary>
+    private void Pulse(bool on)
+    {
+        _pulse?.Cancel();
+        _pulse = null;
+        if (!on) return;
+        _pulse = new CancellationTokenSource();
+        var light = Color.FromRgb((byte)((_skin.Ring.R + 255 * 2) / 3), (byte)((_skin.Ring.G + 255) / 2), 255);
+        _ = new Animation
+        {
+            Duration = TimeSpan.FromMilliseconds(850), IterationCount = IterationCount.Infinite, PlaybackDirection = PlaybackDirection.Alternate,
+            Children =
+            {
+                new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(BorderBrushProperty, Ui.Brush(_skin.Ring)) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(BorderBrushProperty, Ui.Brush(light)) } }
+            }
+        }.RunAsync(this, _pulse.Token);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Pulse(false);
+        base.OnDetachedFromVisualTree(e);
+    }
+
     private void OnLook(bool on)
     {
+        if (_skin.Layout == HomeLayout.Center) Pulse(on);
         BorderBrush = on ? Ui.Brush(_skin.Ring) : Brushes.Transparent;
         ZIndex = on ? 1 : 0;
         if (_grow) RenderTransform = Ui.Scale(on ? 1.06 : 1);
@@ -126,6 +168,8 @@ public sealed class Shelf : Panel
     private readonly double _small, _big, _aspect, _gap;
     private readonly bool _center;
     public NavItem? Selected { get; private set; }
+    /// <summary>Linke Kante der gewählten Kachel, gemessen ab dem Anfang der Reihe.</summary>
+    public double SelectedX { get; private set; }
 
     /// <param name="center">Ganze Reihe einrücken statt anschlagen lassen, wenn sie auf den Schirm passt.</param>
     public Shelf(double small, double big, double aspect, double gap, VerticalAlignment align, bool center = false)
@@ -194,13 +238,14 @@ public sealed class Shelf : Panel
             Selected = item;
             Resize(item, true);
         }
-        item.SetFocused(true);
         var index = _items.IndexOf(item);
         var pitch = _small + _gap;
         var total = _items.Count * pitch + _big - _small;
         // Mittige Reihen (Switch) erst verschieben, wenn die Kachel sonst aus dem Bild liefe
         var offset = !_center ? index * pitch : Math.Max(0, Math.Min((index - 2) * pitch, total - Bounds.Width));
+        SelectedX = index * pitch - offset;
         _strip.RenderTransform = Ui.Translate(-offset);
+        item.SetFocused(true); // erst jetzt, weil Beschriftungen SelectedX brauchen
         Activate();
     }
 

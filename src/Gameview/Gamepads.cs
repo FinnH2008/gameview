@@ -22,6 +22,7 @@ public sealed unsafe class Gamepads : IDisposable
     private readonly Dictionary<SDL_JoystickID, Pad> _pads = [];
     private readonly bool _ready;
     private long _nextScan;
+    private Pad? _recent;
     public bool Ready => _ready;
 
     public event Action<PadAction>? Pressed;
@@ -59,6 +60,7 @@ public sealed unsafe class Gamepads : IDisposable
         {
             SDL_CloseGamepad(pad.Handle);
             _pads.Remove(id);
+            if (_recent == pad) _recent = _pads.Values.FirstOrDefault();
             if (_pads.Count == 0) Active = null;
             Connection?.Invoke(pad.Name, false);
         }
@@ -70,8 +72,26 @@ public sealed unsafe class Gamepads : IDisposable
             pad.Held = State(pad); // schon gedrückte Tasten nicht als neuen Druck werten
             _pads[id] = pad;
             Active ??= pad.Kind;
+            _recent ??= pad;
             Connection?.Invoke(pad.Name, true);
         }
+    }
+
+    /// <summary>Vibration auf dem zuletzt benutzten Controller, Stärke 0 bis 1.</summary>
+    public void Rumble(double strength, int ms)
+    {
+        if (_recent is not { } pad || !_pads.ContainsValue(pad)) return;
+        var s = (ushort)(Math.Clamp(strength, 0, 1) * ushort.MaxValue);
+        SDL_RumbleGamepad(pad.Handle, s, s, (uint)ms);
+    }
+
+    /// <summary>Akkustand in Prozent, null bei Kabel oder ohne Angabe.</summary>
+    public int? Battery()
+    {
+        if (_recent is not { } pad || !_pads.ContainsValue(pad)) return null;
+        int percent;
+        var state = SDL_GetGamepadPowerInfo(pad.Handle, &percent);
+        return state == SDL_PowerState.SDL_POWERSTATE_ON_BATTERY && percent >= 0 ? percent : null;
     }
 
     private static GlyphSet KindOf(SDL_GamepadType type) => type switch
@@ -117,7 +137,7 @@ public sealed unsafe class Gamepads : IDisposable
         var state = State(pad);
         var fresh = state.Except(pad.Held).ToList();
         pad.Held = state;
-        if (fresh.Count > 0) Active = pad.Kind;
+        if (fresh.Count > 0) (Active, _recent) = (pad.Kind, pad);
         foreach (var action in fresh)
         {
             if (!accept && action != PadAction.Home) continue;

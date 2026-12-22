@@ -57,6 +57,46 @@ public sealed class AppModel
         GameLibrary.Apply(g, Config);
     }
 
+    // ---- Eigene Bilder ----
+
+    private static string ArtFolder => Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "Eigene Bilder");
+
+    /// <param name="file">null stellt das Originalbild wieder her.</param>
+    public void SetArt(Game g, bool hero, string? file)
+    {
+        var path = Import(file);
+        string? old = null;
+        Store.Update(c =>
+        {
+            if (!c.Art.TryGetValue(g.Id, out var art)) c.Art[g.Id] = art = new CustomArt();
+            if (hero) (old, art.Hero) = (art.Hero, path); else (old, art.Cover) = (art.Cover, path);
+            if (art is { Cover: null, Hero: null }) c.Art.Remove(g.Id);
+        });
+        Pictures.DeleteCopy(old, ArtFolder);
+        GameLibrary.Apply(g, Config);
+    }
+
+    public void SetProfilePicture(string? file)
+    {
+        var path = Import(file);
+        var old = Config.ProfilePicture;
+        Store.Update(c => c.ProfilePicture = path);
+        Pictures.DeleteCopy(old, ArtFolder);
+    }
+
+    private string? Import(string? file) => file is null || Demo ? file : Pictures.Import(file, ArtFolder);
+
+    // ---- Ordner ----
+
+    public GameFolder? Folder(string name) => Config.Folders.FirstOrDefault(f => f.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
+
+    public void ToggleInFolder(string name, Game g) => Store.Update(c =>
+    {
+        var folder = c.Folders.FirstOrDefault(f => f.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
+        if (folder is null) c.Folders.Add(folder = new GameFolder { Name = name });
+        if (!folder.Games.Remove(g.Id)) folder.Games.Add(g.Id);
+    });
+
     public Task AddManual(string exe)
     {
         var info = FileVersionInfo.GetVersionInfo(exe);
@@ -106,6 +146,7 @@ internal static class DemoData
             ("Inselreich", "GOG", 0, -1), ("Funkstille", "Steam", 0, -1), ("Orbit Rallye", "Xbox", 0, -1),
             ("Wolfsspur", "EA App", 0, -1), ("Zahnrad", "Steam", 0, -1), ("Glashaus", "Battle.net", 0, -1), ("Quellcode", "Steam", 0, -1)
         ];
+        config.Folders = [new GameFolder { Name = "Mit Freunden", Games = ["demo:1", "demo:4", "demo:11"] }];
         config.Favorites = ["demo:0", "demo:2", "demo:3", "demo:6"];
         return list.Select((d, i) =>
         {

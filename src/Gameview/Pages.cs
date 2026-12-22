@@ -50,22 +50,28 @@ public abstract class Page(MainView view)
 public sealed class HomePage(MainView view) : Page(view)
 {
     private const double Edge = 100;
-    private TextBlock _title = new(), _meta = new();
+    private TextBlock _title = new(), _meta = new(), _label = new(), _time = new(), _last = new();
+    private Shelf? _main;
     private Game? _selected;
 
     public override Control Build()
     {
         var games = Model.Visible.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue).ToList();
         _selected = null;
+        _main = null;
         if (games.Count == 0)
             return Model.Scanning ? new Panel() : Empty("Noch keine Spiele gefunden",
                 "Gameview sucht in Steam, Epic Games, Xbox, GOG, Ubisoft Connect, EA App und Battle.net. Installiere dort ein Spiel oder füge eine .exe selbst hinzu.");
 
-        _title = Ui.Text("", Skin.Layout switch { HomeLayout.Spotlight => 72, HomeLayout.Rows => 60, HomeLayout.Strip => 50, _ => 34 }, Skin.Text, FontWeight.Bold, 1300);
+        _title = Ui.Text("", Skin.Layout switch { HomeLayout.Spotlight => 76, HomeLayout.Rows => 60, HomeLayout.Strip => 48, _ => 36 }, Skin.Text, Skin.TitleWeight, 1250);
+        _title.HorizontalAlignment = HorizontalAlignment.Left;
         _meta = Ui.Text("", 24, Skin.Muted);
+        _label = Ui.Text("", 26, Skin.Text, FontWeight.Medium, 900);
+        (_time, _last) = (Ui.Text("", 26, Skin.Text, FontWeight.Medium), Ui.Text("", 26, Skin.Text, FontWeight.Medium));
         var page = Skin.Layout switch
         {
             HomeLayout.Rows => Rows(games),
+            HomeLayout.Dashboard => Dashboard(games),
             HomeLayout.Spotlight => Spotlight(games),
             HomeLayout.Strip => Strip(games),
             _ => Center(games)
@@ -77,50 +83,88 @@ public sealed class HomePage(MainView view) : Page(view)
     private void Select(Game? game)
     {
         _selected = game;
-        _title.Text = game?.Title ?? "Alle Spiele";
+        _title.Text = _label.Text = game?.Title ?? "Alle Spiele";
+        var played = game is null ? "" : Ui.PlayTime(game.PlaySeconds);
+        var last = game?.LastPlayed is { } l ? "Zuletzt " + Ui.Ago(l) : null;
         _meta.Text = game is null ? $"{Model.Visible.Count()} Spiele in deiner Bibliothek"
-            : string.Join("   ·   ", new[] { game.Store, Ui.PlayTime(game.PlaySeconds), game.LastPlayed is { } l ? "Zuletzt " + Ui.Ago(l) : null }.OfType<string>());
+            : Skin.Layout == HomeLayout.Spotlight ? game.Store
+            : string.Join("   ·   ", new[] { game.Store, played, last }.OfType<string>());
+        _time.Text = game is null ? "–" : played;
+        _last.Text = game?.LastPlayed is { } d ? Ui.Ago(d) : "–";
+        // Im Switch-Stil wandert der Name mit der Kachel mit
+        if (Skin.Layout == HomeLayout.Center && _main is not null) _title.Margin = new Thickness(Edge + 10 + Math.Min(_main.SelectedX, 1000), 0, 0, 0);
         View.Backdrop.Show(game);
     }
 
-    private GameTile Tile(Game game, string row, double w, double h, bool grow) =>
-        new(Skin, game, w, h, grow) { Key = row + game.Id, Confirm = () => View.Launch(game), OnFocus = () => Select(game) };
+    private GameTile Tile(Game game, string row, double w, double h, bool grow, bool wide = false) =>
+        new(Skin, game, w, h, grow, wide: wide) { Key = row + game.Id, Confirm = () => View.Launch(game), OnFocus = () => Select(game) };
+
+    private Shelf NewShelf(double small, double big, double aspect, double gap, VerticalAlignment align, bool center = false)
+    {
+        var shelf = new Shelf(small, big, aspect, gap, align, center) { Margin = new Thickness(Edge, 0, 0, 0) };
+        shelf.Scrolled += i => View.Nav.Focus(i);
+        return shelf;
+    }
 
     private Shelf Single(List<Game> games, double small, double big, double gap, VerticalAlignment align, bool center = false)
     {
-        var shelf = new Shelf(small, big, 1, gap, align, center) { Margin = new Thickness(Edge, 0, 0, 0) };
-        shelf.Scrolled += i => View.Nav.Focus(i);
+        var shelf = _main = NewShelf(small, big, 1, gap, align, center);
         foreach (var g in games.Take(14)) shelf.Add(Tile(g, "", big, big, false));
-        var all = new Border { Background = Ui.Brush(Skin.Panel), Child = Ui.Icon("grid", small * 0.36, Skin.Text).At(HorizontalAlignment.Center, VerticalAlignment.Center) };
-        shelf.Add(new GameTile(Skin, null, small, small, false, all) { Key = "all", Confirm = () => View.Open(1), OnFocus = () => Select(null) });
+        var all = new Border { Background = Ui.Brush(Skin.Panel), Child = Ui.Icon("grid", small * 0.34, Skin.Text).At(HorizontalAlignment.Center, VerticalAlignment.Center) };
+        // Rund wie "Alle Programme" im Vorbild
+        shelf.Add(new GameTile(Skin, null, small, small, false, all, radius: Skin.Layout == HomeLayout.Center ? big / 2 : null)
+            { Key = "all", Confirm = () => View.Open(1), OnFocus = () => Select(null) });
         return shelf;
+    }
+
+    /// <summary>Überschriften und Spiele aller weiteren Reihen.</summary>
+    private IEnumerable<(string Title, List<Game> Games)> Groups(List<Game> games)
+    {
+        yield return ("Favoriten", games.Where(g => g.Favorite).ToList());
+        foreach (var f in Model.Config.Folders) yield return (f.Name, games.Where(g => f.Games.Contains(g.Id)).ToList());
+        foreach (var store in games.GroupBy(g => g.Store).OrderByDescending(g => g.Count()))
+            yield return (store.Key, store.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList());
+    }
+
+    private Control Heading(string text)
+    {
+        var label = Ui.Text(text, 25, Skin.Text, FontWeight.SemiBold);
+        label.Margin = new Thickness(Edge + 8, 0, 0, 0);
+        return label;
     }
 
     private Control Rows(List<Game> games)
     {
-        double w = Skin.PortraitTiles ? 210 : 236, h = Skin.PortraitTiles ? 315 : 236;
+        const double w = 210, h = 315;
         var rows = new StackPanel { Spacing = 34, Margin = new Thickness(0, 14, 0, 60) };
-        void Row(string title, IEnumerable<Game> list)
+        foreach (var (title, list) in Groups(games).Prepend(("Zuletzt gespielt", games.Where(g => g.LastPlayed is not null).ToList())))
         {
-            var some = list.Take(20).ToList();
-            if (some.Count == 0) return;
-            var shelf = new Shelf(w, w, h / w, 14, VerticalAlignment.Top) { Margin = new Thickness(Edge, 0, 0, 0) };
-            shelf.Scrolled += i => View.Nav.Focus(i);
-            foreach (var g in some) shelf.Add(Tile(g, title, w, h, true));
-            var label = Ui.Text(title, 25, Skin.Text, FontWeight.SemiBold);
-            label.Margin = new Thickness(Edge + 8, 0, 0, 0);
-            rows.Children.Add(Ui.Column(12, label, shelf));
+            if (list.Count == 0) continue;
+            var shelf = NewShelf(w, w, h / w, 14, VerticalAlignment.Top);
+            foreach (var g in list.Take(20)) shelf.Add(Tile(g, title, w, h, true));
+            rows.Children.Add(Ui.Column(12, Heading(title), shelf));
         }
-        var played = games.Where(g => g.LastPlayed is not null).ToList();
-        Row("Zuletzt gespielt", played);
-        Row("Favoriten", games.Where(g => g.Favorite));
-        foreach (var store in games.GroupBy(g => g.Store).OrderByDescending(g => g.Count()))
-            Row(store.Key, store.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase));
-
         var info = Ui.Column(8, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge + 8, 0, 0, 26));
         var scroll = Scroll(rows);
         Grid.SetRow(scroll, 1);
-        return new Grid { RowDefinitions = new RowDefinitions($"{(Skin.PortraitTiles ? 230 : 300)},*"), ClipToBounds = true, Children = { info, scroll } };
+        return new Grid { RowDefinitions = new RowDefinitions("230,*"), ClipToBounds = true, Children = { info, scroll } };
+    }
+
+    /// <summary>Quadratische Kacheln über dem Hintergrundbild, darunter breite Karten.</summary>
+    private Control Dashboard(List<Game> games)
+    {
+        var head = Ui.Column(4, _title, _meta);
+        head.Margin = new Thickness(Edge + 8, 0, 0, 0);
+        var rows = new StackPanel { Spacing = 34, Margin = new Thickness(0, 190, 0, 60) };
+        rows.Children.Add(Ui.Column(18, head, Single(games, 180, 268, 12, VerticalAlignment.Bottom)));
+        foreach (var (title, list) in Groups(games))
+        {
+            if (list.Count == 0) continue;
+            var shelf = NewShelf(384, 384, 0.56, 12, VerticalAlignment.Top);
+            foreach (var g in list.Take(20)) shelf.Add(Tile(g, title, 384, 384 * 0.56, false, true));
+            rows.Children.Add(Ui.Column(12, Heading(title), shelf));
+        }
+        return new Panel { ClipToBounds = true, Children = { Scroll(rows) } };
     }
 
     private Control Spotlight(List<Game> games)
@@ -129,34 +173,55 @@ public sealed class HomePage(MainView view) : Page(view)
             Ui.Button(Skin, "Spielen", () => { if (_selected is { } g) View.Launch(g); else View.Open(1); }, "play", true, "play"),
             Ui.Button(Skin, "Mehr", () => { if (_selected is { } g) View.ShowGameMenu(g); }, "more", key: "more"));
         buttons.Margin = new Thickness(0, 26, 0, 0);
+        Control Fact(string label, TextBlock value) => new Border
+        {
+            Width = 300, Height = 130, CornerRadius = new CornerRadius(16), Background = Ui.Brush(Skin.Panel), Padding = new Thickness(24, 20),
+            Child = new Panel { Children = { Ui.Text(label, 20, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Top), value.At(HorizontalAlignment.Left, VerticalAlignment.Bottom) } }
+        };
+        // Der Name steht neben der gewählten Kachel, unter den kleinen
+        _label.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge + 186, 146, 0, 0));
         return new Panel
         {
             Children =
             {
                 Single(games, 112, 168, 14, VerticalAlignment.Top).At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(Edge, 22, 0, 0)),
-                Ui.Column(10, _title, _meta, buttons).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge, 0, 0, 70))
+                _label,
+                Ui.Column(10, _title, _meta, buttons).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge, 0, 0, 60)),
+                Ui.Row(16, Fact("Spielzeit", _time), Fact("Zuletzt gespielt", _last)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, Edge, 60))
             }
         };
     }
 
-    private Control Strip(List<Game> games) => new Panel
+    private Control Strip(List<Game> games)
     {
-        Children =
+        // Balken "Start" hängt an der gewählten Kachel, die immer links steht
+        var start = new Border
         {
-            Single(games, 200, 330, 12, VerticalAlignment.Top).At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(Edge, 150, 0, 0)),
-            Ui.Column(8, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge + 8, 510, 0, 0))
-        }
-    };
-
-    private Control Center(List<Game> games)
-    {
-        _title.Foreground = Ui.Brush(Skin.Accent);
+            Width = 330, Height = 58, Background = Ui.Brush(Skin.Ring, 0.92),
+            Child = Ui.Text("Start", 26, Color.Parse("#0A3C8C"), FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center)
+        };
         return new Panel
         {
             Children =
             {
-                Ui.Column(16, Ui.Row(22, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge + 10, 0, 0, 0)),
-                    Single(games, 330, 330, 14, VerticalAlignment.Top, true)).At(HorizontalAlignment.Stretch, VerticalAlignment.Center, new Thickness(0, 0, 0, 30))
+                Single(games, 200, 330, 12, VerticalAlignment.Top).At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(Edge, 60, 0, 0)),
+                start.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge, 390, 0, 0)),
+                Ui.Column(6, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge + 362, 290, 0, 0))
+            }
+        };
+    }
+
+    private Control Center(List<Game> games)
+    {
+        _title.Foreground = Ui.Brush(Skin.Accent);
+        _title.Transitions = [new ThicknessTransition { Property = Layoutable.MarginProperty, Duration = TimeSpan.FromMilliseconds(180), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+        _meta.Margin = new Thickness(Edge + 10, 8, 0, 0);
+        return new Panel
+        {
+            Children =
+            {
+                Ui.Column(14, _title, Single(games, 340, 340, 12, VerticalAlignment.Top, true), _meta)
+                    .At(HorizontalAlignment.Stretch, VerticalAlignment.Center, new Thickness(0, 0, 0, 10))
             }
         };
     }
@@ -171,9 +236,9 @@ public sealed class LibraryPage(MainView view) : Page(view)
 {
     private const double TileW = 200, TileH = 300, Gap = 12;
     private const int Columns = 8;
+    private const string FolderKey = "Ordner: "; // unterscheidet Ordner von Launchern mit demselben Namen
     private string _filter = "Alle";
     private bool _byTitle = true;
-    public string Query { get; private set; } = "";
     private List<GameTile> _tiles = [];
     private TextBlock _info = new();
 
@@ -181,12 +246,11 @@ public sealed class LibraryPage(MainView view) : Page(view)
     {
         var list = new List<string> { "Alle" };
         if (Model.Visible.Any(g => g.Favorite)) list.Add("Favoriten");
+        list.AddRange(Model.Config.Folders.Select(f => FolderKey + f.Name));
         list.AddRange(Model.Visible.Select(g => g.Store).Distinct().Order());
         if (Model.Games.Any(g => g.Hidden)) list.Add("Ausgeblendet");
         return list;
     }
-
-    public void SetQuery(string query) { Query = query; View.Rebuild(null); }
 
     public override Control Build()
     {
@@ -195,10 +259,12 @@ public sealed class LibraryPage(MainView view) : Page(view)
         if (!filters.Contains(_filter)) _filter = "Alle";
 
         var chips = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
-        foreach (var f in filters) chips.Children.Add(Chip(f, f == _filter, () => { _filter = f; View.Rebuild("f:" + f); }));
+        foreach (var f in filters) chips.Children.Add(Chip(f.StartsWith(FolderKey) ? f[FolderKey.Length..] : f, f == _filter, () => { _filter = f; View.Rebuild("f:" + f); }, f, f.StartsWith(FolderKey) ? "folder" : null));
+        var folder = _filter.StartsWith(FolderKey) ? Model.Folder(_filter[FolderKey.Length..]) : null;
         var tools = Ui.Row(10,
-            Chip(Query.Length > 0 ? $"„{Query}“ löschen" : "Suche", Query.Length > 0, () => { if (Query.Length > 0) SetQuery(""); else View.ShowSearch(); }, "search"),
             Chip(_byTitle ? "A bis Z" : "Zuletzt gespielt", false, () => { _byTitle = !_byTitle; View.Rebuild("f:sort"); }, "sort"));
+        if (folder is not null)
+            tools.Children.Insert(0, Chip("Ordner bearbeiten", false, () => View.EditFolder(folder, name => { _filter = name is null ? "Alle" : FolderKey + name; View.Rebuild(null); }), "folder-edit"));
         tools.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(tools, 1);
         _info = Ui.Text(" ", 24, Skin.Muted);
@@ -208,8 +274,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
 
         var games = Model.Games
             .Where(g => _filter == "Ausgeblendet" ? g.Hidden : !g.Hidden)
-            .Where(g => _filter is "Alle" or "Ausgeblendet" || (_filter == "Favoriten" ? g.Favorite : g.Store == _filter))
-            .Where(g => g.Title.Contains(Query, StringComparison.CurrentCultureIgnoreCase));
+            .Where(g => _filter is "Alle" or "Ausgeblendet" || (folder is not null ? folder.Games.Contains(g.Id) : _filter == "Favoriten" ? g.Favorite : g.Store == _filter));
         games = _byTitle ? games.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase) : games.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue);
 
         _tiles = games.Select(g => new GameTile(Skin, g, TileW, TileH, true)
@@ -237,7 +302,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         }
     }
 
-    private NavItem Chip(string label, bool active, Action confirm, string? key = null)
+    private NavItem Chip(string label, bool active, Action confirm, string? key = null, string? icon = null)
     {
         var item = new NavItem
         {
@@ -248,13 +313,15 @@ public sealed class LibraryPage(MainView view) : Page(view)
         {
             item.Background = active ? Ui.Brush(Skin.Accent) : Ui.Brush(Skin.Panel);
             item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
-            item.Child = Ui.Text(label, 21, active ? Skin.OnAccent : Skin.Text, FontWeight.Medium);
+            var fg = active ? Skin.OnAccent : Skin.Text;
+            var text = Ui.Text(label, 21, fg, FontWeight.Medium);
+            item.Child = icon is null ? text : Ui.Row(10, Ui.Icon(icon, 20, fg), text);
         };
         item.Look(false);
         return item;
     }
 
-    public override string? FirstKey => _tiles.FirstOrDefault()?.Key ?? "f:search";
+    public override string? FirstKey => _tiles.FirstOrDefault()?.Key ?? "f:Alle";
 
     public override bool Handle(PadAction action)
     {
@@ -265,7 +332,6 @@ public sealed class LibraryPage(MainView view) : Page(view)
             View.Rebuild(null);
             return true;
         }
-        if (action == PadAction.Back && Query.Length > 0) { SetQuery(""); return true; }
         return HandleGame(action, FocusedGame);
     }
 
@@ -393,15 +459,19 @@ public sealed class SettingsPage(MainView view) : Page(view)
 
         Action Change(Action<Config> change, Action? after = null) => () => { Model.Store.Update(change); after?.Invoke(); };
         string[] glyphs = ["auto", "Xbox", "PlayStation", "Switch"];
-        var list = Ui.Column(10,
+        var list = Ui.Column(Skin.Flat ? 4 : 10,
             Heading("Aussehen"), cards,
+            Heading("Profil"),
+            Ui.Setting(Skin, "Name, Bild und Farbe", "", () => Model.Config.ProfileName, View.ShowProfile),
             Heading("Bedienung"),
             Ui.Setting(Skin, "Tastensymbole", "Automatisch richtet sich nach dem angeschlossenen Controller.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
-            Ui.Setting(Skin, "Bedientöne", "", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
+            Ui.Setting(Skin, "Bedientöne", "Jeder Skin hat eigene Töne.", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
+            Ui.Setting(Skin, "Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
             Ui.Setting(Skin, "Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne. Mit der Tastatur geht das über Strg+Alt+G.", () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
             Heading("Start"),
             Ui.Setting(Skin, "Mit Windows starten", "Der PC fährt direkt in Gameview hoch, wie eine Konsole.", () => WindowsTools.Autostart, () => { if (!Model.Demo) WindowsTools.Autostart ^= true; }),
+            Ui.Setting(Skin, "Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
             Ui.Setting(Skin, "Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen)),
             Heading("Spiele"),
             Ui.Setting(Skin, "Neu suchen", Model.ScanErrors.Count > 0 ? "Letzte Suche mit Fehlern: " + string.Join("; ", Model.ScanErrors) : $"{Model.Games.Count} Spiele gefunden", () => "", View.Rescan),
@@ -457,6 +527,12 @@ public sealed class SettingsPage(MainView view) : Page(view)
                 Box(18, 28, 90, 9, s.Text);
                 double h = s.PortraitTiles ? 57 : 38;
                 for (var i = 0; i < 7; i++) { Box(18 + i * 43, 48, 38, h, T(i), 3, i == 0); Box(18 + i * 43, 60 + h, 38, h, T(i + 3), 3); }
+                break;
+            case HomeLayout.Dashboard:
+                Box(0, 0, 298, 100, new HslColor(1, 150, 0.35, 0.22).ToRgb(), 0);
+                Box(18, 40, 80, 8, s.Text);
+                for (var i = 0; i < 9; i++) Box(18 + i * 31 + (i > 0 ? 14 : 0), i == 0 ? 56 : 70, i == 0 ? 42 : 28, i == 0 ? 42 : 28, T(i), 3, i == 0);
+                for (var i = 0; i < 5; i++) Box(18 + i * 64, 110, 60, 34, T(i + 4), 3);
                 break;
             case HomeLayout.Spotlight:
                 Box(0, 0, 298, 160, new HslColor(1, 225, 0.45, 0.22).ToRgb(), 0);

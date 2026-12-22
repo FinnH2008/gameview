@@ -52,6 +52,17 @@ public sealed class UiTests
         foreach (var a in actions) { v.Handle(a); Dispatcher.UIThread.RunJobs(); }
     }
 
+    /// <summary>Einträge in Menüs der Reihe nach auswählen.</summary>
+    private static void Choose(MainView v, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            Assert.Contains(v.Nav.Items(), i => i.Key == key);
+            v.Nav.FocusKey(key);
+            Press(v, PadAction.Confirm);
+        }
+    }
+
     public static TheoryData<string> Skins => new(Skin.All.Select(s => s.Id));
 
     [Theory, MemberData(nameof(Skins))]
@@ -119,7 +130,7 @@ public sealed class UiTests
         Assert.Equal(g, (v.Nav.Current as GameTile)?.Game);
         Press(v, PadAction.Menu);
         await Shot(w, "dialog-spielmenue");
-        Press(v, PadAction.Up, PadAction.Down, PadAction.Down, PadAction.Confirm);
+        Choose(v, "Ausblenden");
         Assert.True(g.Hidden);
         Assert.False(v.HasOverlay);
         Assert.NotNull(v.Nav.Current);
@@ -137,7 +148,9 @@ public sealed class UiTests
         Assert.True(v.TypeText("u"));
         await Shot(w, "dialog-suche");
         Assert.Contains(v.Nav.Items(), i => i.Key == "Quellcode");
-        Press(v, PadAction.Favorite, PadAction.Favorite, PadAction.Favorite, PadAction.Back);
+        Press(v, PadAction.Confirm); // Enter nach echtem Tippen springt zum ersten Treffer
+        Assert.Equal("Quellcode", v.Nav.Current!.Key);
+        Press(v, PadAction.Favorite, PadAction.Back);
         Assert.False(v.HasOverlay);
         Assert.False(v.Typing);
     }, "ps5");
@@ -181,7 +194,7 @@ public sealed class UiTests
         await Until(() => minimized == 1);
         Assert.True(v.Model.Optimizer.Active);
         await Shot(w, "sitzung-laeuft");
-        Press(v, PadAction.Down, PadAction.Confirm, PadAction.Confirm); // Spiel beenden > Beenden
+        Choose(v, "Spiel beenden", "Beenden");
         await Until(() => restored == 1);
         Assert.False(v.HasOverlay);
         Assert.False(v.Model.Optimizer.Active);
@@ -199,4 +212,119 @@ public sealed class UiTests
             Assert.InRange(p.Y, 0, height);
         });
     }, "ps5", width, height);
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Spielseite_und_Schnellmenue(string skin) => Run(async (v, w) =>
+    {
+        Press(v, PadAction.Menu);
+        Choose(v, "Spielseite öffnen");
+        await Shot(w, skin + "-6-spielseite");
+        var g = v.Model.Games[0];
+        Assert.True(g.Favorite);
+        Choose(v, "fav");
+        Assert.False(g.Favorite);
+        Assert.Equal("fav", v.Nav.Current!.Key); // Seite bleibt offen
+        Choose(v, "Spielen");
+        for (var i = 0; i < 100 && v.Model.Session.Phase != SessionPhase.Running; i++) await Settle(50);
+        await Settle();
+        Assert.Equal("Zurück zum Spiel", v.Nav.Current!.Key);
+        await Shot(w, skin + "-7-schnellmenue");
+        Choose(v, "Gameview benutzen");
+        Assert.False(v.HasOverlay);
+        v.OnHome();
+        Assert.Equal("Zurück zum Spiel", v.Nav.Current!.Key);
+        v.Model.Session.StopWatching();
+        await Settle(200);
+    }, skin);
+
+    [Fact]
+    public Task Ordner_anlegen_filtern_umbenennen_loeschen() => Run(async (v, w) =>
+    {
+        Press(v, PadAction.Menu);
+        Choose(v, "In Ordner legen", "Neuer Ordner");
+        foreach (var c in "Steam") v.TypeText(c.ToString()); // heißt absichtlich wie ein Launcher
+        Press(v, PadAction.Confirm);
+        Assert.False(v.HasOverlay);
+        Assert.Contains("demo:0", v.Model.Folder("steam")!.Games);
+
+        v.Open(1);
+        await Settle();
+        Choose(v, "f:Ordner: Steam");
+        await Settle();
+        Assert.Single(v.GetVisualDescendants().OfType<GameTile>());
+        await Shot(w, "ordner");
+        Choose(v, "f:folder-edit", "Umbenennen");
+        v.TypeText("2");
+        Press(v, PadAction.Confirm);
+        await Settle();
+        Assert.NotNull(v.Model.Folder("Steam2"));
+        Assert.Single(v.GetVisualDescendants().OfType<GameTile>());
+        Choose(v, "f:folder-edit", "Ordner löschen", "Löschen");
+        await Settle();
+        Assert.Null(v.Model.Folder("Steam2"));
+        Assert.Equal(16, v.GetVisualDescendants().OfType<GameTile>().Count());
+    });
+
+    [Fact]
+    public Task Profil_und_eigene_Bilder() => Run(async (v, w) =>
+    {
+        var dir = Directory.CreateTempSubdirectory("gvbild").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "bild.png");
+            var plain = new Window { Width = 160, Height = 90, Background = Avalonia.Media.Brushes.OrangeRed };
+            plain.Show();
+            await Settle();
+            plain.CaptureRenderedFrame()!.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            plain.Close();
+            v.PictureFolders = [dir];
+            async Task Pick() { for (var i = 0; i < 40 && v.Nav.Items().All(x => x.Key != file); i++) await Settle(50); Choose(v, file); await Settle(200); }
+
+            v.ShowProfile();
+            Choose(v, "Name ändern");
+            for (var i = 0; i < 12; i++) v.TypeText("\b");
+            v.TypeText("Alex");
+            Press(v, PadAction.Confirm);
+            Assert.Equal("Alex", v.Model.Config.ProfileName);
+            v.ShowProfile();
+            Choose(v, "Bild auswählen");
+            await Pick();
+            Assert.Equal(file, v.Model.Config.ProfilePicture);
+
+            var g = v.Model.Games[0];
+            v.ShowDetails(g);
+            Choose(v, "cover");
+            await Pick();
+            Assert.Equal(file, g.CoverImage);
+            Choose(v, "hero");
+            await Pick();
+            await Shot(w, "eigene-bilder");
+            Assert.Equal(file, g.HeroImage);
+            Choose(v, "cover", "Original wiederherstellen");
+            Assert.Null(g.CoverImage);
+            Assert.True(File.Exists(file)); // Original des Nutzers bleibt
+        }
+        finally { Directory.Delete(dir, true); }
+    });
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Startanimation_laesst_sich_ueberspringen(string skin) => Run(async (v, w) =>
+    {
+        v.PlayBoot();
+        var before = v.Nav.Current;
+        await Shot(w, skin + "-0-boot");
+        v.PlayBoot(); // falls sie während der Aufnahme schon zu Ende war
+        Press(v, PadAction.Right);
+        Assert.Equal(before, v.Nav.Current); // die erste Taste beendet nur die Animation
+        Press(v, PadAction.Right);
+        Assert.NotEqual(before, v.Nav.Current);
+    }, skin);
+
+    [Fact]
+    public void Jeder_Skin_klingt_anders()
+    {
+        var all = Skin.All.Select(s => Convert.ToBase64String(Sounds.Get(s.Id, Sfx.Confirm))).ToList();
+        Assert.Equal(all.Count, all.Distinct().Count());
+        foreach (var sfx in Enum.GetValues<Sfx>()) Assert.True(Sounds.Get("ps5", sfx).Length > 1000);
+    }
 }

@@ -60,6 +60,13 @@ public static class Ui
         ["heart"] = "M12 20 C2 13 3.5 5 8 5 C10.2 5 11.5 6.5 12 8 C12.5 6.5 13.8 5 16 5 C20.5 5 22 13 12 20 Z",
         ["check"] = "M5 12.5 L10 17.5 L19.5 7",
         ["plus"] = "M12 5 V19 M5 12 H19",
+        ["volume"] = "M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M15 9 A4 4 0 0 1 15 15 M17.5 6.5 A8 8 0 0 1 17.5 17.5",
+        ["quieter"] = "M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M15.5 12 H20.5",
+        ["mute"] = "M4 9.5 V14.5 H7.5 L12 18.5 V5.5 L7.5 9.5 Z M15.5 9.5 L20.5 14.5 M20.5 9.5 L15.5 14.5",
+        ["image"] = "M4 5 H20 V19 H4 Z M4 16 L9 11 L13 15 L15.5 12.5 L20 17 M15 8.6 A0.8 0.8 0 1 0 15.01 8.6",
+        ["folder"] = "M3.5 6 H9.5 L11.5 8.5 H20.5 V18.5 H3.5 Z",
+        ["info"] = "M12 3.5 A8.5 8.5 0 1 0 12 20.5 A8.5 8.5 0 1 0 12 3.5 M12 11 V16 M12 7.8 V7.9",
+        ["pad"] = "M7.5 7 H16.5 C20 7 21.5 12 21.5 15.5 C21.5 18.5 18.5 18.5 16.5 15 H7.5 C5.5 18.5 2.5 18.5 2.5 15.5 C2.5 12 4 7 7.5 7 Z M8 9.5 V12.5 M6.5 11 H9.5 M15.5 11 H15.6",
         ["grid"] = "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z"
     };
 
@@ -110,8 +117,10 @@ public static class Ui
         };
         item.Look = on =>
         {
-            item.Background = Brush(skin.Panel);
+            item.Background = skin.Flat ? on ? Brush(skin.Light ? Colors.White : skin.Text, skin.Light ? 1 : 0.10) : Brushes.Transparent : Brush(skin.Panel);
             item.BorderBrush = on ? Brush(skin.Ring) : Brushes.Transparent;
+            // Trennlinie nach unten, wie in den Listen der Vorbilder
+            item.BoxShadow = skin.Flat && !on ? new BoxShadows(new BoxShadow { OffsetY = 1.5, Color = Color.FromArgb(70, skin.Muted.R, skin.Muted.G, skin.Muted.B) }) : default;
             var left = Column(3, Text(label, 24, skin.Text, FontWeight.Medium));
             if (description.Length > 0)
             {

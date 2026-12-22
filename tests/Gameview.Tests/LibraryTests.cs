@@ -131,4 +131,19 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal(5, r.Games[0].PlaySeconds);
         Assert.Contains("Kaputt", Assert.Single(r.Errors));
     }
+
+    [Fact]
+    public void Bilder_werden_kopiert_und_nur_die_Kopie_geloescht()
+    {
+        var own = _t.Dir("eigene");
+        var a = _t.File("bilder/a.JPG"); _t.File("bilder/text.txt"); var b = _t.File("bilder/unter/b.png");
+        File.SetLastWriteTimeUtc(a, DateTime.UtcNow.AddDays(-1));
+        Assert.Equal([b, a], Pictures.Recent([Path.Combine(_t.Root, "bilder"), Path.Combine(_t.Root, "fehlt")], 10));
+        var copy = Pictures.Import(a, own);
+        Assert.EndsWith(".jpg", copy);
+        Pictures.DeleteCopy(a, own);
+        Pictures.DeleteCopy(copy, own);
+        Assert.True(File.Exists(a));
+        Assert.False(File.Exists(copy));
+    }
 }

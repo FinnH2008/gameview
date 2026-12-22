@@ -11,8 +11,10 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 ## Was es kann
 
 - **Findet Spiele** aus Steam, Epic Games, Xbox/Game Pass, GOG, Ubisoft Connect, EA App und Battle.net. Andere fügst du als `.exe` hinzu.
-- **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Umschalten unter Einstellungen.
-- **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Die Tastensymbole passen sich an.
+- **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Jeder mit eigenem Aufbau, eigenen Tönen und eigener Startanimation. Umschalten unter Einstellungen.
+- **Spielseite, Ordner, eigene Bilder**: Cover und Hintergrund je Spiel austauschen, Spiele in Ordner sortieren, Profil mit Name und Bild.
+- **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“.
+- **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Mit Vibration, die Tastensymbole passen sich an.
 - **Optimiert beim Spielen** und stellt danach alles zurück, auch nach einem Absturz.
 
 ## Was die Optimierung macht

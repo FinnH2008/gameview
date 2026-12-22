@@ -60,6 +60,9 @@ public static class GameLibrary
     {
         g.Favorite = config.Favorites.Contains(g.Id);
         g.Hidden = config.Hidden.Contains(g.Id);
+        var art = config.Art.GetValueOrDefault(g.Id);
+        g.CustomCover = art?.Cover is { } c && File.Exists(c) ? c : null;
+        g.CustomHero = art?.Hero is { } h && File.Exists(h) ? h : null;
         if (!config.Stats.TryGetValue(g.Id, out var s)) return;
         if (s.LastPlayed > (g.LastPlayed ?? DateTime.MinValue)) g.LastPlayed = s.LastPlayed;
         g.PlaySeconds = Math.Max(g.PlaySeconds, s.Seconds);

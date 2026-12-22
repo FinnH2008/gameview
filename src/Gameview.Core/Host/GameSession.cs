@@ -17,6 +17,8 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
     private CancellationTokenSource? _cancel;
     private volatile IReadOnlyList<int> _pids = [];
 
+    /// <summary>Beginn der laufenden Runde.</summary>
+    public DateTime? RunningSince { get; private set; }
     public Game? Game { get; private set; }
     public SessionPhase Phase { get; private set; }
     public IReadOnlyList<int> Pids => _pids;
@@ -45,6 +47,7 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
         {
             _cancel = null;
             _pids = [];
+            RunningSince = null;
             Phase = SessionPhase.Idle;
             Game = null;
             await Task.Run(() => optimizer.Sync(false));
@@ -79,6 +82,7 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
             await Task.Delay(Interval, cancel);
         }
 
+        RunningSince = DateTime.UtcNow;
         Phase = SessionPhase.Running;
         Changed?.Invoke();
         var boosted = new HashSet<int>();

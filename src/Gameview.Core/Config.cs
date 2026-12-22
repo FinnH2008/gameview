@@ -19,6 +19,18 @@ public sealed class ManualGame
     public string Exe { get; set; } = "";
 }
 
+public sealed class CustomArt
+{
+    public string? Cover { get; set; }
+    public string? Hero { get; set; }
+}
+
+public sealed class GameFolder
+{
+    public string Name { get; set; } = "";
+    public HashSet<string> Games { get; set; } = [];
+}
+
 /// <summary>Was der Optimierer verändert hat. Liegt auf der Platte, damit ein Absturz nichts verstellt zurücklässt.</summary>
 public sealed class BoostSnapshot
 {
@@ -41,6 +53,12 @@ public sealed class Config
     public bool Sound { get; set; } = true;
     public bool Fullscreen { get; set; } = true;
     public bool HomeButton { get; set; } = true;
+    public bool Vibration { get; set; } = true;
+    public bool BootAnimation { get; set; } = true;
+
+    public string ProfileName { get; set; } = "Spieler 1";
+    public string? ProfilePicture { get; set; }
+    public int ProfileColor { get; set; }
 
     public BoostMode BoostMode { get; set; } = BoostMode.WhilePlaying;
     public bool BoostPowerPlan { get; set; } = true;
@@ -52,6 +70,8 @@ public sealed class Config
     public HashSet<string> Hidden { get; set; } = [];
     public Dictionary<string, GameStats> Stats { get; set; } = [];
     public List<ManualGame> ManualGames { get; set; } = [];
+    public Dictionary<string, CustomArt> Art { get; set; } = [];
+    public List<GameFolder> Folders { get; set; } = [];
     public BoostSnapshot? Snapshot { get; set; }
 }
 

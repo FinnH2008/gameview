@@ -77,6 +77,17 @@ public static partial class WindowsTools
         }
     }
 
+    // ---- Lautstärke ----
+    public enum Volume : byte { Mute = 0xAD, Down = 0xAE, Up = 0xAF }
+
+    /// <summary>Wie ein Druck auf die Lautstärketaste der Tastatur, samt Anzeige von Windows.</summary>
+    public static void PressVolume(Volume key)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        KeybdEvent((byte)key, 0, 1, 0);
+        KeybdEvent((byte)key, 0, 1 | 2, 0);
+    }
+
     // ---- Töne ----
     private static nint _sound;
 
@@ -152,6 +163,8 @@ public static partial class WindowsTools
     private static partial bool ShowWindow(nint window, int command);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsIconic(nint window);
+    [LibraryImport("user32.dll", EntryPoint = "keybd_event")]
+    private static partial void KeybdEvent(byte key, byte scan, uint flags, nuint extra);
     [LibraryImport("winmm.dll", EntryPoint = "PlaySoundW")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PlaySound(nint sound, nint module, uint flags);
     [LibraryImport("user32.dll", EntryPoint = "PrivateExtractIconsW", StringMarshalling = StringMarshalling.Utf16)]

@@ -23,12 +23,14 @@ public sealed class Backdrop : Panel
         Background = Vertical((skin.BgTop, 0), (skin.BgBottom, 1));
         if (skin.Waves) Children.Add(Waves());
         // PS4- und Switch-Stil bleiben bewusst ruhig
-        if (skin.Layout is HomeLayout.Rows or HomeLayout.Spotlight)
+        if (skin.Layout is HomeLayout.Rows or HomeLayout.Dashboard or HomeLayout.Spotlight)
         {
-            _art.Opacity = skin.Layout == HomeLayout.Spotlight ? 1 : 0.6;
+            _art.Opacity = skin.Layout == HomeLayout.Rows ? 0.6 : 1;
             Children.Add(_art);
             Children.Add(skin.Layout == HomeLayout.Spotlight
                 ? new Panel { Background = Vertical((Fade(skin.BgBottom, 0.65), 0), (Fade(skin.BgBottom, 0.10), 0.35), (Fade(skin.BgBottom, 0.92), 1)) }
+                : skin.Layout == HomeLayout.Dashboard
+                ? new Panel { Background = Vertical((Fade(skin.BgBottom, 0.60), 0), (Fade(skin.BgBottom, 0.15), 0.25), (Fade(skin.BgBottom, 0.88), 0.8), (skin.BgBottom, 1)) }
                 : new Panel { Background = Vertical((Fade(skin.BgBottom, 0.35), 0), (Fade(skin.BgBottom, 0.75), 0.35), (skin.BgBottom, 0.62)) });
         }
         // Beim schnellen Durchblättern nicht jedes Bild laden
@@ -62,7 +64,7 @@ public sealed class Backdrop : Panel
         Control? layer = null;
         if (game is not null)
         {
-            var bitmap = game.Hero is { } hero ? await Images.Load(hero, 1920) : null;
+            var bitmap = game.HeroImage is { } hero ? await Images.Load(hero, 1920) : null;
             if (_game != game) return;
             if (bitmap is not null) layer = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
             else

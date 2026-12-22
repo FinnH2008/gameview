@@ -86,12 +86,15 @@ public sealed partial class MainWindow : Window
         _view.Quit += Close;
         _view.Minimize += () => WindowState = WindowState.Minimized;
         _view.Restore += BringToFront;
+        _view.Rumble += _pads.Rumble;
+        _view.Battery = _pads.Battery;
 
         _pads.Pressed += a =>
         {
             _view.SetController(_pads.Active);
             if (a != PadAction.Home) _view.Handle(a);
-            else if (Model.Config.HomeButton && !IsActive) BringToFront();
+            else if (IsActive) _view.OnHome();
+            else if (Model.Config.HomeButton) BringToFront();
         };
         _pads.Connection += (name, on) =>
         {
@@ -114,6 +117,7 @@ public sealed partial class MainWindow : Window
         Opened += async (_, _) =>
         {
             _poll.Start();
+            if (Model.Config.BootAnimation) _view.PlayBoot();
             RegisterHotkey();
             await Task.Run(Model.Optimizer.Recover);
             await Model.Scan();

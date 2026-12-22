@@ -18,6 +18,12 @@ public sealed class Game
     public string? Hero { get; init; }
     public string? IconExe { get; init; }
 
+    /// <summary>Vom Nutzer gewählte Bilder gehen vor.</summary>
+    public string? CustomCover { get; set; }
+    public string? CustomHero { get; set; }
+    public string? CoverImage => CustomCover ?? Cover;
+    public string? HeroImage => CustomHero ?? Hero;
+
     public DateTime? LastPlayed { get; set; }
     public long PlaySeconds { get; set; }
     public bool Favorite { get; set; }
