@@ -14,7 +14,7 @@ public sealed class GameArt : Panel
     private readonly Game _game;
     private readonly int _decode;
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, Transitions = [Ui.Number(OpacityProperty, 250)] };
-    private readonly string? _source;
+    private readonly bool _wide;
     private bool _wanted;
 
     /// <param name="wide">Querformat mit dem Hintergrundbild und dem Titel darüber.</param>
@@ -22,7 +22,7 @@ public sealed class GameArt : Panel
     {
         _game = game;
         _decode = decode;
-        _source = wide ? game.HeroImage : game.CoverImage;
+        _wide = wide;
         ClipToBounds = true;
         var (a, b, c) = Colors(game);
         Background = new LinearGradientBrush
@@ -62,6 +62,10 @@ public sealed class GameArt : Panel
         Children.Add(label);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); _game.ArtChanged += Reload; }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); _game.ArtChanged -= Reload; }
+    private void Reload() { if (_wanted) { _wanted = false; Show(true); } }
+
     public static (Color, Color, Color) Colors(Game game)
     {
         var hue = Hash(game.Title) % 360;
@@ -77,12 +81,19 @@ public sealed class GameArt : Panel
         if (_wanted == on) return;
         _wanted = on;
         if (!on) { _image.Source = null; _image.Opacity = 0; return; }
-        var bitmap = _source is { } cover ? await Images.Load(cover, _decode) : null;
+        var bitmap = (_wide ? _game.HeroImage ?? _game.CoverImage : _game.CoverImage) is { } cover ? await Images.Load(cover, _decode) : null;
         var icon = bitmap is null && _game.IconExe is { } exe ? await Images.Load("icon:" + exe, 256) : null;
         if (!_wanted || (bitmap ?? icon) is not { } image) return;
         _image.Source = image;
         _image.Opacity = 1;
-        if (icon is null) return;
+        if (icon is null)
+        {
+            _image.Stretch = Stretch.UniformToFill;
+            _image.Width = _image.Height = double.NaN;
+            _image.VerticalAlignment = VerticalAlignment.Stretch;
+            _image.Margin = default;
+            return;
+        }
         _image.Stretch = Stretch.Uniform;
         _image.Width = _image.Height = 0.42 * Math.Min(Bounds.Width, Bounds.Height);
         _image.VerticalAlignment = VerticalAlignment.Top;

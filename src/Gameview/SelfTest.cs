@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Gameview.Core;
 using Gameview.Core.Host;
 using Gameview.Core.Library;
+using Gameview.Core.Online;
 
 namespace Gameview;
 
@@ -11,12 +12,58 @@ namespace Gameview;
 /// </summary>
 internal static class SelfTest
 {
+    /// <summary>Erzeugt einen Ton als WAV und M4A und liest ihn wie Titelmusik wieder ein.</summary>
+    private static void CheckMusic(Action<string, bool, object?> check)
+    {
+        var dir = Directory.CreateTempSubdirectory("gameview").FullName;
+        try
+        {
+            var wav = Path.Combine(dir, "ton.wav");
+            File.WriteAllBytes(wav, Sounds.Get("ps5", Sfx.Boot));
+            var m4a = Path.Combine(dir, "ton.m4a");
+            using (var source = new NAudio.Wave.WaveFileReader(wav)) NAudio.Wave.MediaFoundationEncoder.EncodeToAac(source, m4a);
+            foreach (var file in new[] { wav, m4a })
+            {
+                using var reader = MusicPlayer.Open(file);
+                var samples = new float[(int)(reader.WaveFormat.SampleRate * reader.WaveFormat.Channels * reader.TotalTime.TotalSeconds * 2.5)];
+                var read = new MusicPlayer.Loop(reader).Read(samples, 0, samples.Length);
+                check("Musik " + Path.GetExtension(file), read == samples.Length && samples.Skip(samples.Length * 3 / 5).Any(s => Math.Abs(s) > 0.02f), $"{read} Werte in Schleife");
+            }
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    /// <summary>Fragt die echten Dienste. Nur zur Ansicht, weil sie auch mal ausfallen dürfen.</summary>
+    private static async Task CheckOnline(List<string> log)
+    {
+        var info = new GameInfoService(null);
+        foreach (var title in new[] { "Hades", "Celeste", "The Witcher 3: Wild Hunt", "Stardew Valley", "Fortnite" })
+        {
+            var g = new Game { Id = "epic:" + title, Store = "Epic Games", Title = title, Launch = LaunchKind.Uri, LaunchTarget = "" };
+            await info.LoadArt(g);
+            var music = await info.LoadMusic(g, true);
+            log.Add($"NETZ   {title} | {g.CoverImage} | {g.HeroImage} | {info.Get(g)?.Description?.Length} Zeichen | {info.Get(g)?.MusicTitle} {music}");
+            if (music is null) continue;
+            try
+            {
+                using var reader = MusicPlayer.Open(music);
+                log.Add($"NETZ   Musik lesbar: {reader.TotalTime.TotalSeconds:N0}s, {new MusicPlayer.Loop(reader).Read(new float[88200], 0, 88200)} Werte");
+            }
+            catch (Exception e) { log.Add("NETZ   Musik nicht lesbar: " + e.Message); }
+        }
+        var profile = await Web.Get("https://steamcommunity.com/profiles/76561197960287930/?xml=1");
+        log.Add($"NETZ   Steam-Profil: {(profile is null ? "keine Antwort" : SteamFriends.ReadProfile(profile, new Friend(1, "?")))}");
+        var friends = await Web.Get("https://steamcommunity.com/profiles/76561197960287930/friends/?xml=1");
+        log.Add($"NETZ   Steam-Freundesliste: {SteamFriends.ReadFriendIds(friends).Count}");
+    }
+
     public static int Run(string[] args)
     {
         var files = args.Where(a => !a.StartsWith("--")).ToArray();
         var log = new List<string>();
         var failed = false;
-        void Check(string name, bool ok, object? detail = null) { failed |= !ok; log.Add($"{(ok ? "OK    " : "FEHLER")} {name}  {detail}"); }
+        void Check(string name, bool ok, object? detail = null)
+        { failed |= !ok; log.Add($"{(ok ? "OK    " : "FEHLER")} {name}  {detail}"); }
 
         try
         {
@@ -42,6 +89,9 @@ internal static class SelfTest
             Check("Energieplan wiederhergestellt", system.GetPowerPlan() == plan, system.GetPowerPlan());
 
             using (var pads = new Gamepads()) { pads.Poll(true); Check("SDL geladen", pads.Ready); }
+
+            CheckMusic(Check);
+            if (args.Contains("--online")) CheckOnline(log).Wait(TimeSpan.FromSeconds(60));
 
             if (files.Length > 1)
             {

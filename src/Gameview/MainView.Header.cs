@@ -38,18 +38,18 @@ public sealed partial class MainView
         {
             case HeaderStyle.Xbox:
                 left.Children.Add(ProfileItem(true));
-                var pill = Ui.Row(6, Pill(0), Pill(1), Pill(-1), Pill(2), Pill(3), Pill(4));
+                var pill = Ui.Row(6, Pill(0), Pill(1), Pill(-2), Pill(-1), Pill(2), Pill(3), Pill(4));
                 head.Children.Add(new Border { Child = pill, Background = Ui.Brush(Skin.Panel), CornerRadius = new CornerRadius(36), Padding = new Thickness(6) }
                     .At(HorizontalAlignment.Center, VerticalAlignment.Center));
                 break;
             case HeaderStyle.Ps5:
                 left.Children.AddRange([TextTab(0, "Spiele"), TextTab(1)]);
-                status.Children.InsertRange(0, [Ui.Row(4, Bare(-1), Bare(2), Bare(3), Bare(4)), ProfileItem(false)]);
+                status.Children.InsertRange(0, [Ui.Row(4, Bare(-2), Bare(-1), Bare(2), Bare(3), Bare(4)), ProfileItem(false)]);
                 break;
             case HeaderStyle.Ps4:
                 left.Children.Add(ProfileItem(true));
                 // Funktionsleiste über den Spielen
-                var functions = Ui.Row(18, Function(0), Function(1), Function(-1), Function(2), Function(3), Function(4))
+                var functions = Ui.Row(18, Function(0), Function(1), Function(-2), Function(-1), Function(2), Function(3), Function(4))
                     .At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 86, 0, 0));
                 left.VerticalAlignment = status.VerticalAlignment = VerticalAlignment.Top;
                 status.Margin = new Thickness(0, 12, 0, 0);
@@ -63,6 +63,7 @@ public sealed partial class MainView
                 var circles = Ui.Row(22);
                 for (var i = 0; i < 5; i++) circles.Children.Add(Circle(i, Color.Parse(colors[i]), label));
                 circles.Children.Insert(2, Circle(-1, Color.Parse("#2C78C8"), label));
+                circles.Children.Insert(2, Circle(-2, Color.Parse("#8A4FC4"), label));
                 circles.HorizontalAlignment = HorizontalAlignment.Center;
                 var bottom = Ui.Column(8, circles, label);
                 bottom.Margin = new Thickness(0, 8, 0, 14);
@@ -71,24 +72,24 @@ public sealed partial class MainView
                 break;
             default:
                 left.Children.AddRange([TextTab(0), TextTab(1), TextTab(2), TextTab(3)]);
-                status.Children.InsertRange(0, [Ui.Row(4, Bare(-1), Bare(4)), ProfileItem(false)]);
+                status.Children.InsertRange(0, [Ui.Row(4, Bare(-2), Bare(-1), Bare(4)), ProfileItem(false)]);
                 break;
         }
     }
 
-    /// <param name="index">0 bis 3 = Bereiche, 4 = Ausschalten, -1 = Suche.</param>
+    /// <param name="index">0 bis 3 = Bereiche, 4 = Ausschalten, -1 = Suche, -2 = Freunde.</param>
     private NavItem HeadItem(int index)
     {
         var item = new NavItem
         {
-            Key = index < 0 ? "nav:search" : "nav:" + index, Group = "nav", BorderThickness = new Thickness(3),
-            Confirm = index switch { < 0 => ShowSearch, 4 => ShowPower, _ => () => Open(index) }
+            Key = index switch { -2 => "nav:friends", -1 => "nav:search", _ => "nav:" + index }, Group = "nav", BorderThickness = new Thickness(3),
+            Confirm = index switch { -2 => ShowFriends, -1 => ShowSearch, 4 => ShowPower, _ => () => Open(index) }
         };
         if (index == _tab) Nav.Remember(item);
         return item;
     }
 
-    private static (string Label, string Icon) Info(int index) => index switch { < 0 => ("Suche", "search"), 4 => ("Ausschalten", "power"), _ => Tabs[index] };
+    private static (string Label, string Icon) Info(int index) => index switch { -2 => ("Freunde", "friends"), -1 => ("Suche", "search"), 4 => ("Ausschalten", "power"), _ => Tabs[index] };
 
     private NavItem TextTab(int index, string? name = null)
     {

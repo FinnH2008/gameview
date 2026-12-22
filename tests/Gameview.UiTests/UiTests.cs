@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Gameview.Core;
 using Gameview.Core.Host;
+using Gameview.Core.Online;
 
 namespace Gameview.UiTests;
 
@@ -327,4 +329,99 @@ public sealed class UiTests
         Assert.Equal(all.Count, all.Distinct().Count());
         foreach (var sfx in Enum.GetValues<Sfx>()) Assert.True(Sounds.Get("ps5", sfx).Length > 1000);
     }
+
+    private sealed class FakePlayer : IMusicPlayer
+    {
+        public string? Now;
+        public void Play(string source, float volume) => Now = source;
+        public void Stop() => Now = null;
+    }
+
+    [Fact]
+    public Task Titelmusik_folgt_der_Auswahl_und_schweigt_im_Spiel() => Run(async (v, w) =>
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var player = new FakePlayer();
+            v.Music = new ThemeMusic(v.Model, player);
+            async Task Until(Func<bool> ok) { for (var i = 0; i < 120 && !ok(); i++) await Settle(50); Assert.True(ok()); }
+            ThemeMusic.Choose(v.Model, v.Model.Games[1], file);
+            Press(v, PadAction.Right);
+            await Until(() => player.Now == file);
+            v.Music.WindowActive = false; v.Music.Update();
+            Assert.Null(player.Now); // sofort still
+            v.Music.WindowActive = true; v.Music.Update();
+            await Until(() => player.Now == file);
+            Press(v, PadAction.Confirm);
+            await Until(() => player.Now is null);
+            v.Model.Session.StopWatching();
+            await Until(() => player.Now == file);
+
+            v.ShowDetails(v.Model.Games[1]);
+            Choose(v, "music");
+            await Shot(w, "dialog-musik");
+            Choose(v, "Keine Musik für dieses Spiel");
+            await Until(() => player.Now is null);
+            Choose(v, "music", "Automatisch suchen");
+            Assert.Empty(v.Model.Config.GameMusic);
+            Press(v, PadAction.Back);
+            ThemeMusic.Choose(v.Model, v.Model.Games[1], file);
+            v.Music.Refresh();
+            await Until(() => player.Now == file);
+            v.Open(3);
+            await Until(() => player.Now is null);
+        }
+        finally { File.Delete(file); }
+    });
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Freunde(string skin) => Run(async (v, w) =>
+    {
+        Assert.Contains(v.Nav.Items(), i => i.Key == "nav:friends");
+        v.ShowFriends();
+        await Settle();
+        Assert.Equal("friend:2", v.Nav.Current!.Key); // Jonas spielt, alphabetisch vorne
+        await Shot(w, skin + "-8-freunde");
+        Press(v, PadAction.Down, PadAction.Confirm);
+        await Shot(w, skin + "-9-freund");
+        Choose(v, "Sternenfracht auch spielen");
+        Assert.Equal("Sternenfracht", v.Model.Session.Game?.Title);
+        v.Model.Session.StopWatching();
+        for (var i = 0; i < 40 && v.HasOverlay; i++) await Settle(50);
+        Assert.False(v.HasOverlay);
+        v.ShowFriends();
+        Press(v, PadAction.Back);
+        Assert.False(v.HasOverlay);
+        Assert.NotNull(v.Nav.Current);
+    }, skin);
+
+    [Fact]
+    public void Meldung_nur_bei_neu_gestarteten_Spielen()
+    {
+        Friend F(ulong id, FriendState s, string? game = null) => new(id, "F" + id) { State = s, Game = game };
+        Assert.Equal("", MainView.Started([], [F(1, FriendState.InGame, "A")]));
+        Assert.Equal("", MainView.Started([F(1, FriendState.InGame, "A")], [F(1, FriendState.InGame, "A")]));
+        Assert.Equal("F1 spielt jetzt A", MainView.Started([F(1, FriendState.Online)], [F(1, FriendState.InGame, "A")]));
+        Assert.Equal("F1 und 1 weitere spielen jetzt", MainView.Started([F(1, FriendState.Online), F(2, FriendState.Offline)], [F(1, FriendState.InGame, "A"), F(2, FriendState.InGame, "B")]));
+    }
+
+    [Fact]
+    public Task Gefundene_Bilder_erscheinen_ohne_Neuaufbau() => Run(async (v, w) =>
+    {
+        var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".png");
+        try
+        {
+            w.CaptureRenderedFrame()!.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            var tile = (GameTile)v.Nav.Current!;
+            bool HasImage() => tile.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null);
+            Assert.False(HasImage());
+            v.Model.Games[0].FoundCover = v.Model.Games[0].FoundHero = file;
+            v.Model.Games[0].NotifyArt();
+            for (var i = 0; i < 60 && !HasImage(); i++) await Settle(50);
+            Assert.True(HasImage());
+            Assert.Same(tile, v.Nav.Current);
+        }
+        finally { File.Delete(file); }
+    });
 }

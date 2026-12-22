@@ -59,6 +59,14 @@ public static partial class WindowsTools
             Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false })?.Dispose();
     }
 
+    /// <summary>Öffnet steam://- und https://-Adressen im zuständigen Programm.</summary>
+    public static void OpenUrl(string url)
+    {
+        if (!OperatingSystem.IsWindows() || !(url.StartsWith("steam://") || url.StartsWith("https://"))) return;
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { } // kein passendes Programm installiert
+    }
+
     // ---- Fenster ----
     public static void FocusGame(IEnumerable<int> pids)
     {

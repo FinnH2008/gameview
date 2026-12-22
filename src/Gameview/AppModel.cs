@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Gameview.Core;
 using Gameview.Core.Host;
 using Gameview.Core.Library;
+using Gameview.Core.Online;
 
 namespace Gameview;
 
@@ -16,6 +17,8 @@ public sealed class AppModel
     public GameSession Session { get; }
     public IReadOnlyList<Game> Games { get; private set; } = [];
     public IReadOnlyList<string> ScanErrors { get; private set; } = [];
+    public GameInfoService Info { get; }
+    private readonly SteamFriends _steam;
     public bool Scanning { get; private set; }
     public event Action? GamesChanged;
 
@@ -26,6 +29,8 @@ public sealed class AppModel
         System = demo ? new DemoSystem() : new RealSystem();
         Optimizer = new Optimizer(System, Store);
         Session = new GameSession(System, Optimizer, Store);
+        Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);
+        _steam = new SteamFriends(!demo && OperatingSystem.IsWindows() ? SteamScanner.FindRoot(new WindowsRegistry()) : null);
         if (demo) Games = DemoData.Games(Config);
     }
 
@@ -40,10 +45,52 @@ public sealed class AppModel
             var result = await Task.Run(() => GameLibrary.Scan(GameLibrary.DefaultScanners(), Config));
             Games = result.Games;
             ScanErrors = result.Errors;
+            foreach (var g in Games) Info.Apply(g);
         }
         finally { Scanning = false; }
         GamesChanged?.Invoke();
+        LoadInfos();
     }
+
+    // ---- Bilder und Beschreibungen aus dem Netz ----
+
+    private int _infoRun;
+
+    /// <summary>Holt fehlende Bilder nach und nach, damit der Shop uns nicht aussperrt. Vom UI-Thread aufrufen.</summary>
+    public async void LoadInfos()
+    {
+        var run = ++_infoRun;
+        var games = Games;
+        var failures = 0;
+        // Was man sieht, zuerst: Spiele ohne Cover, dann die zuletzt gespielten
+        foreach (var g in games.OrderBy(g => g.CoverImage is not null).ThenByDescending(g => g.LastPlayed ?? DateTime.MinValue).ToList())
+        {
+            if (run != _infoRun || !Config.OnlineInfo || Demo || failures == 3) return;
+            if (!Info.NeedsArt(g)) continue;
+            try
+            {
+                if (await Task.Run(() => Info.LoadArt(g))) { failures = 0; g.NotifyArt(); }
+                else if (Info.NeedsArt(g)) failures++; // nicht erreichbar, beim nächsten Suchlauf wieder
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            await Task.Delay(1500);
+        }
+    }
+
+    // ---- Freunde ----
+
+    public IReadOnlyList<Friend> Friends => Demo ? DemoData.Friends : _steam.List;
+
+    /// <summary>Holt den Status neu, wenn er älter als eine Minute ist.</summary>
+    public async Task<FriendsResult> RefreshFriends()
+    {
+        if (Demo || _friendsTask is null && DateTime.UtcNow - _steam.Updated < TimeSpan.FromMinutes(1)) return FriendsResult.Ok;
+        _friendsTask ??= Task.Run(_steam.Refresh);
+        try { return await _friendsTask; }
+        finally { _friendsTask = null; }
+    }
+
+    private Task<FriendsResult>? _friendsTask;
 
     public void ToggleFavorite(Game g)
     {
@@ -136,6 +183,13 @@ internal sealed class DemoSystem : ISystem
 
 internal static class DemoData
 {
+    public static readonly IReadOnlyList<Friend> Friends = SteamFriends.Sort(
+    [
+        new(1, "Mira") { State = FriendState.InGame, Game = "Sternenfracht" }, new(2, "Jonas") { State = FriendState.InGame, Game = "Waldhüter" },
+        new(3, "Kante_88") { State = FriendState.Online }, new(4, "Pixelpaula") { State = FriendState.Online },
+        new(5, "Emre") { State = FriendState.Offline }, new(6, "Nachtfalke") { State = FriendState.Offline }, new(7, "Lotte") { State = FriendState.Unknown }
+    ]);
+
     public static IReadOnlyList<Game> Games(Config config)
     {
         (string Title, string Store, int Hours, int DaysAgo)[] list =

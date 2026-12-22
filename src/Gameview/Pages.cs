@@ -94,6 +94,7 @@ public sealed class HomePage(MainView view) : Page(view)
         // Im Switch-Stil wandert der Name mit der Kachel mit
         if (Skin.Layout == HomeLayout.Center && _main is not null) _title.Margin = new Thickness(Edge + 10 + Math.Min(_main.SelectedX, 1000), 0, 0, 0);
         View.Backdrop.Show(game);
+        View.Music?.Want(game);
     }
 
     private GameTile Tile(Game game, string row, double w, double h, bool grow, bool wide = false) =>
@@ -280,7 +281,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _tiles = games.Select(g => new GameTile(Skin, g, TileW, TileH, true)
         {
             Key = g.Id, Confirm = () => View.Launch(g),
-            OnFocus = () => _info.Text = $"{g.Title}   ·   {g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}"
+            OnFocus = () => { _info.Text = $"{g.Title}   ·   {g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}"; View.Music?.Want(g); }
         }).ToList();
         var grid = new WrapPanel { ItemSpacing = Gap, LineSpacing = Gap, Width = Columns * (TileW + Gap) - Gap, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(100, 14, 0, 60) };
         grid.Children.AddRange(_tiles);
@@ -467,8 +468,14 @@ public sealed class SettingsPage(MainView view) : Page(view)
             Ui.Setting(Skin, "Tastensymbole", "Automatisch richtet sich nach dem angeschlossenen Controller.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
             Ui.Setting(Skin, "Bedientöne", "Jeder Skin hat eigene Töne.", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
+            Ui.Setting(Skin, "Titelmusik", "Spielt die Musik des ausgewählten Spiels, aus dem Spielordner oder als Hörprobe von iTunes.", () => Model.Config.Music switch { 0 => "Aus", 1 => "Leise", 2 => "Mittel", _ => "Laut" },
+                Change(c => c.Music = (c.Music + 1) % 4, () => View.Music?.Refresh())),
             Ui.Setting(Skin, "Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
             Ui.Setting(Skin, "Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne. Mit der Tastatur geht das über Strg+Alt+G.", () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
+            Heading("Internet"),
+            Ui.Setting(Skin, "Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
+                Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
+            Ui.Setting(Skin, "Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),
             Heading("Start"),
             Ui.Setting(Skin, "Mit Windows starten", "Der PC fährt direkt in Gameview hoch, wie eine Konsole.", () => WindowsTools.Autostart, () => { if (!Model.Demo) WindowsTools.Autostart ^= true; }),
             Ui.Setting(Skin, "Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),

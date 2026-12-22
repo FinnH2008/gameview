@@ -21,8 +21,17 @@ public sealed class Game
     /// <summary>Vom Nutzer gewählte Bilder gehen vor.</summary>
     public string? CustomCover { get; set; }
     public string? CustomHero { get; set; }
-    public string? CoverImage => CustomCover ?? Cover;
-    public string? HeroImage => CustomHero ?? Hero;
+    /// <summary>Im Netz gefundene Bilder.</summary>
+    public string? FoundCover { get; set; }
+    public string? FoundHero { get; set; }
+    /// <summary>Die Bilder des Launchers sind nur geraten oder unpassend geschnitten, gefundene sind besser.</summary>
+    public bool WeakArt { get; init; }
+    public string? CoverImage => CustomCover ?? (WeakArt ? FoundCover ?? Cover : Cover ?? FoundCover);
+    public string? HeroImage => CustomHero ?? (WeakArt ? FoundHero ?? Hero : Hero ?? FoundHero);
+
+    /// <summary>Neue Bilder sind da. Kommt auf dem UI-Thread.</summary>
+    public event Action? ArtChanged;
+    public void NotifyArt() => ArtChanged?.Invoke();
 
     public DateTime? LastPlayed { get; set; }
     public long PlaySeconds { get; set; }

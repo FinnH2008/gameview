@@ -16,6 +16,7 @@ public sealed class Backdrop : Panel
     private readonly Panel _art = new();
     private readonly DispatcherTimer _delay;
     private Game? _game, _shown;
+    private string? _shownImage;
 
     public Backdrop(Skin skin)
     {
@@ -49,18 +50,25 @@ public sealed class Backdrop : Panel
 
     public void Show(Game? game)
     {
-        _game = game;
+        if (_game != game)
+        {
+            if (_game is not null) _game.ArtChanged -= Reload;
+            if (game is not null) game.ArtChanged += Reload;
+            _game = game;
+        }
         _delay.Stop();
         _delay.Start();
     }
 
-    public void Clear() { _delay.Stop(); _game = null; Update(); }
+    private void Reload() { _delay.Stop(); _delay.Start(); }
+
+    public void Clear() { Show(null); _delay.Stop(); Update(); }
 
     private async void Update()
     {
         var game = _game;
-        if (game == _shown && _art.Children.Count > 0) return;
-        _shown = game;
+        if (game == _shown && game?.HeroImage == _shownImage && _art.Children.Count > 0) return;
+        (_shown, _shownImage) = (game, game?.HeroImage);
         Control? layer = null;
         if (game is not null)
         {

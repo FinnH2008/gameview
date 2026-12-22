@@ -13,6 +13,9 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 - **Findet Spiele** aus Steam, Epic Games, Xbox/Game Pass, GOG, Ubisoft Connect, EA App und Battle.net. Andere fügst du als `.exe` hinzu.
 - **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Jeder mit eigenem Aufbau, eigenen Tönen und eigener Startanimation. Umschalten unter Einstellungen.
 - **Spielseite, Ordner, eigene Bilder**: Cover und Hintergrund je Spiel austauschen, Spiele in Ordner sortieren, Profil mit Name und Bild.
+- **Cover, Hintergründe und Beschreibungen** kommen automatisch aus dem Steam-Shop, auch für Spiele anderer Launcher.
+- **Titelmusik** wie auf der PS5: aus dem Spielordner, als Hörprobe von iTunes oder deine eigene Datei.
+- **Steam-Freunde**: sehen, wer online ist und was gespielt wird, Nachricht schreiben, dasselbe Spiel starten.
 - **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“.
 - **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Mit Vibration, die Tastensymbole passen sich an.
 - **Optimiert beim Spielen** und stellt danach alles zurück, auch nach einem Absturz.
@@ -28,6 +31,10 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 | Temporäre Dateien löschen, die älter als 7 Tage sind | nur auf Knopfdruck |
 
 „RAM-Booster“ und Registry-Tricks sind absichtlich nicht dabei, sie bringen nichts oder schaden.
+
+## Was ins Internet geht
+
+Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Beides lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
 
 ## Bedienung
 

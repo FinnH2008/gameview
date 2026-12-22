@@ -38,7 +38,7 @@ jobs:
           $gog = New-Item -Force HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\7
           $gog | New-ItemProperty -Name gameName -Value 'Gog Zwei' | Out-Null
           $gog | New-ItemProperty -Name exe -Value 'C:\Gog\Zwei\Testspiel.exe' | Out-Null
-          $p = Start-Process publish\Gameview.exe -ArgumentList '--selftest','ergebnis.txt','C:\Gog\Zwei\Testspiel.exe' -PassThru -Wait
+          $p = Start-Process publish\Gameview.exe -ArgumentList '--selftest','--online','ergebnis.txt','C:\Gog\Zwei\Testspiel.exe' -PassThru -Wait
           Get-Content ergebnis.txt -Encoding UTF8
           if ($p.ExitCode -ne 0) { exit 1 }
           if (-not (Select-String ergebnis.txt -Pattern 'steam:42' -Quiet) -or -not (Select-String ergebnis.txt -Pattern 'gog:7' -Quiet)) { throw 'Spiele nicht gefunden' }

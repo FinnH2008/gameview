@@ -56,6 +56,15 @@ public sealed class Config
     public bool Vibration { get; set; } = true;
     public bool BootAnimation { get; set; } = true;
 
+    /// <summary>Bilder und Beschreibungen im Steam-Shop suchen.</summary>
+    public bool OnlineInfo { get; set; } = true;
+    /// <summary>Steam-Freunde zeigen und melden, wenn jemand ein Spiel startet.</summary>
+    public bool Friends { get; set; } = true;
+    /// <summary>Titelmusik: 0 = aus bis 3 = laut.</summary>
+    public int Music { get; set; } = 2;
+    /// <summary>Eigene Musik je Spiel: Dateipfad oder "-" für keine.</summary>
+    public Dictionary<string, string> GameMusic { get; set; } = [];
+
     public string ProfileName { get; set; } = "Spieler 1";
     public string? ProfilePicture { get; set; }
     public int ProfileColor { get; set; }

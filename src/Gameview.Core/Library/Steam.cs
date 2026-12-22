@@ -4,12 +4,16 @@ public sealed class SteamScanner(IRegistry registry) : IStoreScanner
 {
     public string Store => "Steam";
 
-    public IEnumerable<Game> Scan()
+    public static string? FindRoot(IRegistry registry)
     {
         var root = registry.Read(@"HKCU\Software\Valve\Steam", "SteamPath")
                    ?? registry.Read(@"HKLM\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
-        if (root is null) yield break;
-        root = Path.GetFullPath(root);
+        return root is null ? null : Path.GetFullPath(root);
+    }
+
+    public IEnumerable<Game> Scan()
+    {
+        if (FindRoot(registry) is not { } root) yield break;
 
         var played = ReadPlaytime(root);
         foreach (var library in Libraries(root))
@@ -49,18 +53,18 @@ public sealed class SteamScanner(IRegistry registry) : IStoreScanner
         if (!int.TryParse(app.Text("StateFlags"), out var flags) || (flags & 4) == 0) return null; // 4 = vollständig installiert
 
         played.TryGetValue(id, out var p);
+        string? cover = LocalArt(root, id, "library_600x900.jpg"), hero = LocalArt(root, id, "library_hero.jpg");
         return new Game
         {
+            WeakArt = cover is null || hero is null, // neuere Spiele liegen unter anderen Adressen als den geratenen
             Id = "steam:" + id,
             Store = "Steam",
             Title = name,
             Launch = LaunchKind.Uri,
             LaunchTarget = "steam://rungameid/" + id,
             Folders = [Path.Combine(apps, "common", app.Text("installdir"))],
-            Cover = LocalArt(root, id, "library_600x900.jpg")
-                    ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg",
-            Hero = LocalArt(root, id, "library_hero.jpg")
-                   ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_hero.jpg",
+            Cover = cover ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg",
+            Hero = hero ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_hero.jpg",
             PlaySeconds = p.Minutes * 60,
             LastPlayed = p.Last > 0 ? DateTimeOffset.FromUnixTimeSeconds(p.Last).UtcDateTime : null
         };

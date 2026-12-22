@@ -26,6 +26,8 @@ public sealed partial class MainView : Panel
     public Backdrop Backdrop { get; private set; } = null!;
     public Page Page => _pages[_tab];
     public GlyphSet? Controller { get; private set; }
+    /// <summary>Titelmusik, vom Fenster gesetzt.</summary>
+    public ThemeMusic? Music { get; set; }
     public bool HasOverlay => _overlays.Count > 0;
 
     private readonly Page[] _pages;
@@ -58,7 +60,7 @@ public sealed partial class MainView : Panel
 
         AddHandler(PointerReleasedEvent, OnClick, handledEventsToo: true);
         var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        tick.Tick += (_, _) => { if (!IsEffectivelyVisible) return; UpdateClock(); if (!HasOverlay) Page.Tick(); };
+        tick.Tick += (_, _) => { if (!IsEffectivelyVisible) return; UpdateClock(); if (!HasOverlay) Page.Tick(); WatchFriends(); };
         AttachedToVisualTree += (_, _) => tick.Start();
         DetachedFromVisualTree += (_, _) => tick.Stop();
     }
@@ -99,7 +101,7 @@ public sealed partial class MainView : Panel
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
         else _surface.ClearValue(TextElement.FontFamilyProperty);
         _overlays.Clear();
-        _sessionOverlay = null;
+        _sessionOverlay = _friendsOverlay = null;
         Nav.Reset();
         Nav.Scope = _base;
         Rebuild(null);
@@ -123,6 +125,7 @@ public sealed partial class MainView : Panel
     {
         var scroll = _content.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset ?? default;
         if (Page is not HomePage) Backdrop.Clear();
+        if (Page is not (HomePage or LibraryPage)) Music?.Want(null);
         _content.Content = Page.Build();
         RefreshHints();
         // Erst nach dem Layout stehen die Positionen fest
@@ -443,6 +446,7 @@ public sealed partial class MainView : Panel
 
     private void ShowSession(bool fromUser)
     {
+        Music?.Update();
         if (_sessionOverlay is { } old) { _sessionOverlay = null; Remove(old); }
         var session = Model.Session;
         if (session.Game is not { } g) return;
@@ -459,6 +463,7 @@ public sealed partial class MainView : Panel
     private void OnEnded(Game g, SessionEnd end, string? error)
     {
         CloseSession();
+        Music?.Update();
         foreach (var game in Model.Games) Core.Library.GameLibrary.Apply(game, Model.Config);
         if (end is SessionEnd.Finished) Restore?.Invoke();
         Rebuild();

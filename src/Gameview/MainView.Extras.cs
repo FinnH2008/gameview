@@ -136,7 +136,8 @@ public sealed partial class MainView
             Ui.Button(Skin, "Ordner", () => ShowFolders(g, () => Reopen("folder")), "folder", key: "folder", group: "overlay"));
         var second = Ui.Row(14,
             Ui.Button(Skin, "Cover ändern", () => ChangeArt(g, false, () => Reopen("cover")), "image", key: "cover", group: "overlay"),
-            Ui.Button(Skin, "Hintergrund ändern", () => ChangeArt(g, true, () => Reopen("hero")), "image", key: "hero", group: "overlay"));
+            Ui.Button(Skin, "Hintergrund ändern", () => ChangeArt(g, true, () => Reopen("hero")), "image", key: "hero", group: "overlay"),
+            Ui.Button(Skin, "Musik", () => ChooseMusic(g, () => Reopen("music")), "music", key: "music", group: "overlay"));
 
         var facts = new WrapPanel { ItemSpacing = 50, LineSpacing = 18 };
         void Fact(string label, string value) => facts.Children.Add(Ui.Column(2, Ui.Text(label, 19, Skin.Muted), Ui.Text(value, 24, Skin.Text, FontWeight.Medium, 620)));
@@ -150,7 +151,12 @@ public sealed partial class MainView
         var title = Ui.Text(g.Title, 68, Skin.Text, Skin.TitleWeight, 1300);
         title.TextWrapping = TextWrapping.Wrap;
         title.MaxLines = 2;
-        var right = Ui.Column(26, title, facts, Ui.Column(14, first, second)).At(HorizontalAlignment.Left, VerticalAlignment.Bottom);
+        var about = Ui.Text(Model.Info.Get(g)?.Description ?? "", 23, Skin.Text, maxWidth: 1150);
+        about.TextWrapping = TextWrapping.Wrap;
+        about.LineHeight = 32;
+        about.MaxLines = 4;
+        about.IsVisible = about.Text!.Length > 0;
+        var right = Ui.Column(26, title, about, facts, Ui.Column(14, first, second)).At(HorizontalAlignment.Left, VerticalAlignment.Bottom);
         Grid.SetColumn(right, 1);
         var layout = new Grid
         {
@@ -161,6 +167,7 @@ public sealed partial class MainView
             .At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 100, 20));
         me = Push(new Panel { Background = Ui.Brush(bg), Children = { hero, shade, layout, hints } });
         cover.Show(true);
+        Music?.Want(g);
         if (focus is not null) Nav.FocusKey(focus);
     }
 
@@ -257,6 +264,7 @@ public sealed partial class MainView
         if (Model.Optimizer is { Active: true, Actions.Count: > 0 } o) status += "\n" + string.Join("\n", o.Actions);
 
         var resume = Option("Zurück zum Spiel", "play", () => { Minimize?.Invoke(); WindowsTools.FocusGame(session.Pids); });
+        var friends = Option("Freunde", "friends", ShowFriends);
         var stay = Option("Gameview benutzen", "home", CloseSession);
         var quit = Option("Spiel beenden", "power", () => Ask($"{g.Title} beenden?", "Speichere vorher deinen Spielstand.",
             ("Beenden", () => session.CloseGame(false)), ("Sofort beenden, falls es hängt", () => session.CloseGame(true)), ("Abbrechen", () => { })));
@@ -281,7 +289,7 @@ public sealed partial class MainView
             panel = new Border
             {
                 VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(100, 44, 100, 60),
-                Child = Ui.Column(34, Ui.Row(34, cover, head), Ui.Row(14, [resume, stay, .. volume, quit]))
+                Child = Ui.Column(34, Ui.Row(34, cover, head), Ui.Row(14, [resume, stay, friends, .. volume, quit]))
             };
         }
         else
@@ -289,7 +297,7 @@ public sealed partial class MainView
             panel = new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Left, Width = 560, Padding = new Thickness(46, 60, 46, 46),
-                Child = Ui.Column(12, [cover, title, info, new Border { Height = 14 }, resume, stay, .. volume, quit])
+                Child = Ui.Column(12, [cover, title, info, new Border { Height = 14 }, resume, stay, friends, .. volume, quit])
             };
         }
         panel.Background = Ui.Brush(solid);

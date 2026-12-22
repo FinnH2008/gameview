@@ -181,6 +181,7 @@ public sealed class XboxScanner(IRegistry registry) : IStoreScanner
             Id = "xbox:" + family,
             Store = Store,
             Title = title,
+            WeakArt = true, // nur quadratische Logos
             Launch = LaunchKind.StoreApp,
             LaunchTarget = $"{family}!{app}",
             Folders = folders,

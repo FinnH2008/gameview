@@ -83,6 +83,12 @@ public sealed partial class MainWindow : Window
         if (!windowed && model.Config.Fullscreen) WindowState = WindowState.FullScreen;
         Content = _view = new MainView(model);
 
+        if (OperatingSystem.IsWindows() && !model.Demo)
+        {
+            _view.Music = new ThemeMusic(model, new MusicPlayer()) { WindowActive = false };
+            Activated += (_, _) => { _view.Music.WindowActive = true; _view.Music.Update(); };
+            Deactivated += (_, _) => { _view.Music.WindowActive = false; _view.Music.Update(); };
+        }
         _view.Quit += Close;
         _view.Minimize += () => WindowState = WindowState.Minimized;
         _view.Restore += BringToFront;
@@ -123,7 +129,7 @@ public sealed partial class MainWindow : Window
             await Model.Scan();
             await Task.Run(() => Model.Optimizer.Sync(false));
         };
-        Closed += (_, _) => { _poll.Stop(); _pads.Dispose(); };
+        Closed += (_, _) => { _poll.Stop(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
