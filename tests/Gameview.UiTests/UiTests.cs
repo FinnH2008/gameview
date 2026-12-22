@@ -450,6 +450,24 @@ public sealed class UiTests
     });
 
     [Fact]
+    public Task Leistung_links_fuehrt_aus_jeder_Zeile_zur_Karte() => Run(async (v, w) =>
+    {
+        v.Open(2);
+        await Settle();
+        var rows = v.Nav.Items().Where(i => i.LeftKey is not null).ToList();
+        Assert.True(rows.Count >= 7);
+        foreach (var row in rows)
+        {
+            v.Nav.Focus(row);
+            await Settle(30);
+            Press(v, PadAction.Left);
+            Assert.Equal(PerformancePage.TempKey, v.Nav.Current!.Key);
+            Press(v, PadAction.Right);
+            Assert.NotEqual(PerformancePage.TempKey, v.Nav.Current!.Key);
+        }
+    });
+
+    [Fact]
     public Task Update_fragt_erst_und_startet_nur_auf_Wunsch() => Run(async (v, w) =>
     {
         var installed = 0;

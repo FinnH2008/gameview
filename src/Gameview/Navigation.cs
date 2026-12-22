@@ -13,6 +13,8 @@ public class NavItem : Border
     public string Key { get; init; } = "";
     /// <summary>Beim Wechsel in eine andere Gruppe landet der Fokus auf deren zuletzt gewähltem Element.</summary>
     public string Group { get; init; } = "page";
+    /// <summary>Ziel für "links", wenn in derselben Zeile nichts liegt.</summary>
+    public string? LeftKey { get; set; }
     public Action? Confirm { get; set; }
     public Action? OnFocus { get; set; }
     public Action<bool>? Look { get; set; }
@@ -108,7 +110,12 @@ public sealed class Navigator(Visual root)
         // Von anderen Reihen zählt nur das dort gemerkte Element.
         var candidates = items.Where(i => i != Current && (i.Shelf is null || i.Shelf != Current.Shelf && i.Shelf.Selected == i)).ToList();
         var hit = Spatial.Pick(RectOf(Current), candidates.Select(RectOf).ToList(), dir);
-        if (hit < 0) return false;
+        if (hit < 0)
+        {
+            if (dir != PadAction.Left || Current.LeftKey is not { } key || items.FirstOrDefault(i => i.Key == key) is not { } left) return false;
+            Focus(left);
+            return true;
+        }
         var target = candidates[hit];
         if (target.Group != Current.Group && _last.TryGetValue(target.Group, out var last) && items.Contains(last)) target = last;
         Focus(target);

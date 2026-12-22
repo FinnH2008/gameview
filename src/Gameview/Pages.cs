@@ -351,6 +351,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
     private Border _cpuBar = new(), _ramBar = new();
     private TempInfo? _temp;
     private bool _busy;
+    internal const string TempKey = "Alte temporäre Dateien löschen";
 
     public override Control Build()
     {
@@ -368,7 +369,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
             Child = Ui.Column(26, Ui.Column(8, status, detail), cpu, ram)
         };
         var left = Ui.Column(16, card,
-            Ui.Setting(Skin, "Alte temporäre Dateien löschen", TempText(), () => "", CleanTemp));
+            Ui.Setting(Skin, TempKey, TempText(), () => "", CleanTemp));
 
         Action Toggle(Action<Config> change) => () =>
         {
@@ -392,6 +393,8 @@ public sealed class PerformancePage(MainView view) : Page(view)
             right.Children.Add(Ui.Setting(Skin, name, "", () => Model.Config.CloseApps.Contains(exe),
                 () => Model.Store.Update(c => { if (!c.CloseApps.Remove(exe)) c.CloseApps.Add(exe); })));
         if (apps.Count == 0) right.Children.Add(Ui.Text("Gerade läuft kein Programm, das sich zu schließen lohnt.", 21, Skin.Muted));
+        // Die rechte Spalte scrollt, deshalb liegt die Karte links nicht immer auf gleicher Höhe
+        foreach (var item in right.Children.OfType<NavItem>()) item.LeftKey = TempKey;
         right.Margin = new Thickness(0, 20, 0, 60);
 
         var scroll = Scroll(right);
