@@ -83,3 +83,11 @@ GitHub baut die `.exe` bei jedem Push: Actions › Windows-Build › Artifacts.
 Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--intro` (Einführung zeigen), `--software` (bei Problemen mit dem Grafiktreiber).
 
 Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern verbunden.
+
+## Release veröffentlichen
+
+1. Version in `Directory.Build.props` erhöhen und den Text in `docs/release.md` anpassen.
+2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.4.1`, und veröffentlichen. Alternativ `git tag v0.4.1 && git push origin v0.4.1`.
+3. GitHub baut und testet die App und hängt `Gameview.exe` an. Das dauert etwa fünf Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
+
+Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build › Run workflow* mit dem Haken bei „Danach als Release veröffentlichen“.
