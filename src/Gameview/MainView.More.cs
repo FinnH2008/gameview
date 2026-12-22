@@ -266,7 +266,7 @@ public sealed partial class MainView
         return row;
     }
 
-    private void CaptureMenu(CaptureItem c, Action gone)
+    private void CaptureMenu(CaptureItem c, Action gone, Action? release = null)
     {
         var options = new List<(string, string?, Action)>();
         if (!c.Clip && Model.Games.FirstOrDefault(g => Captures.FolderName(g.Title) == c.Game) is { } game)
@@ -278,10 +278,18 @@ public sealed partial class MainView
                 Toast($"{game.Title} hat einen neuen Hintergrund");
             }));
         options.Add(("Im Explorer zeigen", "folder", () => { Minimize?.Invoke(); WindowsTools.Reveal(c.File); }));
-        options.Add(("In den Papierkorb", "trash", () =>
+        options.Add(("In den Papierkorb", "trash", async () =>
         {
-            try { if (WindowsTools.Recycle(c.File)) gone(); else Toast("Die Datei ließ sich nicht löschen"); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast("Die Datei ließ sich nicht löschen: " + e.Message); }
+            release?.Invoke();
+            // Windows löscht nichts, was noch abgespielt oder als Vorschau gelesen wird
+            var error = "";
+            for (var i = 0; i < 12; i++)
+            {
+                try { if (await Task.Run(() => WindowsTools.Recycle(c.File))) { gone(); return; } }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { error = ": " + e.Message; }
+                await Task.Delay(250);
+            }
+            Toast("Die Datei ließ sich nicht löschen" + error);
         }));
         options.Add(("Schließen", null, () => { }));
         Menu(c.Game, $"{(c.Clip ? "Clip" : "Screenshot")} vom {c.Taken:d. MMMM yyyy, HH:mm} Uhr", options);
@@ -341,7 +349,7 @@ public sealed partial class MainView
                     Open();
                     return true;
                 case PadAction.Menu:
-                    CaptureMenu(all[index], () => { Remove(me!); back(null); });
+                    CaptureMenu(all[index], () => { Remove(me!); back(null); }, Stop);
                     return true;
                 default: return false;
             }

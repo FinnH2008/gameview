@@ -194,11 +194,20 @@ public sealed partial class UiTests
             if (!OperatingSystem.IsWindows()) // dort landete es wirklich im Papierkorb
             {
                 Choose(v, "In den Papierkorb");
+                for (var i = 0; i < 40 && Captures.List().Count == 7; i++) await Settle(50);
+                await Settle();
                 Assert.Equal(6, Captures.List().Count);
                 Assert.True(v.HasOverlay);
             }
         }
-        finally { Captures.Root = null; Directory.Delete(root, true); }
+        finally
+        {
+            Captures.Root = null;
+            // Vorschaubilder werden im Hintergrund gelesen, Windows sperrt sie so lange
+            for (var i = 0; ; i++)
+                try { Directory.Delete(root, true); break; }
+                catch (IOException) when (i < 50) { await Task.Delay(100); }
+        }
     });
 
     [Fact]
