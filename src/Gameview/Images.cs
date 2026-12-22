@@ -45,6 +45,7 @@ public static class Images
         try
         {
             if (source.StartsWith("icon:")) return FromIcon(source[5..]);
+            if (source.StartsWith("clip:")) return FromClip(source[5..]);
             var file = source.StartsWith("https://") ? await Download(source) : source;
             if (file is null) return null;
             await using var stream = File.OpenRead(file);
@@ -65,6 +66,20 @@ public static class Images
         await File.WriteAllBytesAsync(tmp, await response.Content.ReadAsByteArrayAsync());
         File.Move(tmp, file, true);
         return file;
+    }
+
+    /// <summary>Ein Bild kurz nach dem Anfang, das allererste ist oft noch schwarz.</summary>
+    private static unsafe Bitmap? FromClip(string file)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        using var clip = new Capture.ClipPlayer(file, false);
+        var pixels = new byte[clip.Width * clip.Height * 4];
+        for (var i = 0; i < 20 && clip.Read(pixels) is not null; i++) { }
+        fixed (byte* p = pixels)
+        {
+            using var full = new Bitmap(PixelFormat.Bgra8888, AlphaFormat.Opaque, (nint)p, new PixelSize(clip.Width, clip.Height), new Vector(96, 96), clip.Width * 4);
+            return full.CreateScaledBitmap(new PixelSize(480, 480 * clip.Height / clip.Width));
+        }
     }
 
     private static unsafe Bitmap? FromIcon(string exe)

@@ -86,6 +86,39 @@ public static partial class WindowsTools
         }
     }
 
+    /// <summary>Gehört das Fenster im Vordergrund zu einem dieser Programme?</summary>
+    public static bool InFront(IReadOnlyList<int> pids)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        GetWindowThreadProcessId(GetForegroundWindow(), out var pid);
+        return pids.Contains((int)pid);
+    }
+
+    public static nint FrontWindow => OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
+
+    // ---- Dateien ----
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileOperation { public nint Window; public uint Kind; public nint From, To; public ushort Flags; public int Aborted; public nint Names, Title; }
+
+    /// <summary>In den Papierkorb legen, damit sich ein Versehen rückgängig machen lässt.</summary>
+    public static bool Recycle(string file)
+    {
+        if (!OperatingSystem.IsWindows()) { File.Delete(file); return true; }
+        var from = Marshal.StringToHGlobalUni(Path.GetFullPath(file) + "\0"); // die Liste endet mit zwei Nullen
+        try
+        {
+            var operation = new FileOperation { Kind = 3, From = from, Flags = 0x40 | 0x10 | 0x4 | 0x400 }; // Papierkorb, ohne Nachfragen und Fenster
+            return SHFileOperation(ref operation) == 0 && operation.Aborted == 0;
+        }
+        finally { Marshal.FreeHGlobal(from); }
+    }
+
+    /// <summary>Datei im Explorer zeigen.</summary>
+    public static void Reveal(string file)
+    {
+        if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true })?.Dispose();
+    }
+
     // ---- Lautstärke ----
     public enum Volume : byte { Mute = 0xAD, Down = 0xAE, Up = 0xAF }
 
@@ -174,6 +207,12 @@ public static partial class WindowsTools
     private static partial bool IsIconic(nint window);
     [LibraryImport("user32.dll", EntryPoint = "keybd_event")]
     private static partial void KeybdEvent(byte key, byte scan, uint flags, nuint extra);
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out uint pid);
+    [LibraryImport("shell32.dll", EntryPoint = "SHFileOperationW")]
+    private static partial int SHFileOperation(ref FileOperation operation);
     [LibraryImport("winmm.dll", EntryPoint = "PlaySoundW")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PlaySound(nint sound, nint module, uint flags);
     [LibraryImport("user32.dll", EntryPoint = "PrivateExtractIconsW", StringMarshalling = StringMarshalling.Utf16)]

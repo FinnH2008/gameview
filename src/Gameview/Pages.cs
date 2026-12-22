@@ -465,52 +465,133 @@ public sealed class SettingsPage(MainView view) : Page(view)
 {
     public override Control Build()
     {
-        var cards = new WrapPanel { ItemSpacing = 16, LineSpacing = 16 };
-        foreach (var s in Skin.All) cards.Children.Add(Card(s));
+        WrapPanel Cards()
+        {
+            var cards = new WrapPanel { ItemSpacing = 16, LineSpacing = 16, Margin = new Thickness(0, 0, 0, 12) };
+            foreach (var s in Skin.All) cards.Children.Add(Card(s));
+            return cards;
+        }
+        NavItem Row(string label, string text, Func<object> value, Action confirm) => Ui.Setting(Skin, label, text, value, confirm, "settings");
 
         Action Change(Action<Config> change, Action? after = null) => () => { Model.Store.Update(change); after?.Invoke(); };
         string[] glyphs = ["auto", "Xbox", "PlayStation", "PlayStation 4", "Switch", "Tastatur"];
-        var list = Ui.Column(Skin.Flat ? 4 : 10,
-            Heading("Aussehen"), cards,
-            Ui.Setting(Skin, "Skins erleben", "Jeder Skin als eigene Welt zum Anfassen. Geht auch jederzeit über die Menü-Taste.", () => "", View.ChooseSkin),
-            Heading("Profil"),
-            Ui.Setting(Skin, "Name, Bild und Farbe", "", () => Model.Config.ProfileName, View.ShowProfile),
-            Heading("Bedienung"),
-            Ui.Setting(Skin, "Tastensymbole", "Automatisch zeigt die Tasten des Geräts, das du gerade benutzt.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
+        List<Control> Rows(int category) => category switch
+        {
+            0 => // Aussehen
+            [
+            Cards(),
+            Row("Skins erleben", "Jeder Skin als eigene Welt zum Anfassen. Geht auch jederzeit über die Menü-Taste.", () => "", View.ChooseSkin),
+            Row("Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
+            Row("Ruhemodus", "Nach einer Weile ohne Eingabe schweben deine Spiele durch die Lichtpunkt-Welt.", () => Model.Config.IdleMinutes == 0 ? "Aus" : $"Nach {Model.Config.IdleMinutes} Min.",
+                Change(c => c.IdleMinutes = c.IdleMinutes switch { 0 => 2, 2 => 5, 5 => 10, 10 => 20, _ => 0 })),
+            Row("Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen))
+            ],
+            1 => // Profile
+            [
+            Row("Profil wechseln", "Jedes Profil hat eigenen Skin, Favoriten, Ordner und Spielzeit.", () => "", View.ShowProfiles),
+            Row("Name, Bild und Farbe", "", () => Model.Config.ProfileName, View.ShowProfile)
+            ],
+            2 => // Controller
+            [
+            Row("Tastensymbole", "Automatisch zeigt die Tasten des Geräts, das du gerade benutzt.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
-            Ui.Setting(Skin, "Bedientöne", "Jeder Skin hat eigene Töne.", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
-            Ui.Setting(Skin, "Titelmusik", "Spielt die Musik des ausgewählten Spiels, aus dem Spielordner oder als Hörprobe von iTunes.", () => Model.Config.Music switch { 0 => "Aus", 1 => "Leise", 2 => "Mittel", _ => "Laut" },
-                Change(c => c.Music = (c.Music + 1) % 4, () => View.Music?.Refresh())),
-            Ui.Setting(Skin, "Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
-            Ui.Setting(Skin, "Adaptive Trigger im Menü", "Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein.", () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
-            Ui.Setting(Skin, "Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne. Mit der Tastatur geht das über Strg+Alt+G.", () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
-            Heading("Internet"),
-            Ui.Setting(Skin, "Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
+            Row("Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
+            Row("Adaptive Trigger im Menü", "Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein.", () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
+            Row("Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne. Mit der Tastatur geht das über Strg+Alt+G.", () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
+            Row("Share-Taste für Screenshots und Clips", "Kurz drücken: Screenshot. Lange drücken: Clip starten und beenden. Auf der DualSense ist es die Stummtaste. Tastatur: Strg+Alt+S und Strg+Alt+R.", () => Model.Config.ShareButton, Change(c => c.ShareButton ^= true)),
+            Row("Controller-Demo", "Bewegung, Vibration und Trigger ausprobieren.", () => "", () => View.PlayIntro(start: Chapter.Device))
+            ],
+            3 => // Ton
+            [
+            Row("Bedientöne", "Jeder Skin hat eigene Töne.", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
+            Row("Titelmusik", "Spielt die Musik des ausgewählten Spiels, aus dem Spielordner oder als Hörprobe von iTunes.", () => Model.Config.Music switch { 0 => "Aus", 1 => "Leise", 2 => "Mittel", _ => "Laut" },
+                Change(c => c.Music = (c.Music + 1) % 4, () => View.Music?.Refresh()))
+            ],
+            4 => // Im Spiel
+            [
+            Row("Anzeige im Spiel", "Bilder pro Sekunde und Temperatur in der Ecke. Bei Spielen im exklusiven Vollbild bleibt sie unsichtbar.", () => HudText(Model.Config.Hud),
+                Change(c => c.Hud = (HudMode)(((int)c.Hud + 1) % 3))),
+            Row("Clips mit Ton", "", () => Model.Config.ClipSound, Change(c => c.ClipSound ^= true))
+            ],
+            5 => // Spiele
+            [
+            Row("Neu suchen", Model.ScanErrors.Count > 0 ? "Letzte Suche mit Fehlern: " + string.Join("; ", Model.ScanErrors) : $"{Model.Games.Count} Spiele gefunden", () => "", View.Rescan),
+            Row("Alte Konsolen", "Findet installierte Emulatoren wie RetroArch, Dolphin oder PCSX2 und deine Spiele dazu.", () => Model.Config.Retro, Change(c => c.Retro ^= true, View.Rescan)),
+            Row("Ordner mit alten Spielen", Model.Config.RomFolders.Count == 0 ? "Ordner namens „ROMs“ findet Gameview selbst. Andere fügst du hier mit Maus oder Tastatur hinzu." : string.Join(", ", Model.Config.RomFolders), () => "", View.EditRomFolders),
+            Row("Spiel hinzufügen", "Für Spiele ohne Launcher. Zum Auswählen der .exe brauchst du Maus oder Tastatur.", () => "", View.AddGame)
+            ],
+            6 => // Internet
+            [
+            Row("Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
                 Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
-            Ui.Setting(Skin, "Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),
-            Heading("Start"),
-            Ui.Setting(Skin, "Mit Windows starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
+            Row("Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true))
+            ],
+            _ => // System
+            [
+            Row("Mit Windows starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
                 () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
-            Ui.Setting(Skin, "Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
-            Ui.Setting(Skin, "Controller-Demo", "Bewegung, Vibration und Trigger ausprobieren.", () => "", () => View.PlayIntro(start: Chapter.Device)),
-            Ui.Setting(Skin, "Einführung ansehen", "Noch einmal vom ersten Funken an.", () => "", () => View.PlayIntro()),
-            Ui.Setting(Skin, "Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen)),
-            Heading("Updates"),
-            Ui.Setting(Skin, "Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
-            Ui.Setting(Skin, "Jetzt nach Updates suchen", $"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}", () => "", () => View.CheckUpdate(true)),
-            Heading("Spiele"),
-            Ui.Setting(Skin, "Neu suchen", Model.ScanErrors.Count > 0 ? "Letzte Suche mit Fehlern: " + string.Join("; ", Model.ScanErrors) : $"{Model.Games.Count} Spiele gefunden", () => "", View.Rescan),
-            Ui.Setting(Skin, "Spiel hinzufügen", "Für Spiele ohne Launcher. Zum Auswählen der .exe brauchst du Maus oder Tastatur.", () => "", View.AddGame));
-        list.Margin = new Thickness(100, 10, 100, 60);
-        return new Panel { ClipToBounds = true, Children = { Scroll(list) } };
+            Row("Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
+            Row("Jetzt nach Updates suchen", $"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}", () => "", () => View.CheckUpdate(true)),
+            Row("Einführung ansehen", "Noch einmal vom ersten Funken an.", () => "", () => View.PlayIntro())
+            ],
+        };
+
+        var active = Math.Min(View.SettingsCategory, Categories.Length - 1);
+        var tabs = new List<NavItem>();
+        var content = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        void Fill()
+        {
+            var list = Ui.Column(Skin.Flat ? 4 : 12);
+            list.Margin = new Thickness(4, 4, 4, 40);
+            list.Children.AddRange(Rows(active));
+            foreach (var item in list.Children.Concat(list.Children.OfType<WrapPanel>().SelectMany(w => w.Children)).OfType<NavItem>()) item.LeftKey = "cat:" + active;
+            content.Content = Scroll(list);
+        }
+        void Open(int category)
+        {
+            if (active == category) return;
+            active = View.SettingsCategory = category;
+            foreach (var t in tabs) t.Look!(t.Focused);
+            Fill();
+        }
+        foreach (var (i, (name, icon)) in Categories.Index()) tabs.Add(Tab(i, name, icon, () => active == i, () => Open(i)));
+        Fill();
+
+        var side = Ui.Column(Skin.Flat ? 4 : 8);
+        side.Children.AddRange(tabs);
+        Grid.SetColumn(content, 1);
+        // Die Liste endet am unteren Rand der Seite, nicht mitten in einer Zeile dahinter
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("400,*"), ColumnSpacing = 44, Margin = new Thickness(96, 14, 96, 0), ClipToBounds = true, Children = { side, content } };
     }
 
-    private Control Heading(string text)
+    internal static readonly (string Name, string Icon)[] Categories = [("Aussehen", "image"), ("Profile", "friends"), ("Controller", "pad"), ("Ton", "volume"), ("Im Spiel", "gauge"), ("Spiele", "grid"), ("Internet", "globe"), ("System", "settings")];
+
+    private NavItem Tab(int index, string name, string icon, Func<bool> open, Action show)
     {
-        var t = Ui.Text(text, 27, Skin.Text, FontWeight.SemiBold);
-        t.Margin = new Thickness(4, 18, 0, 6);
-        return t;
+        var item = new NavItem
+        {
+            Key = "cat:" + index, RightGroup = "settings", Height = 72, BorderThickness = new Thickness(3), Padding = new Thickness(5, 0), CornerRadius = new CornerRadius(Math.Min(Skin.Radius, 16)),
+            OnFocus = show, Confirm = () => View.Handle(PadAction.Right)
+        };
+        item.Look = on =>
+        {
+            var color = on && !Skin.Light ? Skin.OnAccent : on ? Colors.White : open() ? Skin.Text : Skin.Muted;
+            item.Background = on ? Ui.Brush(Skin.Accent) : open() ? Ui.Brush(Skin.Muted, 0.18) : Brushes.Transparent;
+            item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
+            item.Child = new Panel
+            {
+                Children =
+                {
+                    Ui.Row(20, Ui.Icon(icon, 28, color), Ui.Text(name, 26, color, open() ? FontWeight.SemiBold : FontWeight.Normal)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(18, 0, 0, 0)),
+                    new Border { Width = 5, Height = 34, CornerRadius = new CornerRadius(3), Background = Ui.Brush(Skin.Light ? Skin.Accent : Skin.Ring), IsVisible = open() && !on }.At(HorizontalAlignment.Left, VerticalAlignment.Center)
+                }
+            };
+        };
+        item.Look(false);
+        return item;
     }
+
+    internal static string HudText(HudMode mode) => mode switch { HudMode.Fps => "Nur FPS", HudMode.Full => "FPS, Temperatur, Auslastung", _ => "Aus" };
 
     private NavItem Card(Skin s)
     {
@@ -518,12 +599,10 @@ public sealed class SettingsPage(MainView view) : Page(view)
         var name = Ui.Row(10, Ui.Text(s.Name, 22, Skin.Text, FontWeight.SemiBold));
         if (active) name.Children.Add(Ui.Icon("check", 22, Skin.Text));
         var blurb = Ui.Text(s.Blurb, 17, Skin.Muted);
-        blurb.TextWrapping = TextWrapping.Wrap;
-        blurb.Height = 46;
         var item = new NavItem
         {
-            Key = "skin:" + s.Id, Width = 330, BorderThickness = new Thickness(4), Padding = new Thickness(12), CornerRadius = new CornerRadius(Math.Min(Skin.Radius + 6, 20)),
-            Confirm = () => View.SetSkin(s), Child = Ui.Column(8, Preview(s), name, blurb)
+            Key = "skin:" + s.Id, Group = "settings", Width = 397, BorderThickness = new Thickness(4), Padding = new Thickness(12), CornerRadius = new CornerRadius(Math.Min(Skin.Radius + 6, 20)),
+            Confirm = () => View.SetSkin(s), Child = Ui.Column(8, new Viewbox { Child = Preview(s) }, name, blurb)
         };
         item.Look = on =>
         {
@@ -584,6 +663,14 @@ public sealed class SettingsPage(MainView view) : Page(view)
         };
     }
 
-    public override string FirstKey => "skin:" + Skin.Id;
+    public override string FirstKey => "cat:" + View.SettingsCategory;
+    /// <summary>Erst zurück in die Kategorien, dann zur Startseite.</summary>
+    public override bool Handle(PadAction action)
+    {
+        if (action != PadAction.Back || View.Nav.Current is not { Group: "settings", LeftKey: { } key }) return false;
+        View.Nav.FocusKey(key);
+        return true;
+    }
+
     public override IEnumerable<(PadAction, string)> Hints() => [(PadAction.Confirm, "Ändern"), (PadAction.Back, "Zurück")];
 }

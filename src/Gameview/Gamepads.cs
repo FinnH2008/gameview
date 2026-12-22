@@ -24,6 +24,7 @@ public sealed unsafe class Gamepads : IDisposable
         public bool CanMove, Moving;
         public long MovedAt;
         public MotionTracker Motion = new();
+        public long SharedAt; // 0 = nicht gedrückt, -1 = langer Druck schon gemeldet
     }
 
     private const int Deadzone = 16000, TriggerZone = 14000;
@@ -44,6 +45,8 @@ public sealed unsafe class Gamepads : IDisposable
     public bool Motion { get; set; }
 
     public event Action<PadAction>? Pressed;
+    /// <summary>Share- oder Aufnahmetaste (Xbox Series, Switch, Stummtaste der DualSense), true bei langem Druck. Geht auch im Spiel.</summary>
+    public event Action<bool>? Shared;
     public event Action<string, bool>? Connection;
     /// <summary>Art des zuletzt benutzten Controllers, null ohne Controller.</summary>
     public GlyphSet? Active { get; private set; }
@@ -64,7 +67,7 @@ public sealed unsafe class Gamepads : IDisposable
         SDL_UpdateGamepads();
         var now = Environment.TickCount64;
         if (now >= _nextScan) { _nextScan = now + 1000; Scan(); }
-        foreach (var pad in _pads.Values.ToArray()) { Dress(pad, now); Move(pad); Read(pad, accept, now); }
+        foreach (var pad in _pads.Values.ToArray()) { Dress(pad, now); Move(pad); Share(pad, now); Read(pad, accept, now); }
     }
 
     /// <summary>Wird die Taste gerade auf irgendeinem Controller gehalten?</summary>
@@ -92,6 +95,14 @@ public sealed unsafe class Gamepads : IDisposable
             L = Math.Clamp(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER), 0, 1), R = Math.Clamp(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), 0, 1),
             Pose = pad.Moving ? pad.Motion.Pose : null, Touchpad = touchpad, Touch = down ? (tx, ty) : null, Adaptive = pad.DualSense
         };
+    }
+
+    private void Share(Pad pad, long now)
+    {
+        var down = SDL_GetGamepadButton(pad.Handle, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_MISC1);
+        if (down && pad.SharedAt == 0) pad.SharedAt = now;
+        else if (down && pad.SharedAt > 0 && now - pad.SharedAt > 700) { pad.SharedAt = -1; _recent = pad; Shared?.Invoke(true); }
+        else if (!down && pad.SharedAt != 0) { var brief = pad.SharedAt > 0; pad.SharedAt = 0; _recent = pad; if (brief) Shared?.Invoke(false); }
     }
 
     private void Move(Pad pad)

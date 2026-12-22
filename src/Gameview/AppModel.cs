@@ -21,6 +21,7 @@ public sealed class AppModel
     private readonly SteamFriends _steam;
     private readonly SteamLibrary _library;
     private readonly string? _steamRoot;
+    private readonly SteamTrophies _trophies;
     public GameWatcher Watcher { get; }
     public Updater? Updater { get; }
     /// <summary>Gehört dir bei Steam, ist aber nicht installiert.</summary>
@@ -40,6 +41,7 @@ public sealed class AppModel
         Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);
         _steamRoot = !demo && OperatingSystem.IsWindows() ? SteamScanner.FindRoot(new WindowsRegistry()) : null;
         _steam = new SteamFriends(_steamRoot);
+        _trophies = new SteamTrophies(_steamRoot, _steam.OwnId);
         _library = new SteamLibrary(_steamRoot, Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "steambibliothek.json"));
         Watcher = new GameWatcher(System, Store);
         if (!demo && Environment.ProcessPath is { } exe) Updater = new Updater(exe, typeof(AppModel).Assembly.GetName().Version!);
@@ -160,6 +162,44 @@ public sealed class AppModel
         GameLibrary.Apply(g, Config);
     }
 
+    // ---- Trophäen ----
+
+    /// <summary>Erfolge eines Steam-Spiels, sofort und ohne Netz.</summary>
+    public Task<IReadOnlyList<Trophy>> Trophies(Game g) =>
+        Demo ? Task.FromResult(DemoData.Trophies(g)) : SteamTrophies.AppOf(g) is { } app ? Task.Run(() => _trophies.Of(app)) : Task.FromResult<IReadOnlyList<Trophy>>([]);
+
+    public Task<IReadOnlyList<Trophy>> WithRarity(Game g, IReadOnlyList<Trophy> list) =>
+        !Demo && Config.OnlineInfo && SteamTrophies.AppOf(g) is { } app ? _trophies.WithRarity(app, list) : Task.FromResult(list);
+
+    // ---- Jahresrückblick ----
+
+    public async Task<YearReview> Year(int year)
+    {
+        if (Demo) return DemoData.Year(year, Games);
+        // Die Trophäen gehören zum Steam-Konto, also zum ersten Profil
+        var trophies = Config.OwnTimesOnly ? [] : await Task.Run(() => _trophies.InYear(year, Config.OnlineInfo));
+        return YearReview.Build(year, Config, [.. Games, .. NotInstalled], trophies);
+    }
+
+    // ---- Profile ----
+
+    /// <summary>false, solange ein Spiel läuft: Die Spielzeit soll beim richtigen Profil landen.</summary>
+    public bool SwitchProfile(string id)
+    {
+        if (Session.Phase != SessionPhase.Idle) return false;
+        var done = false;
+        Store.Update(c => done = Profiles.Switch(c, id));
+        if (done) foreach (var g in Games) GameLibrary.Apply(g, Config);
+        return done;
+    }
+
+    public void RemoveProfile(string id)
+    {
+        ProfileData? gone = null;
+        Store.Update(c => gone = Profiles.Remove(c, id));
+        Pictures.DeleteCopy(gone?.Picture, ArtFolder);
+    }
+
     // ---- Eigene Bilder ----
 
     private static string ArtFolder => Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "Eigene Bilder");
@@ -249,6 +289,28 @@ internal static class DemoData
         new(3, "Kante_88") { State = FriendState.Online }, new(4, "Pixelpaula") { State = FriendState.Online },
         new(5, "Emre") { State = FriendState.Offline }, new(6, "Nachtfalke") { State = FriendState.Offline }, new(7, "Lotte") { State = FriendState.Unknown }
     ]);
+
+    public static IReadOnlyList<Trophy> Trophies(Game g)
+    {
+        if (g.Store != "Steam" || g.PlaySeconds == 0) return [];
+        (string Name, string Text, double Percent, int DaysAgo, bool Hidden)[] list =
+        [
+            ("Erster Schritt", "Verlasse das Startdorf.", 91.2, 80, false), ("Lichtfänger", "Sammle 100 Polarlichter.", 48.5, 41, false), ("Kalte Füße", "Überstehe eine Nacht ohne Feuer.", 22.7, 12, false),
+            ("Gipfelruhe", "Erreiche den höchsten Punkt der Karte.", 3.4, 2, false), ("Alle Wege", "Entdecke jeden Ort.", 6.1, -1, false), ("Wolfsfreund", "Gewinne das Vertrauen des Rudels.", 31, -1, false),
+            ("Das Ende", "Ein Geheimnis.", 17.8, -1, true), ("Ohne Kratzer", "Beende das Spiel ohne eine Niederlage.", 0.9, -1, false)
+        ];
+        return list.Select((t, i) => new Trophy("t" + i, t.Name, t.Text, t.Hidden, null, null) { Percent = t.Percent, Unlocked = t.DaysAgo < 0 ? null : DateTime.UtcNow.AddDays(-t.DaysAgo) }).ToList();
+    }
+
+    public static YearReview Year(int year, IReadOnlyList<Game> games)
+    {
+        var config = new Config();
+        var random = new Random(7);
+        for (var day = new DateTime(year, 1, 3); day.Year == year; day = day.AddDays(random.Next(1, 5)))
+            config.Days[PlayDiary.Key(day)] = new() { [games[random.Next(random.Next(1, 7))].Id] = random.Next(1, day.DayOfWeek is DayOfWeek.Saturday ? 9 : 4) * 3000 };
+        var trophies = Enumerable.Range(0, 37).Select(i => new UnlockedTrophy(1, "Nordlicht", Trophies(games[0])[i % 4] with { Id = "t" + i }, new DateTime(year, 1 + i % 12, 5))).ToList();
+        return YearReview.Build(year, config, games, trophies);
+    }
 
     public static readonly IReadOnlyList<Game> NotInstalled = new[] { ("Eisfeld", 12), ("Kartenkönig", 0), ("Sandsturm", 63), ("Waldhüter", 0), ("Zeitriss", 4) }.Select((d, i) => new Game
     {

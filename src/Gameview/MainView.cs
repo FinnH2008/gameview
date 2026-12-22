@@ -61,7 +61,7 @@ public sealed partial class MainView : Panel
 
         AddHandler(PointerReleasedEvent, OnClick, handledEventsToo: true);
         var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        tick.Tick += (_, _) => { if (!IsEffectivelyVisible) return; UpdateClock(); if (!HasOverlay) Page.Tick(); WatchFriends(); };
+        tick.Tick += (_, _) => { if (!IsEffectivelyVisible) return; UpdateClock(); if (!HasOverlay) Page.Tick(); WatchFriends(); WatchIdle(); _quickTick?.Invoke(); };
         var background = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         background.Tick += (_, _) => BackgroundWork();
         AttachedToVisualTree += (_, _) => { tick.Start(); background.Start(); };
@@ -100,6 +100,7 @@ public sealed partial class MainView : Panel
         _surface.Children.Clear();
         _surface.Children.AddRange([Backdrop, _base]);
         if (_intro is not null) _surface.Children.Add(_intro);
+        if (_show is not null) _surface.Children.Add(_show);
         _surface.Children.AddRange([_layers, _toasts.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 40, 0, 0))]);
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
@@ -181,13 +182,18 @@ public sealed partial class MainView : Panel
     }
 
     /// <param name="keep">false zeigt den Skin nur zur Probe.</param>
+    /// <summary>Zuletzt geöffnete Kategorie der Einstellungen.</summary>
+    public int SettingsCategory { get; set; }
+
     public void SetSkin(Skin skin, bool keep = true)
     {
         if (skin == Skin) return;
         if (keep) Model.Store.Update(c => c.Skin = skin.Id);
         Skin = skin;
         CloseKeyboard();
+        var card = Nav.Current?.Key;
         BuildAll();
+        if (card?.StartsWith("skin:") == true && !HasOverlay) Nav.FocusKey(card);
     }
 
     private GlyphSet Glyphs => Model.Config.Glyphs switch
@@ -202,6 +208,7 @@ public sealed partial class MainView : Panel
         Controller = kind;
         RefreshHints();
         _intro?.DeviceChanged();
+        _show?.DeviceChanged();
     }
 
     public void RefreshHints()
@@ -226,7 +233,9 @@ public sealed partial class MainView : Panel
 
     public void Handle(PadAction action)
     {
+        Touched();
         if (SkipBoot()) return;
+        if (_show is { Leaving: false } show && !HasOverlay) { show.Handle(action); return; }
         // Auch beim Ausblenden noch schlucken, sonst startet ein Druck zu viel gleich ein Spiel
         if (_intro is { } intro && !HasOverlay) { intro.Handle(action); return; }
         switch (action)
@@ -280,7 +289,7 @@ public sealed partial class MainView : Panel
 
     private void OnClick(object? sender, PointerReleasedEventArgs e)
     {
-        if (_intro is not null && !HasOverlay) return;
+        if ((_intro is not null || _show is { Leaving: false }) && !HasOverlay) return;
         if (e.InitialPressMouseButton is not (MouseButton.Left or MouseButton.Right) || e.Source is not Visual v) return;
         if ((v as NavItem ?? v.FindAncestorOfType<NavItem>()) is not { } item || !Nav.Items().Contains(item)) return;
         Nav.Focus(item);
@@ -351,11 +360,11 @@ public sealed partial class MainView : Panel
         };
     }
 
-    private NavItem Option(string label, string? icon, Action action)
+    private NavItem Option(string label, string? icon, Action action, string? key = null)
     {
         var item = new NavItem
         {
-            Key = label, Group = "overlay", Confirm = action, CornerRadius = new CornerRadius(Math.Min(Skin.Radius, 16)), BorderThickness = new Thickness(3), Padding = new Thickness(20, 13)
+            Key = key ?? label, Group = "overlay", Confirm = action, CornerRadius = new CornerRadius(Math.Min(Skin.Radius, 16)), BorderThickness = new Thickness(3), Padding = new Thickness(20, 13)
         };
         item.Look = on =>
         {
@@ -429,6 +438,10 @@ public sealed partial class MainView : Panel
         };
         Menu("Menü", "", [
             ("Skin wechseln", "image", ChooseSkin),
+            ("Profil wechseln", "friends", ShowProfiles),
+            ("Galerie", "camera", () => ShowGallery()),
+            ($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear),
+            ("Ruhemodus", "moon", StartDream),
             ("Gameview beenden", "home", () => Quit?.Invoke()),
             ("Zum Desktop", "grid", () => Minimize?.Invoke()),
             ("Energie sparen", "power", Pc(WindowsTools.Sleep)),
@@ -478,8 +491,9 @@ public sealed partial class MainView : Panel
         var session = Model.Session;
         if (session.Game is not { } g) return;
         var running = session.Phase == SessionPhase.Running;
+        if (running) CountTrophies(g);
         _sessionOverlay = running ? QuickMenu(g)
-            : Push(Card(g.Title, $"Wird über {g.Store} gestartet …", 720, Option("Nicht mehr warten", null, session.StopWatching)), CloseSession, dim: 0.75);
+            : Push(Card(g.Title, $"Wird über {g.Launcher} gestartet …", 720, Option("Nicht mehr warten", null, session.StopWatching)), CloseSession, dim: 0.75);
         if (!running || fromUser) return;
         _wasOpen = TopLevel.GetTopLevel(this) is not Window { WindowState: WindowState.Minimized };
         Minimize?.Invoke();
@@ -493,6 +507,8 @@ public sealed partial class MainView : Panel
     {
         CloseSession();
         Music?.Update();
+        NewTrophies(g);
+        Recorder?.Stop();
         foreach (var game in Model.Games) Core.Library.GameLibrary.Apply(game, Model.Config);
         if (end is SessionEnd.Cancelled) Model.Watcher.Skip();
         // Wer sein Spiel vom Desktop aus gestartet hat, will danach auch wieder dorthin
@@ -500,7 +516,7 @@ public sealed partial class MainView : Panel
         Rebuild();
         switch (end)
         {
-            case SessionEnd.Failed: Ask($"{g.Title} ließ sich nicht starten", $"{error}\n\nPrüfe, ob {g.Store} noch installiert ist, und suche in den Einstellungen neu.", ("OK", () => { })); break;
+            case SessionEnd.Failed: Ask($"{g.Title} ließ sich nicht starten", $"{error}\n\nPrüfe, ob {g.Launcher} noch installiert ist, und suche in den Einstellungen neu.", ("OK", () => { })); break;
             case SessionEnd.NotDetected when !Model.Session.External: Toast($"{g.Title} wurde nicht erkannt. Die Optimierung ist wieder aus."); break;
         }
     }

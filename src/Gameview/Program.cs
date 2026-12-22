@@ -70,7 +70,9 @@ public sealed class App : Application
 public sealed partial class MainWindow : Window
 {
     private bool _enter, _introLater;
-    private const int HotkeyId = 0x4756;
+    private const int HotkeyId = 0x4756, ShotId = 0x4757, ClipId = 0x4758;
+    private readonly Capture.Recorder? _recorder;
+    private readonly Watchtower? _tower;
     private readonly MainView _view;
     private readonly Gamepads _pads = new();
     private readonly DispatcherTimer _poll = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };
@@ -97,8 +99,20 @@ public sealed partial class MainWindow : Window
             Activated += (_, _) => { _view.Music.WindowActive = true; _view.Music.Update(); };
             Deactivated += (_, _) => { _view.Music.WindowActive = false; _view.Music.Update(); };
         }
+        if (OperatingSystem.IsWindows() && !model.Demo)
+        {
+            // Aufgenommen wird der Monitor, auf dem gerade gespielt wird
+            _view.Recorder = _recorder = new Capture.Recorder(() => Core.Host.WindowsTools.FrontWindow);
+            _recorder.ClipDone += _view.OnClipDone;
+            _tower = new Watchtower(model, _recorder, () => IsActive);
+            _view.Vitals = () => _tower.Now;
+            _view.Notice += _tower.Say;
+            _pads.Shared += hold => { if (!model.Config.ShareButton) return; if (hold) _view.ToggleClip(); else _view.TakeShot(); };
+        }
+        Deactivated += (_, _) => { if (_view.Show is Dream dream) dream.Close(); };
         Activated += (_, _) =>
         {
+            _view.Touched();
             if (_introLater && Model.Session.Phase == Core.Host.SessionPhase.Idle) { _introLater = false; _view.PlayIntro(); }
             else if (_view.Introduction is { } i) i.Score.Silent = !Model.Config.Sound;
         };
@@ -125,7 +139,7 @@ public sealed partial class MainWindow : Window
         _poll.Tick += (_, _) =>
         {
             // Im Hintergrund nur noch gemächlich nach der Home-Taste sehen
-            var wanted = TimeSpan.FromMilliseconds(IsActive ? 8 : 100);
+            var wanted = TimeSpan.FromMilliseconds(IsActive ? _view.Show is null ? 8 : 30 : 40);
             if (_poll.Interval != wanted) _poll.Interval = wanted;
             (_pads.Triggers, _pads.HoldTriggers) = _view.WantedTriggers;
             var light = _view.Light;
@@ -142,7 +156,7 @@ public sealed partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => { if (e.Key is Key.Enter or Key.Space) _enter = false; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         TextInput += (_, e) => { if (e.Text is { Length: > 0 } t && !char.IsControl(t[0]) && _view.TypeText(t)) e.Handled = true; };
-        PointerMoved += (_, _) => { Cursor = Cursor.Default; _cursor.Stop(); _cursor.Start(); };
+        PointerMoved += (_, _) => { _view.Touched(); Cursor = Cursor.Default; _cursor.Stop(); _cursor.Start(); };
         _cursor.Tick += (_, _) => { _cursor.Stop(); Cursor = Hidden; };
 
         Opened += async (_, _) =>
@@ -150,14 +164,19 @@ public sealed partial class MainWindow : Window
             _poll.Start();
             if (background) _introLater = !Model.Config.Introduced;
             else if (intro || !Model.Config.Introduced && !Model.Demo) _view.PlayIntro();
-            else if (Model.Config.BootAnimation) _view.PlayBoot();
+            else
+            {
+                if (Model.Config.BootAnimation) _view.PlayBoot();
+                if (Model.Config.Profiles.Count > 0) DispatcherTimer.RunOnce(() => { if (!_view.HasOverlay && _view.Introduction is null && Model.Session.Phase == Core.Host.SessionPhase.Idle) _view.ShowProfiles(); }, TimeSpan.FromSeconds(Model.Config.BootAnimation ? 2.4 : 0.1));
+            }
             RegisterHotkey();
             await Task.Run(Model.Optimizer.Recover);
             await Model.Scan();
             await Task.Run(() => Model.Optimizer.Sync(false));
             Model.Updater?.CleanUp();
+            _view.HintYear();
         };
-        Closed += (_, _) => { _poll.Stop(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
+        Closed += (_, _) => { _poll.Stop(); _tower?.Dispose(); _recorder?.Dispose(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -195,10 +214,15 @@ public sealed partial class MainWindow : Window
     private void RegisterHotkey()
     {
         if (!OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { } handle) return;
-        RegisterHotKey(handle.Handle, HotkeyId, 0x0001 | 0x0002, 0x47); // Strg+Alt+G
+        const uint keys = 0x0001 | 0x0002 | 0x4000; // Strg+Alt, ohne Wiederholung beim Halten
+        RegisterHotKey(handle.Handle, HotkeyId, keys, 0x47); // G
+        RegisterHotKey(handle.Handle, ShotId, keys, 0x53); // S
+        RegisterHotKey(handle.Handle, ClipId, keys, 0x52); // R
         Win32Properties.AddWndProcHookCallback(this, (nint _, uint message, nint w, nint _, ref bool handled) =>
         {
-            if (message == 0x0312 && w == HotkeyId) { handled = true; BringToFront(); }
+            if (message != 0x0312) return 0;
+            handled = true;
+            if (w == HotkeyId) BringToFront(); else if (w == ShotId) _view.TakeShot(); else if (w == ClipId) _view.ToggleClip();
             return 0;
         });
     }

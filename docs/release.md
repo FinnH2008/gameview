@@ -2,6 +2,11 @@
 
 ### Highlights
 - **Spiele aus allen Launchern** (Steam, Epic, GOG, Xbox und mehr) mit Covern, Hintergrundbildern und Titelmusik
+- **Neu: Trophäen** mit Fortschritt und Seltenheit (Steam)
+- **Neu: Schnellmenü** mit Tonausgabe, Akkustand, FPS und Temperatur
+- **Neu: Screenshots und Clips** per Share-Taste, mit Galerie
+- **Neu: „Dein Jahr“**, der animierte Rückblick
+- **Neu: Ruhemodus, Retro-Spiele und bis zu sechs Profile**
 - **Fünf Skins:** Xbox-, PS5-, PS4- und Switch-Stil sowie Gameview
 - **Einführung aus bis zu 15.000 Lichtpunkten** beim ersten Start, mit live berechneter Musik
 - **Controller-Demo:** Lichter fangen per Bewegungssteuerung, Bogen spannen, Dauerfeuer, Gas und Bremse
@@ -12,4 +17,8 @@
 ### Gut zu wissen
 - Benötigt Windows 10 oder 11 (64 Bit).
 - Die Datei ist nicht signiert. Zeigt Windows SmartScreen eine Warnung, wähle „Weitere Informationen“ › „Trotzdem ausführen“.
+- FPS werden bis zur Bildwiederholrate des Monitors gemessen. Die Anzeige im Spiel braucht ein randloses Fenster statt exklusivem Vollbild.
+- Eine Temperatur der CPU gibt es nicht, dafür wäre ein Treiber mit Administratorrechten nötig.
+- Emulatoren und Spieldateien bringt Gameview nicht mit.
+- Aufnahmen und Share-Taste wurden noch nicht mit echter Spiele-Hardware getestet.
 - Adaptive Trigger wurden bisher nur mit einem virtuellen Controller getestet.

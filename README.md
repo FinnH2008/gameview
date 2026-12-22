@@ -28,7 +28,13 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Cover, Hintergründe und Beschreibungen** kommen automatisch aus dem Steam-Shop, auch für Spiele anderer Launcher.
 - **Titelmusik** wie auf der PS5: aus dem Spielordner, als Hörprobe von iTunes oder deine eigene Datei.
 - **Steam-Freunde**: sehen, wer online ist und was gespielt wird, Nachricht schreiben, dasselbe Spiel starten.
-- **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“.
+- **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“, dazu Tonausgabe wechseln, Akkustand, FPS, Temperatur der Grafikkarte und Auslastung.
+- **Trophäen**: Steam-Erfolge auf der Spielseite, mit Fortschritt und Seltenheit. Gelesen aus den lokalen Steam-Dateien, ohne Schlüssel und ohne öffentliches Profil.
+- **Screenshots und Clips** per Share-Taste, Tastatur oder Schnellmenü, mit Galerie und eingebautem Player.
+- **Dein Jahr**: animierter Rückblick mit Spielzeit, Rangliste und Trophäen, auf Wunsch als Bild zum Teilen.
+- **Ruhemodus**: Nach ein paar Minuten ohne Eingabe schweben deine Spiele durch die Lichtpunkt-Welt.
+- **Retro-Spiele**: findet installierte Emulatoren und deine Spieldateien dazu. Emulatoren und Spiele bringt Gameview nicht mit.
+- **Bis zu sechs Profile**, jedes mit eigenem Skin, eigenen Favoriten, Ordnern und eigener Spielzeit.
 - **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Mit Vibration, die Tastensymbole passen sich an.
 - **DualSense**: adaptive Trigger in den Menüs und auf Wunsch je Spiel (Pedale, Abzug, Dauerfeuer, Bogen), Lichtleiste in der Farbe des Skins. Am besten per USB.
 - **Nicht installierte Steam-Spiele** stehen in der Bibliothek unter „Nicht installiert“ und lassen sich von dort installieren.
@@ -51,7 +57,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 
 ## Was ins Internet geht
 
-Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Dazu kommt die Suche nach Updates bei GitHub. Alles lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
+Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Für Trophäen fragt es dort die Seltenheit ab, Cover alter Konsolenspiele kommen aus der libretro-Sammlung auf GitHub. Dazu kommt die Suche nach Updates bei GitHub. Alles lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
 
 ## Bedienung
 
@@ -66,8 +72,17 @@ Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-
 | Suche | Ansicht (360: Back) | Create (PS4: Share) | Strg+F |
 | Ausschalten-Menü | Menü | Options | P |
 | Gameview nach vorne holen | Home | PS | Strg+Alt+G |
+| Screenshot | Share (Series X/S) | Stummtaste (DualSense) | Strg+Alt+S |
+| Clip starten und beenden | Share lange | Stummtaste lange | Strg+Alt+R |
 
 F11 schaltet das Vollbild um.
+
+## Grenzen
+
+- FPS werden am Bildschirm gemessen, höchstens also die Bildwiederholrate des Monitors. Dafür greift Gameview nicht ins Spiel ein.
+- Die Anzeige im Spiel erscheint nicht über Spielen im exklusiven Vollbild. Randloses Fenster funktioniert.
+- Die Temperatur der CPU fehlt, weil Windows sie nur mit einem Treiber mit Administratorrechten verrät.
+- „Dein Jahr“ zählt pro Tag erst ab Version 0.5.0. Solange wenig gesammelt ist, zeigt es die gesamte Spielzeit und sagt das dazu.
 
 ## Bauen
 
@@ -87,7 +102,7 @@ Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern ver
 ## Release veröffentlichen
 
 1. Version in `Directory.Build.props` erhöhen und den Text in `docs/release.md` anpassen.
-2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.4.1`, und veröffentlichen. Alternativ `git tag v0.4.1 && git push origin v0.4.1`.
+2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.5.0`, und veröffentlichen. Alternativ `git tag v0.5.0 && git push origin v0.5.0`.
 3. GitHub baut und testet die App und hängt `Gameview.exe` an. Das dauert etwa fünf Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
 
 Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build › Run workflow* mit dem Haken bei „Danach als Release veröffentlichen“.

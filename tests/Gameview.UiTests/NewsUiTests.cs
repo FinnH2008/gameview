@@ -1,0 +1,221 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Gameview.Capture;
+using Gameview.Core;
+using Gameview.Core.Library;
+using SkiaSharp;
+
+namespace Gameview.UiTests;
+
+// Trophäen, Galerie, Rückblick, Ruhemodus und Profile.
+public sealed partial class UiTests
+{
+    private static List<string> Texts(MainView v) => v.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? "").ToList();
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Neu_Trophaeen_auf_der_Spielseite(string skin) => Run(async (v, w) =>
+    {
+        v.ShowDetails(v.Model.Visible.First(g => g.Id == "demo:0"));
+        await Settle();
+        Assert.Contains("4 von 8", Texts(v));
+        await Shot(w, skin + "-neu-spielseite");
+        Choose(v, "trophies");
+        await Settle();
+        Assert.Equal("trophy:t3", v.Nav.Current!.Key); // die neueste
+        Assert.Contains("Geheime Trophäe", Texts(v));
+        Assert.Contains("Gipfelruhe", Texts(v));
+        Assert.DoesNotContain("Das Ende", Texts(v));
+        Press(v, PadAction.Right, PadAction.Right);
+        Assert.StartsWith("trophy:", v.Nav.Current!.Key);
+        await Shot(w, skin + "-neu-trophaeen");
+        Press(v, PadAction.Back, PadAction.Back);
+        Assert.False(v.HasOverlay);
+    }, skin);
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Neu_Einstellungen_haben_Kategorien(string skin) => Run(async (v, w) =>
+    {
+        v.Open(3);
+        await Settle();
+        for (var i = 0; i < SettingsPage.Categories.Length; i++)
+        {
+            Assert.Equal("cat:" + i, v.Nav.Current!.Key);
+            if (skin is "xbox" || i == 2) await Shot(w, $"{skin}-neu-einstellungen-{i}");
+            Press(v, PadAction.Down);
+        }
+        v.Nav.FocusKey("cat:7"); // im Switch-Stil liegt darunter noch die Navigation
+        Press(v, [.. Enumerable.Repeat(PadAction.Up, 5)]);
+        Assert.Equal("cat:2", v.Nav.Current!.Key);
+        await Settle();
+        Press(v, PadAction.Right);
+        Assert.Equal("Tastensymbole", v.Nav.Current!.Key);
+        Press(v, PadAction.Down, PadAction.Confirm); // Vibration umschalten
+        Assert.Equal("Vibration", v.Nav.Current!.Key);
+        await Shot(w, $"{skin}-neu-einstellungen-rechts");
+        for (var i = 0; i < 9; i++) { Press(v, PadAction.Down); await Settle(10); } // rutscht nie in die Kategorien
+        Assert.NotEqual("page", v.Nav.Current!.Group);
+        if (v.Nav.Current!.Group == "nav") { Press(v, PadAction.Up); Assert.Equal("settings", v.Nav.Current!.Group); }
+        Press(v, PadAction.Left);
+        Assert.Equal("cat:2", v.Nav.Current!.Key);
+        Press(v, PadAction.Right, PadAction.Back);
+        Assert.Equal("cat:2", v.Nav.Current!.Key);
+        Press(v, PadAction.Back);
+        Assert.IsType<HomePage>(v.Page);
+    }, skin);
+
+    [Fact]
+    public void Neu_nur_neue_Trophaeen_werden_gemeldet()
+    {
+        Trophy T(string id, bool won) => new(id, "Name " + id, "", false, null, null) { Unlocked = won ? DateTime.UtcNow : null };
+        Assert.Equal("", MainView.Fresh(new HashSet<string> { "a" }, [T("a", true), T("b", false)]));
+        Assert.Contains("Name b", MainView.Fresh(new HashSet<string> { "a" }, [T("a", true), T("b", true)]));
+        Assert.StartsWith("2 neue", MainView.Fresh(new HashSet<string>(), [T("a", true), T("b", true)]));
+    }
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Neu_Profile_haben_eigene_Welten(string skin) => Run(async (v, w) =>
+    {
+        var favorite = v.Model.Config.Favorites.Count;
+        v.ShowProfiles();
+        Choose(v, "profile:new");
+        await Settle();
+        Assert.True(v.Typing);
+        v.TypeText("Mia");
+        Press(v, PadAction.Confirm);
+        await Settle();
+        Assert.Equal("Mia", v.Model.Config.ProfileName);
+        Assert.Empty(v.Model.Config.Favorites);
+        Assert.NotNull(v.Introduction); // sucht sich gleich einen Skin aus
+        for (var i = 0; i < 40 && v.Introduction is not null; i++) { Press(v, PadAction.Back); await Settle(50); }
+        Assert.Null(v.Introduction);
+        v.ShowProfiles();
+        await Settle();
+        await Shot(w, skin + "-neu-profile");
+        Press(v, PadAction.Menu); // das aktive bleibt
+        Assert.Equal(2, Profiles.All(v.Model.Config).Count);
+        Choose(v, "profile:1");
+        await Settle();
+        Assert.Equal(skin, v.Skin.Id);
+        Assert.Equal(favorite, v.Model.Config.Favorites.Count);
+        v.ShowProfiles();
+        v.Nav.FocusKey("profile:2");
+        Press(v, PadAction.Menu);
+        Choose(v, "Löschen");
+        Assert.Single(Profiles.All(v.Model.Config));
+    }, skin);
+
+    [Fact]
+    public Task Neu_Ruhemodus_kommt_und_geht() => Run(async (v, w) =>
+    {
+        v.WatchIdle();
+        Assert.Null(v.Show);
+        v.Touched(DateTime.UtcNow.AddMinutes(-6));
+        v.Model.Store.Update(c => c.IdleMinutes = 0);
+        v.WatchIdle();
+        Assert.Null(v.Show); // abgeschaltet
+        v.Model.Store.Update(c => c.IdleMinutes = 5);
+        v.WatchIdle();
+        Assert.IsType<Dream>(v.Show);
+        for (var i = 0; i < 160; i++) await Settle(40);
+        await Shot(w, "neu-ruhemodus");
+        var before = v.Nav.Current;
+        Press(v, PadAction.Right);
+        Assert.Same(before, v.Nav.Current); // die Taste weckt nur auf
+        Assert.True(v.Show!.Leaving);
+        for (var i = 0; i < 40 && v.Show is not null; i++) await Settle(40);
+        Assert.Null(v.Show);
+        Press(v, PadAction.Right);
+        Assert.NotSame(before, v.Nav.Current);
+    });
+
+    [Fact]
+    public Task Neu_Dein_Jahr_vom_Titel_bis_zum_Finale() => Run(async (v, w) =>
+    {
+        var now = 0.0;
+        v.ShowYear(() => now);
+        for (var i = 0; i < 40 && v.Show is null; i++) await Settle(30);
+        var show = Assert.IsType<YearShow>(v.Show);
+        async Task Let(double seconds) { for (var t = 0.0; t < seconds; t += 0.05) { now += 0.05; await Settle(4); } }
+        Assert.True(show.Slides >= 7, show.Slides.ToString());
+        for (var i = 0; i < show.Slides; i++)
+        {
+            Assert.Equal(i, show.Slide);
+            await Let(4.5);
+            Assert.NotEmpty(show.TitleText);
+            await Shot(w, "neu-jahr-" + i);
+            if (i < show.Slides - 1) Press(v, PadAction.Confirm);
+        }
+        await Let(0.5);
+        Press(v, PadAction.Left);
+        Assert.Equal(show.Slides - 2, show.Slide);
+        using (var image = show.Summary())
+        {
+            Assert.Equal(1080, image.PixelSize.Width);
+            if (Shots is not null) image.Save(Path.Combine(Shots, "neu-jahr-bild.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+        Press(v, PadAction.Back);
+        for (var i = 0; i < 40 && v.Show is not null; i++) await Settle(40);
+        Assert.Null(v.Show);
+        Assert.NotNull(v.Nav.Current);
+    });
+
+    [Fact]
+    public Task Neu_Galerie_zeigt_Aufnahmen() => Run(async (v, w) =>
+    {
+        v.ShowGallery();
+        Assert.Contains(Texts(v), t => t.StartsWith("Noch keine Aufnahmen"));
+        Press(v, PadAction.Back);
+        var root = Directory.CreateTempSubdirectory("gameview-galerie").FullName;
+        Captures.Root = root;
+        try
+        {
+            var game = v.Model.Games[0];
+            for (var i = 0; i < 7; i++)
+            {
+                using var image = new SKBitmap(1280, 720);
+                image.Erase(SKColor.FromHsl(i * 50, 70, 45));
+                var file = Captures.NewFile(i < 5 ? game.Title : "Etwas: Anderes?", false, new DateTime(2026, 5, 1 + i, 20, 0, 0));
+                Captures.Save(image, file);
+                File.SetLastWriteTime(file, new DateTime(2026, 5, 1 + i, 20, 0, 0));
+            }
+            Assert.Equal(5, Captures.List(game.Title).Count);
+            Assert.Equal("Etwas Anderes", Captures.List()[0].Game);
+            v.ShowGallery();
+            await Shot(w, "neu-galerie");
+            Press(v, PadAction.Right, PadAction.Right);
+            var third = v.Nav.Current!.Key;
+            Press(v, PadAction.Confirm);
+            await Shot(w, "neu-ansicht");
+            Assert.Equal("viewer", v.Nav.Current!.Key);
+            Press(v, PadAction.NextFilter, PadAction.Back);
+            Assert.NotEqual(third, v.Nav.Current!.Key); // die Galerie steht beim zuletzt gezeigten Bild
+            Press(v, PadAction.Menu);
+            await Shot(w, "neu-aufnahme-menue");
+            if (!OperatingSystem.IsWindows()) // dort landete es wirklich im Papierkorb
+            {
+                Choose(v, "In den Papierkorb");
+                Assert.Equal(6, Captures.List().Count);
+                Assert.True(v.HasOverlay);
+            }
+        }
+        finally { Captures.Root = null; Directory.Delete(root, true); }
+    });
+
+    [Fact]
+    public Task Neu_Ton_und_Anzeige_im_Schnellmenue() => Run(async (v, w) =>
+    {
+        v.Launch(v.Model.Games[0]);
+        for (var i = 0; i < 100 && v.Model.Session.Phase != Core.Host.SessionPhase.Running; i++) await Settle(50);
+        await Settle();
+        Choose(v, "hud");
+        Assert.Equal(HudMode.Fps, v.Model.Config.Hud);
+        Assert.Equal("hud", v.Nav.Current!.Key);
+        Choose(v, "output");
+        await Shot(w, "neu-ton");
+        Choose(v, "Kopfhörer (DualSense)");
+        Assert.Equal("output", v.Nav.Current!.Key);
+        v.ShowProfiles(); // während eines Spiels gesperrt
+        Assert.Equal("output", v.Nav.Current!.Key);
+        v.Model.Session.StopWatching();
+    });
+}

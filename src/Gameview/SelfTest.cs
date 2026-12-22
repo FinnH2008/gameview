@@ -1,3 +1,4 @@
+using Avalonia;
 using System.Diagnostics;
 using Gameview.Capture;
 using Gameview.Core;
@@ -101,7 +102,7 @@ internal static class SelfTest
             Thread.Sleep(2500);
             recorder.Stop();
             done.Wait(8000);
-            log.Add($"INFO   Aufnahme: {error ?? Look(file)}, {recorder.Fps:N0} FPS");
+            log.Add($"INFO   Aufnahme (Farben des Bildschirms zählen nicht): {error ?? Look(file)}, {recorder.Fps:N0} FPS");
             log.Add($"INFO   Tonausgänge: {string.Join(", ", AudioOutputs.List().Select(o => o.Name))}; Grafikkarte: {(ScreenGrab.MainGpu() is { } gpu ? Hardware.GpuTemperature(gpu)?.ToString("N0") ?? "ohne Temperatur" : "keine")}");
             Hardware.GpuUsage();
             log.Add($"INFO   Auslastung der Grafikkarte: {Hardware.GpuUsage()?.ToString("N0") ?? "unbekannt"}");
@@ -194,6 +195,20 @@ internal static class SelfTest
                 var clock = Stopwatch.StartNew();
                 session.Start(game).Wait(TimeSpan.FromSeconds(40));
                 Check("Spiel gestartet, erkannt und Ende bemerkt", ran && end == SessionEnd.Finished, $"{end} nach {clock.Elapsed.TotalSeconds:N1}s");
+            }
+
+            // Zuletzt, weil ab hier das Oberflächensystem läuft
+            if (OperatingSystem.IsWindows() && !args.Contains("--ohne-anzeige"))
+            {
+                AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().SetupWithoutStarting();
+                var before = WindowsTools.FrontWindow;
+                var hud = new Hud();
+                hud.Refresh(HudMode.Full, new Vitals(60, 55, 80, 30), DateTime.UtcNow);
+                hud.Say("Test");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Check("Anzeige im Spiel", hud is { IsVisible: true, ClickThrough: true } && WindowsTools.FrontWindow == before, $"{hud.Bounds.Size}, durchklickbar {hud.ClickThrough}, Vordergrund unverändert {WindowsTools.FrontWindow == before}, auf Aufnahmen unsichtbar {hud.Hidden}");
+                hud.Refresh(HudMode.Off, new Vitals(null, null, null, null), null);
+                hud.Close();
             }
         }
         catch (Exception e) { Check("Unerwarteter Fehler", false, e); }

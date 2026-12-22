@@ -16,7 +16,7 @@ public static class TestApp
 }
 
 /// <summary>Bedient die Oberfläche wie mit einem Controller. Mit GAMEVIEW_SHOTS=ordner werden Bilder abgelegt.</summary>
-public sealed class UiTests
+public sealed partial class UiTests
 {
     private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
     private static readonly string? Shots = Environment.GetEnvironmentVariable("GAMEVIEW_SHOTS");
@@ -100,27 +100,38 @@ public sealed class UiTests
     [Fact]
     public Task Weggescrolltes_faengt_den_Fokus_nicht_ab() => Run(async (v, w) =>
     {
-        v.Open(3);
-        await Settle();
-        var scroll = v.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Extent.Height > s.Viewport.Height + 400);
-        scroll.Transitions = null; // sonst ist die Seite beim Prüfen noch unterwegs
-        for (var y = 0; y < scroll.Extent.Height - scroll.Viewport.Height; y += 40)
+        var checkedPages = 0;
+        foreach (var tab in new[] { 1, 2, 3 })
         {
-            v.Nav.FocusKey("nav:0");
-            scroll.Offset = new Vector(0, y);
-            v.UpdateLayout();
-            v.Nav.Move(PadAction.Left);
-            Assert.True(v.Nav.Current!.Key == "nav:profile", $"bei {y}: {v.Nav.Current.Key}");
+            v.Open(tab);
+            await Settle();
+            foreach (var scroll in v.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Extent.Height > s.Viewport.Height + 50).ToList())
+            {
+                checkedPages++;
+                scroll.Transitions = null; // sonst ist die Seite beim Prüfen noch unterwegs
+                for (var y = 0; y < scroll.Extent.Height - scroll.Viewport.Height; y += 20)
+                {
+                    v.Nav.FocusKey("nav:0");
+                    scroll.Offset = new Vector(0, y);
+                    v.UpdateLayout();
+                    v.Nav.Move(PadAction.Left);
+                    Assert.True(v.Nav.Current!.Key == "nav:profile", $"Seite {tab} bei {y}: {v.Nav.Current.Key}");
+                }
+            }
         }
+        Assert.True(checkedPages > 0);
     });
 
     [Theory, InlineData(1920), InlineData(1280), InlineData(3840)]
     public Task Kein_Element_ist_unerreichbar(int width) => Run(async (v, w) =>
     {
-        foreach (var tab in Enumerable.Range(0, 4))
+        // In den Einstellungen zählt jede Kategorie für sich
+        foreach (var (tab, category) in Enumerable.Range(0, 3).Select(t => (t, -1)).Concat(SettingsPage.Categories.Select((_, i) => (3, i))))
         {
-            v.Open(tab);
+            v.SettingsCategory = Math.Max(0, category);
+            if (category > 0) v.Rebuild("cat:" + category); else v.Open(tab);
             await Settle();
+            bool Foreign(NavItem i) => i.Key.StartsWith("cat:") && i.Key != "cat:" + category;
             var seen = new HashSet<NavItem>();
             var open = new Queue<NavItem>([v.Nav.Current!]);
             while (open.TryDequeue(out var item))
@@ -132,11 +143,11 @@ public sealed class UiTests
                     v.UpdateLayout();
                     v.Nav.Move(dir);
                     v.UpdateLayout();
-                    if (!seen.Contains(v.Nav.Current!)) open.Enqueue(v.Nav.Current!);
+                    if (!seen.Contains(v.Nav.Current!) && !Foreign(v.Nav.Current!)) open.Enqueue(v.Nav.Current!);
                 }
             }
-            var missed = v.Nav.Items().Except(seen).Select(i => i.Key).ToList();
-            Assert.True(missed.Count == 0, $"Seite {tab}: {string.Join(", ", missed)}");
+            var missed = v.Nav.Items().Except(seen).Where(i => !Foreign(i)).Select(i => i.Key).ToList();
+            Assert.True(missed.Count == 0, $"Seite {tab}/{category}: {string.Join(", ", missed)}");
         }
     }, w: width, h: width * 9 / 16);
 
@@ -179,6 +190,7 @@ public sealed class UiTests
     {
         v.Open(3);
         await Settle();
+        v.Nav.FocusKey("skin:xbox");
         Press(v, PadAction.Right, PadAction.Confirm);
         Assert.Equal("ps5", v.Model.Config.Skin);
         Assert.Equal("skin:ps5", v.Nav.Current!.Key);
@@ -638,11 +650,14 @@ public sealed class UiTests
     {
         v.PlayIntro(() => _time);
         await Settle();
-        Press(v, PadAction.System, PadAction.Confirm);
+        // Ohne Zeichnen dazwischen, sonst ist auf langsamen Rechnern schon alles ausgeblendet
+        v.Handle(PadAction.System);
+        v.Handle(PadAction.Confirm);
         await Gone(v);
         Assert.True(v.Model.Config.Introduced);
         Assert.Equal("ps4", v.Skin.Id);
         Assert.Equal(new Config().ProfileName, v.Model.Config.ProfileName);
+        Assert.False(v.HasOverlay); // der zweite Druck hat kein Spiel gestartet
         Press(v, PadAction.NextTab);
         Assert.IsType<LibraryPage>(v.Page);
     }, "ps4");

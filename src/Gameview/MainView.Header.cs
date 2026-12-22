@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Gameview.Core;
 
 namespace Gameview;
 
@@ -195,15 +196,16 @@ public sealed partial class MainView
 
     private static readonly string[] ProfileColors = ["#2E8B57", "#2F6FC4", "#B4447C", "#C2632B", "#6B4FC0", "#3A8C95"];
 
-    private Border Avatar(double size)
+    private Border Avatar(double size) => Avatar(size, Model.Config.ProfileName, Model.Config.ProfilePicture, Model.Config.ProfileColor);
+
+    private static Border Avatar(double size, string name, string? picture, int color)
     {
-        var config = Model.Config;
-        var content = new Panel { Children = { Ui.Text(config.ProfileName[..1].ToUpper(), size * 0.46, Colors.White, FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
-        if (config.ProfilePicture is { } file) LoadInto(content, file, 256);
+        var content = new Panel { Children = { Ui.Text(name[..1].ToUpper(), size * 0.46, Colors.White, FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
+        if (picture is { } file) LoadInto(content, file, 256);
         return new Border
         {
             Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Child = content,
-            Background = Ui.Brush(Color.Parse(ProfileColors[config.ProfileColor % ProfileColors.Length]))
+            Background = Ui.Brush(Color.Parse(ProfileColors[color % ProfileColors.Length]))
         };
     }
 
@@ -238,6 +240,8 @@ public sealed partial class MainView
         };
         if (Model.Config.ProfilePicture is not null) options.Add(("Bild entfernen", null, () => { Model.SetProfilePicture(null); Changed(); }));
         else options.Add(("Farbe wechseln", null, () => { Model.Store.Update(c => c.ProfileColor = (c.ProfileColor + 1) % ProfileColors.Length); Changed(); }));
+        options.Insert(0, ("Profil wechseln", "friends", ShowProfiles));
+        options.Add(($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear));
         options.Add(("Schließen", null, () => { }));
         Menu(Model.Config.ProfileName, "", options);
     }

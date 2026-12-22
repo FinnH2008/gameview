@@ -15,6 +15,8 @@ public class NavItem : Border
     public string Group { get; init; } = "page";
     /// <summary>Ziel für "links", wenn in derselben Zeile nichts liegt.</summary>
     public string? LeftKey { get; set; }
+    /// <summary>Gruppe der Spalte rechts daneben. Sie wird nur mit „rechts“ betreten, egal auf welcher Höhe.</summary>
+    public string? RightGroup { get; init; }
     public Action? Confirm { get; set; }
     public Action? OnFocus { get; set; }
     public Action<bool>? Look { get; set; }
@@ -107,8 +109,18 @@ public sealed class Navigator(Visual root)
             Focus(next);
             return true;
         }
+        if (dir == PadAction.Right && Current.RightGroup is { } column)
+        {
+            var into = _last.TryGetValue(column, out var before) && items.Contains(before) ? before : items.FirstOrDefault(i => i.Group == column);
+            Focus(into);
+            return into is not null;
+        }
+        // Zwischen zwei Spalten wechselt man nur seitlich, nie versehentlich beim Blättern
+        var other = Current.RightGroup ?? (Current.LeftKey is { } l ? items.FirstOrDefault(i => i.Key == l && i.Group != Current.Group)?.Group : null);
+        if (other is not null) items.RemoveAll(i => i.Group == other && i.Key != Current.LeftKey);
+        var beside = other is null ? null : items.FirstOrDefault(i => i.Key == Current.LeftKey);
         // Von anderen Reihen zählt nur das dort gemerkte Element.
-        var candidates = items.Where(i => i != Current && (i.Shelf is null || i.Shelf != Current.Shelf && i.Shelf.Selected == i)).ToList();
+        var candidates = items.Where(i => i != Current && i != beside && (i.Shelf is null || i.Shelf != Current.Shelf && i.Shelf.Selected == i)).ToList();
         var rects = candidates.Select(Visible).ToList();
         for (var i = rects.Count - 1; i >= 0; i--) if (rects[i].Height < 1) { rects.RemoveAt(i); candidates.RemoveAt(i); }
         var hit = Spatial.Pick(RectOf(Current), rects, dir);

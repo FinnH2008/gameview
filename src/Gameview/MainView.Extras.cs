@@ -144,10 +144,13 @@ public sealed partial class MainView
         void Fact(string label, string value) => facts.Children.Add(Ui.Column(2, Ui.Text(label, 19, Skin.Muted), Ui.Text(value, 24, Skin.Text, FontWeight.Medium, 620)));
         Fact("Spielzeit", Ui.PlayTime(g.PlaySeconds));
         Fact("Zuletzt gespielt", g.LastPlayed is { } last ? Ui.Ago(last) : "noch nie");
-        Fact("Launcher", g.Store);
+        Fact(g.Emulator is null ? "Launcher" : "Konsole", g.Emulator is null ? g.Store : $"{g.Store}, läuft mit {g.Emulator}");
         var folders = Model.Config.Folders.Where(f => f.Games.Contains(g.Id)).Select(f => f.Name).ToList();
         if (folders.Count > 0) Fact("Ordner", string.Join(", ", folders));
         if (g.Folders.Count > 0) Fact("Installiert in", g.Folders[0]);
+
+        first.Children.Add(Ui.Button(Skin, "Galerie", () => ShowGallery(g), "camera", key: "gallery", group: "overlay"));
+        AddTrophies(g, first, facts);
 
         var title = Ui.Text(g.Title, 68, Skin.Text, Skin.TitleWeight, 1300);
         title.TextWrapping = TextWrapping.Wrap;
@@ -254,63 +257,11 @@ public sealed partial class MainView
     /// <summary>Nur für Tests: andere Ordner durchsuchen.</summary>
     internal string[]? PictureFolders { get; set; }
 
-    // ---------- Schnellmenü während des Spiels ----------
-
-    private Overlay QuickMenu(Game g)
-    {
-        var session = Model.Session;
-        var minutes = (int)(DateTime.UtcNow - (session.RunningSince ?? DateTime.UtcNow)).TotalMinutes;
-        var status = $"Läuft seit {(minutes < 60 ? $"{minutes} Min." : $"{minutes / 60} Std. {minutes % 60} Min.")}";
-        if (Battery?.Invoke() is { } percent) status += $"\nController {percent} %";
-        if (Model.Optimizer is { Active: true, Actions.Count: > 0 } o) status += "\n" + string.Join("\n", o.Actions);
-
-        var resume = Option("Zurück zum Spiel", "play", () => { Minimize?.Invoke(); WindowsTools.FocusGame(session.Pids); });
-        var friends = Option("Freunde", "friends", ShowFriends);
-        var stay = Option("Gameview benutzen", "home", CloseSession);
-        var quit = Option("Spiel beenden", "power", () => Ask($"{g.Title} beenden?", "Speichere vorher deinen Spielstand.",
-            ("Beenden", () => session.CloseGame(false)), ("Sofort beenden, falls es hängt", () => session.CloseGame(true)), ("Abbrechen", () => { })));
-        NavItem Sound(string label, string icon, WindowsTools.Volume key)
-        {
-            var item = Option(label, icon, () => { if (!Model.Demo) WindowsTools.PressVolume(key); });
-            return item;
-        }
-        NavItem[] volume = [Sound("Leiser", "quieter", WindowsTools.Volume.Down), Sound("Lauter", "volume", WindowsTools.Volume.Up), Sound("Ton aus", "mute", WindowsTools.Volume.Mute)];
-        var title = Ui.Text(g.Title, 38, Skin.Text, Skin.TitleWeight, 800);
-        var info = Ui.Text(status, 21, Skin.Muted);
-        info.TextWrapping = TextWrapping.Wrap;
-        var art = new GameArt(g, 150, 150, 300);
-        var cover = new Border { Width = 150, Height = 150, CornerRadius = new CornerRadius(Skin.Radius), ClipToBounds = true, Child = art, HorizontalAlignment = HorizontalAlignment.Left };
-        var solid = Skin.Light ? Color.Parse("#F7F7F7") : Color.FromRgb(Skin.Panel.R, Skin.Panel.G, Skin.Panel.B);
-
-        Border panel;
-        if (Skin.QuickBottom)
-        {
-            var head = Ui.Column(6, title, info);
-            head.VerticalAlignment = VerticalAlignment.Center;
-            panel = new Border
-            {
-                VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(100, 44, 100, 60),
-                Child = Ui.Column(34, Ui.Row(34, cover, head), Ui.Row(14, [resume, stay, friends, .. volume, quit]))
-            };
-        }
-        else
-        {
-            panel = new Border
-            {
-                HorizontalAlignment = HorizontalAlignment.Left, Width = 560, Padding = new Thickness(46, 60, 46, 46),
-                Child = Ui.Column(12, [cover, title, info, new Border { Height = 14 }, resume, stay, friends, .. volume, quit])
-            };
-        }
-        panel.Background = Ui.Brush(solid);
-        panel.BoxShadow = BoxShadows.Parse("0 0 80 0 #A0000000");
-        var overlay = Push(panel, CloseSession, dim: 0.55);
-        art.Show(true);
-        return overlay;
-    }
-
     public void OnHome()
     {
+        Touched();
         if (SkipBoot() || _intro is not null) return;
+        if (_show is { Leaving: false } show) { show.Close(); if (Model.Session.Game is null) return; }
         if (Model.Session.Game is not null) ShowSessionIfHidden();
         else if (!HasOverlay) Open(0);
     }
