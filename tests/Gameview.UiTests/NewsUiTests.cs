@@ -63,6 +63,20 @@ public sealed partial class UiTests
         Assert.IsType<HomePage>(v.Page);
     }, skin);
 
+    [Theory, InlineData("Nur den Controller testen", Chapter.Device), InlineData("Die ganze Einführung", Chapter.Spark)]
+    public Task Neu_Einfuehrung_ueber_das_Menue(string choice, Chapter chapter) => Run(async (v, w) =>
+    {
+        v.SetController(GlyphSet.PlayStation);
+        v.Open(1);
+        Press(v, PadAction.System);
+        await Shot(w, "neu-menue");
+        Choose(v, "Einführung und Controller-Test");
+        await Shot(w, "neu-menue-wahl");
+        Choose(v, choice);
+        Assert.Equal(chapter, v.Introduction!.Chapter);
+        Assert.False(v.HasOverlay);
+    });
+
     [Fact]
     public void Neu_nur_neue_Trophaeen_werden_gemeldet()
     {

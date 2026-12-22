@@ -428,6 +428,10 @@ public sealed partial class MainView : Panel
     /// <summary>Zurück in die Skin-Welten, von überall aus.</summary>
     public void ChooseSkin() => PlayIntro(start: Chapter.Skins);
 
+    /// <summary>Die Einführung noch einmal, etwa für einen neuen Controller.</summary>
+    private void ShowWizard() => Ask("Noch einmal ansehen", "Mit einem anderen Controller zeigt Gameview dessen Bild und Tasten.",
+        ("Nur den Controller testen", () => PlayIntro(start: Chapter.Device)), ("Die ganze Einführung", () => PlayIntro()), ("Abbrechen", () => { }));
+
     private void ShowPower()
     {
         Action Pc(Action action) => async () =>
@@ -438,6 +442,7 @@ public sealed partial class MainView : Panel
         };
         Menu("Menü", "", [
             ("Skin wechseln", "image", ChooseSkin),
+            ("Einführung und Controller-Test", "pad", ShowWizard),
             ("Profil wechseln", "friends", ShowProfiles),
             ("Galerie", "camera", () => ShowGallery()),
             ($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear),

@@ -18,7 +18,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 
 - **Controller-Demo:** Lichter fangen durch Neigen und Drehen (DualSense, DualShock 4, Switch), einen Bogen spannen, Dauerfeuer, Gas und Bremse. Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
 - **Skins zum Anfassen:** Jede Welt reagiert auf Stick, Bewegung und Trigger. „Hineinsehen“ öffnet ein Fenster zur echten Oberfläche in diesem Skin.
-- **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Die Demo gibt es auch einzeln in den Einstellungen.
+- **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Mit Menü-Taste › „Einführung und Controller-Test“ siehst du die ganze Einführung oder nur die Demo noch einmal, etwa mit einem neuen Controller.
 
 ## Was es kann
 
