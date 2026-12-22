@@ -130,12 +130,12 @@ public sealed partial class MainWindow : Window
             (_pads.Triggers, _pads.HoldTriggers) = _view.WantedTriggers;
             var light = _view.Light;
             _pads.Light = (light.R, light.G, light.B);
+            _pads.Motion = IsActive && _view.Introduction is { Leaving: false };
             _pads.Poll(IsActive);
             if (_view.Introduction is { } i)
             {
                 i.Hold(IsActive && (_enter || _pads.IsHeld(PadAction.Confirm)));
-                var (x, y) = _pads.Stick();
-                i.Stick(x, y);
+                i.Feel(IsActive && _view.Controller is not null ? _pads.Feel() : null);
             }
         };
 

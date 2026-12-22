@@ -32,6 +32,10 @@ public sealed class IntroScore : ISampleProvider, IDisposable
     public bool Heartbeat { get; set; } = true;
     public bool Pulse { get; set; }
     public bool Silent { get; set; }
+    /// <summary>Motor der Fahrprobe, 0 ist aus, 1 volle Drehzahl.</summary>
+    public double Engine { get; set; }
+    private double _engine, _motor;
+    private long _shot = long.MinValue / 2;
     private double _bright = 0.15;
 
     /// <summary>Neuer Akkord: Halbtöne über dem tiefen C, die Stimmen gleiten dorthin.</summary>
@@ -40,6 +44,8 @@ public sealed class IntroScore : ISampleProvider, IDisposable
         lock (_gate) for (var i = 0; i < 4; i++) _goal[i] = 65.406 * Math.Pow(2, semitones[i % semitones.Length] / 12.0);
     }
 
+    /// <summary>Kurzer, trockener Schlag für Schüsse und Treffer.</summary>
+    public void Shot() { lock (_gate) _shot = _n; }
     public void Impact() { lock (_gate) _hit = _n; }
 
     /// <param name="step">Stufe im aktuellen Akkord, höher = heller.</param>
@@ -129,6 +135,22 @@ public sealed class IntroScore : ISampleProvider, IDisposable
             var tremolo = 0.6 + 0.4 * Math.Sin(2 * Math.PI * (5 + 16 * _riser) * t);
             var rise = (Math.Sin(2 * Math.PI * _sweep) * 0.12 + noise * 0.05 * _riser) * _riser * _riser * tremolo;
             left += rise; right += rise;
+        }
+        // Motor
+        _engine += (Engine - _engine) * dt * 6;
+        if (_engine > 0.003)
+        {
+            _motor += (38 + 150 * _engine) * dt;
+            if (_motor > 1000) _motor -= 1000;
+            var w = 2 * Math.PI * _motor;
+            var hum = Math.Tanh(1.8 * (Math.Sin(w) + 0.6 * Math.Sin(2 * w + 0.4) + 0.35 * Math.Sin(3 * w) + 0.3 * Math.Sin(w / 2))) * 0.15 * Math.Min(1, _engine * 5) + noise * 0.03 * _engine;
+            left += hum; right += hum;
+        }
+        var shot = (_n - _shot) * dt;
+        if (shot is >= 0 and < 0.6)
+        {
+            var knock = noise * Math.Exp(-shot * 30) * 0.3 + Math.Sin(2 * Math.PI * (55 * shot + 5 * (1 - Math.Exp(-shot * 22)))) * Math.Exp(-shot * 13) * 0.5;
+            left += knock; right += knock;
         }
         // Einschlag
         var since = (_n - _hit) * dt;

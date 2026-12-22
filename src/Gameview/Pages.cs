@@ -472,6 +472,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
         string[] glyphs = ["auto", "Xbox", "PlayStation", "PlayStation 4", "Switch", "Tastatur"];
         var list = Ui.Column(Skin.Flat ? 4 : 10,
             Heading("Aussehen"), cards,
+            Ui.Setting(Skin, "Skins erleben", "Jeder Skin als eigene Welt zum Anfassen. Geht auch jederzeit über die Menü-Taste.", () => "", View.ChooseSkin),
             Heading("Profil"),
             Ui.Setting(Skin, "Name, Bild und Farbe", "", () => Model.Config.ProfileName, View.ShowProfile),
             Heading("Bedienung"),
@@ -491,6 +492,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             Ui.Setting(Skin, "Mit Windows starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
                 () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
             Ui.Setting(Skin, "Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
+            Ui.Setting(Skin, "Controller-Demo", "Bewegung, Vibration und Trigger ausprobieren.", () => "", () => View.PlayIntro(start: Chapter.Device)),
             Ui.Setting(Skin, "Einführung ansehen", "Noch einmal vom ersten Funken an.", () => "", () => View.PlayIntro()),
             Ui.Setting(Skin, "Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen)),
             Heading("Updates"),

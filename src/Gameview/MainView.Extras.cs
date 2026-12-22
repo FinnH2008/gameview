@@ -377,19 +377,43 @@ public sealed partial class MainView
     public Intro? Introduction => _intro;
 
     /// <param name="clock">Eigene Uhr für Tests.</param>
-    public void PlayIntro(Func<double>? clock = null)
+    /// <param name="start">Nur diesen Teil zeigen, etwa die Skin-Auswahl.</param>
+    public void PlayIntro(Func<double>? clock = null, Chapter start = Chapter.Spark)
     {
         if (_intro is not null) return;
-        var intro = _intro = new Intro(this, () => Glyphs, clock);
+        var tab = _tab;
+        var intro = _intro = new Intro(this, () => Glyphs, clock, start);
         if (Music is { } music) { music.Muted = true; music.Update(); }
         intro.Score.Silent = !Model.Config.Sound;
         intro.Score.Start();
         intro.Apply += () =>
         {
-            Model.Store.Update(c => c.ProfileName = intro.PlayerName);
+            Model.Store.Update(c => { c.Skin = intro.Chosen.Id; if (start == Chapter.Spark) c.ProfileName = intro.PlayerName; });
             _tab = 0;
             if (Skin == intro.Chosen) BuildAll(); else SetSkin(intro.Chosen);
             Curtain(false);
+        };
+        intro.Peek += skin =>
+        {
+            if (skin is null) { Curtain(true); return; }
+            // Im Fenster sollen die eigenen Spiele zu sehen sein, nicht die Einstellungen
+            var home = _tab == 0;
+            _tab = 0;
+            if (Skin == skin && !home) BuildAll(); else SetSkin(skin, false);
+            Curtain(false);
+            // Die echte Oberfläche verkleinert in das Fenster der Einführung legen
+            foreach (var layer in new Control[] { Backdrop, _base })
+            {
+                layer.RenderTransformOrigin = RelativePoint.Center;
+                layer.RenderTransform = new MatrixTransform(Matrix.CreateScale(IntroWorld.PortalScale, IntroWorld.PortalScale) * Matrix.CreateTranslation(0, _surface.Bounds.Height * IntroWorld.PortalShift));
+            }
+        };
+        intro.Cancelled += () =>
+        {
+            var (moved, before) = (_tab != tab, Skin.Get(Model.Config.Skin));
+            _tab = tab;
+            if (Skin != before) SetSkin(before, false); else if (moved) BuildAll();
+            Backdrop.RenderTransform = _base.RenderTransform = null;
         };
         intro.Closed += () =>
         {

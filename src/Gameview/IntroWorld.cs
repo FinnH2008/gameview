@@ -1,3 +1,4 @@
+using System.Numerics;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -7,7 +8,7 @@ using SkiaSharp;
 
 namespace Gameview;
 
-public enum Shape { Frozen, Void, Galaxy, Figure, Orb, Ribbons, Waves, Halves, Shelf, Warp }
+public enum Shape { Frozen, Void, Galaxy, Figure, Orb, Ribbons, Waves, Halves, Shelf, Bow, Barrel, Road, Warp }
 
 /// <summary>
 /// Die Lichtpunkte der Einführung. Jede Form ist eine Rechenvorschrift "Punkt i zur Zeit t",
@@ -56,6 +57,23 @@ public sealed class IntroWorld : IDisposable
     /// <summary>Stick des Controllers, kippt die Figur.</summary>
     public (double X, double Y) Stick { get; set; }
     internal int Particles => _count;
+    /// <summary>Lage des Controllers im Raum, die Figur macht sie nach. Achsen wie bei SDL.</summary>
+    public Quaternion Pose { get; set; } = Quaternion.Identity;
+    /// <summary>Beide Trigger, 0 bis 1. Jede Welt reagiert anders darauf.</summary>
+    public (double L, double R) Grip { get; set; }
+    /// <summary>Lichtzeiger. Eine Einheit ist die halbe Bildhöhe, null ohne Zeiger.</summary>
+    public (double X, double Y)? Aim { get; set; }
+    /// <summary>Tempo der Fahrt und des Laufs.</summary>
+    public double Speed { get; set; }
+    /// <summary>Wie weit das Fenster zur echten Oberfläche offen ist, 0 bis 1.</summary>
+    public double Portal { get; set; }
+    /// <summary>Größe und Mitte des Fensters im Verhältnis zur Bildhöhe.</summary>
+    public const double PortalScale = 0.60, PortalShift = -0.125;
+    private Quaternion _pose = Quaternion.Identity;
+    private float _l, _r, _aimX, _aimY, _aimOn, _wind, _run, _manual, _aspect = 1.78f, _burst, _slide;
+    private float _burstAt = -100, _shotAt = -100, _burstX, _burstY;
+    private (float X, float Y, float Power)[] _targets = [];
+    private readonly List<(float X, float Y, float At)> _tracers = [];
 
     private float Now => (float)_clock();
 
@@ -71,15 +89,28 @@ public sealed class IntroWorld : IDisposable
 
     // ---------- Regie ----------
 
-    public void Morph(Shape to, double seconds = 1.8, double swirl = 0.5)
+    /// <param name="slide">Seite, auf der die alte Welt hinausfegt.</param>
+    public void Morph(Shape to, double seconds = 1.8, double swirl = 0.5, double slide = 0)
     {
-        lock (_gate) Start(to, seconds, swirl);
+        lock (_gate) { Start(to, seconds, swirl); _slide = (float)slide; }
     }
+
+    /// <summary>Entladung am Zeiger: jede Welt zerspringt auf ihre Art und fügt sich wieder zusammen.</summary>
+    public void Burst(double x, double y) { lock (_gate) { (_burstAt, _burstX, _burstY) = (Now, (float)x, (float)y); Ring(x, y); } }
+    /// <summary>Druckwelle an einer Stelle im Bild.</summary>
+    public void Ripple(double x, double y) { lock (_gate) Ring(x, y); }
+    private void Ring(double x, double y) { _pulses.RemoveAll(p => Now - p.At > 2.2f); if (_pulses.Count >= 5) _pulses.RemoveAt(0); _pulses.Add(((float)x, (float)y, Now)); }
+    /// <summary>Pfeil loslassen.</summary>
+    public void Loose() { lock (_gate) _shotAt = Now; }
+    public void Tracer(double x, double y) { lock (_gate) { _tracers.RemoveAll(s => Now - s.At > 0.4f); _tracers.Add(((float)x, (float)y, Now)); } }
+    /// <summary>Lichter zum Fangen oder Treffen.</summary>
+    public void Targets(IEnumerable<(double X, double Y, double Power)> targets) { var list = targets.Select(p => ((float)p.X, (float)p.Y, (float)p.Power)).ToArray(); lock (_gate) _targets = list; }
 
     private void Start(Shape to, double seconds, double swirl)
     {
         _now.CopyTo(_frozen, 0);
         (_from, _to, _morphStart, _morphTime, _swirl) = (Shape.Frozen, to, Now, (float)seconds, (float)swirl);
+        _slide = 0;
     }
 
     /// <summary>Lichtpunkte bilden ein Bild nach: Controller oder Schrift.</summary>
@@ -95,7 +126,8 @@ public sealed class IntroWorld : IDisposable
 
     public void Tint(Color a, Color b) { lock (_gate) _tint = (new(a.R, a.G, a.B), new(b.R, b.G, b.B)); }
     public void Bang() { lock (_gate) { _flashAt = _shockAt = Now; Start(Shape.Galaxy, 2.4, 1.4); } }
-    public void Pulse(double x, double y) { lock (_gate) { _pulses.RemoveAll(p => Now - p.At > 2.5f); if (_pulses.Count < 5) _pulses.Add(((float)x, (float)y, Now)); } }
+    /// <summary>Welle auf der Figur, an einer Stelle der Vorlage.</summary>
+    public void Pulse(double x, double y) => Ripple(x * 0.9, y * 0.9 - 0.24);
     public void Warp() { lock (_gate) { Start(Shape.Warp, 1.1, 0.2); _warpAt = Now; if (_coversOut < 0) _coversOut = Now; } }
     public void Flash() { lock (_gate) _flashAt = Now; }
 
@@ -189,6 +221,11 @@ public sealed class IntroWorld : IDisposable
                 if (f.Size < 0) return Star(i, t);
                 f.Z += 0.012f * MathF.Sin(t * 1.7f + a * 30);
                 (f.X, f.Y) = (f.X * 0.9f, f.Y * 0.9f);
+                if (!_pose.IsIdentity)
+                {
+                    var v = Vector3.Transform(new Vector3(f.X, f.Y, f.Z), _pose);
+                    (f.X, f.Y, f.Z) = (v.X, v.Y, v.Z);
+                }
                 Turn(ref f, _tiltX * 0.6f + 0.16f * MathF.Sin(t * 0.5f), -_tiltY * 0.5f + 0.07f * MathF.Sin(t * 0.37f));
                 f.Y -= 0.24f;
                 return f;
@@ -203,16 +240,17 @@ public sealed class IntroWorld : IDisposable
                     Paint(ref p, 0.3f, 1, 0.35f, 0.7f * MathF.Sin(rise * MathF.PI));
                     return p;
                 }
-                var ring = MathF.Floor(b * 26) / 25f * MathF.PI;
-                var radius = 0.60f + 0.03f * MathF.Sin(ring * 9 - t * 2.6f);
-                var phi = a * MathF.Tau + t * (0.35f + 0.25f * MathF.Sin(ring * 3));
+                var ring = MathF.Floor(b * 26) / 25f * MathF.PI + _burst * (c - 0.5f) * 0.9f;
+                // Aufladen presst die Kugel zusammen, die Entladung sprengt ihre Schalen
+                var radius = (0.60f + 0.03f * MathF.Sin(ring * 9 - t * 2.6f)) * (1 - 0.34f * _r + 0.05f * _r * MathF.Sin(t * 47 + ring * 8)) * (1 + 1.7f * _burst * (0.4f + d));
+                var phi = a * MathF.Tau + t * (0.35f + 0.25f * MathF.Sin(ring * 3)) + _wind * (0.5f + 0.5f * MathF.Sin(ring * 5));
                 p.X = radius * MathF.Sin(ring) * MathF.Cos(phi);
                 p.Z = radius * MathF.Sin(ring) * MathF.Sin(phi);
                 p.Y = radius * MathF.Cos(ring);
                 Turn(ref p, 0, 0.35f);
                 p.Y -= 0.24f;
                 var wave = MathF.Pow(0.5f + 0.5f * MathF.Sin(ring * 6 - t * 3), 4);
-                Paint(ref p, 0.12f + 0.6f * wave, 0.75f + 0.25f * wave, 0.2f + 0.4f * wave, 0.4f + 0.6f * wave);
+                Paint(ref p, 0.12f + 0.6f * wave + 0.6f * _r, 0.75f + 0.25f * wave, 0.2f + 0.4f * wave + 0.3f * _r, 0.4f + 0.6f * wave + 0.3f * _r);
                 return p;
             }
             case Shape.Ribbons:
@@ -220,11 +258,16 @@ public sealed class IntroWorld : IDisposable
                 // Seidenbänder, die sich umeinander drehen
                 var band = i % 5;
                 var x = (a - 0.5f) * 5.2f;
-                var twist = x * 1.3f + t * 0.55f + band * 1.256f;
+                var twist = x * 1.3f + t * 0.55f + band * 1.256f + _wind * 0.35f;
                 var width = (b - 0.5f) * 0.62f;
                 p.X = x;
                 p.Y = 0.38f * MathF.Sin(x * 0.9f + t * 0.4f + band * 0.5f) + 0.3f * MathF.Sin(twist) + width * MathF.Cos(twist * 1.4f) - 0.12f;
                 p.Z = 0.55f * MathF.Cos(twist) + width * MathF.Sin(twist * 1.4f);
+                // Der Zeiger zieht die Seide zu sich, der Trigger dreht sie zu einem Strang
+                var pull = _aimOn * MathF.Exp(-(x - _aimX) * (x - _aimX) * 2.2f);
+                p.Y += (_aimY - p.Y) * 0.62f * pull;
+                p.Y += (-0.2f - p.Y) * 0.7f * _r + _burst * (d - 0.5f) * 2.4f;
+                p.Z *= 1 - 0.6f * _r;
                 var shine = MathF.Pow(0.5f + 0.5f * MathF.Sin(twist * 1.4f + 1), 3);
                 Paint(ref p, 0.3f + 0.7f * shine, 0.45f + 0.55f * shine, 1, 0.22f + 0.7f * shine);
                 p.Size *= 0.85f;
@@ -238,6 +281,14 @@ public sealed class IntroWorld : IDisposable
                 p.X = x;
                 p.Z = z;
                 var h = 0.17f * MathF.Sin(x * 1.5f + t * 0.9f) + 0.14f * MathF.Sin(z * 2.2f - t * 1.2f + x * 0.6f) + 0.07f * MathF.Sin(x * 3.7f - t * 1.7f);
+                float ax = x - _aimX * 1.5f, az = z - (0.9f - _aimY * 1.5f);
+                h = h * (1 + 0.9f * _r) + _aimOn * (0.30f + 0.35f * _r) * MathF.Exp(-(ax * ax + az * az) * 1.9f);
+                if (_burst > 0.01f)
+                {
+                    float bx = x - _burstX * 1.5f, bz = z - (0.9f - _burstY * 1.5f), age = t - _burstAt;
+                    var front = (MathF.Sqrt(bx * bx + bz * bz) - age * 2.6f) * 2.4f;
+                    h += 0.75f * _burst * MathF.Exp(-front * front);
+                }
                 p.Y = 0.5f - h;
                 var crest = Math.Clamp(0.5f + h * 2, 0, 1);
                 Paint(ref p, 0.1f + 0.7f * crest * crest, 0.4f + 0.5f * crest, 1, (0.18f + 0.75f * crest * crest) * Math.Clamp(1.5f - z * 0.3f, 0.2f, 1));
@@ -269,12 +320,17 @@ public sealed class IntroWorld : IDisposable
                     power = 1.1f;
                 }
                 else (x, y) = (0.05f + 0.45f * a, (b - 0.5f) * 1.1f);
+                // Mit den Triggern schiebt jede Hand ihre Hälfte
+                var hand = 0.6f * (1 - (left ? _l : _r));
+                gap += (hand - gap) * _manual;
+                bounce *= 1 - _manual;
+                bounce -= 0.10f * _burst * MathF.Abs(MathF.Sin((t - _burstAt) * 13));
                 p.X = (left ? -x - gap + bounce : x + gap - bounce) * 0.85f;
                 p.Y = y * 0.85f;
                 p.Z = (d - 0.5f) * 0.14f;
                 Turn(ref p, 0.3f * MathF.Sin(t * 0.6f), 0.12f);
                 p.Y -= 0.26f;
-                if (left) Paint(ref p, 0.1f, 0.8f, 1, power * 0.8f); else Paint(ref p, 1, 0.18f, 0.22f, power * 0.8f);
+                if (left) Paint(ref p, 0.1f, 0.8f, 1, power * (0.8f + 1.5f * _burst)); else Paint(ref p, 1, 0.18f, 0.22f, power * (0.8f + 1.5f * _burst));
                 return p;
             }
             case Shape.Shelf:
@@ -294,12 +350,119 @@ public sealed class IntroWorld : IDisposable
                     glow = 1;
                 }
                 else (x, y) = ((d * 2 - 1) * w, (c - 0.825f) / 0.175f * h);
-                var drift = (col * 0.46f + t * (row == 1 ? -0.1f : 0.1f) + 40) % 4.14f - 2.07f;
-                p.X = drift + x;
-                p.Y = (row - 1) * 0.56f + y * 0.9f - 0.42f + 0.02f * MathF.Sin(t + seed);
-                p.Z = 0.45f * MathF.Abs(drift) * 0.5f + 0.1f * MathF.Sin(t * 0.8f + seed * 2);
+                var drift = (col * 0.46f + t * (row == 1 ? -0.1f : 0.1f) + 40 + (row == 1 ? 40 - _wind % 4.14f : _wind % 4.14f) * 0.5f) % 4.14f - 2.07f;
+                // Hüllen unter dem Zeiger kommen nach vorn, die Entladung wirbelt alle durcheinander
+                float cy = (row - 1) * 0.56f - 0.42f, hx = drift - _aimX, hy = cy - _aimY;
+                var lift = _aimOn * MathF.Exp(-(hx * hx + hy * hy) * 7);
+                var (sin, cos) = MathF.SinCos(_burst * (4 + seed) + 0.25f * _r * MathF.Sin(t * 3 + seed));
+                (x, y) = ((x * cos - y * sin) * (1 + 0.3f * lift), (x * sin + y * cos) * (1 + 0.3f * lift));
+                glow *= 1 + 1.2f * lift;
+                p.X = drift + x + _burst * 0.9f * MathF.Sin(seed * 2.4f + col);
+                p.Y = cy + y * 0.9f + 0.02f * MathF.Sin(t + seed) + _burst * 0.7f * MathF.Cos(seed * 1.7f + col);
+                p.Z = 0.45f * MathF.Abs(drift) * 0.5f + 0.1f * MathF.Sin(t * 0.8f + seed * 2) - 0.55f * lift - _burst * 0.8f * (seed % 3 - 1);
                 Turn(ref p, 0.12f * MathF.Sin(t * 0.3f), 0.05f);
                 if (seed % 3 == 0) Paint(ref p, 1, 0.7f, 0.3f, glow); else if (seed % 3 == 1) Paint(ref p, 0.25f, 0.85f, 0.65f, glow * 0.8f); else Paint(ref p, 1, 0.42f, 0.3f, glow * 0.8f);
+                return p;
+            }
+            case Shape.Bow:
+            {
+                // Bogen mit Sehne, Pfeil und Zielscheibe, gespannt mit dem rechten Trigger
+                if (i % 5 == 0) return Star(i, t);
+                var age = t - _shotAt;
+                var pull = _r;
+                var twang = age < 1 ? 0.09f * MathF.Sin(age * 55) * MathF.Exp(-age * 6) : 0;
+                float tipX = -0.62f - 0.16f * pull, tipY = 0.66f - 0.07f * pull, nock = tipX - 0.02f - 0.62f * pull + twang;
+                var shiver = pull * pull * 0.006f * MathF.Sin(t * 60 + a * 9);
+                float x, y, heat = pull;
+                p.Size = 0.0085f;
+                if (c < 0.34f)
+                {
+                    var s = a * 2 - 1;
+                    var belly = 1 - s * s;
+                    x = tipX + (0.36f + 0.1f * pull) * MathF.Pow(belly, 0.8f) + 0.035f * (b - 0.5f) * (0.4f + belly);
+                    y = tipY * s;
+                    Paint(ref p, 0.45f + 0.55f * heat, 0.65f, 1 - 0.5f * heat, 0.8f);
+                }
+                else if (c < 0.48f)
+                {
+                    var s = a * 2 - 1;
+                    x = nock + (tipX - nock) * MathF.Abs(s);
+                    y = tipY * s;
+                    Paint(ref p, 0.9f, 0.95f, 1, 0.45f + 0.5f * heat);
+                }
+                else if (c < 0.72f)
+                {
+                    // Fliegt nach rechts, danach liegt der nächste Pfeil auf
+                    var gone = age is >= 0 and < 0.55f;
+                    x = nock + a * 0.98f + (gone ? age * 7.5f : 0);
+                    y = a > 0.9f ? (1 - a) * (b - 0.5f) * 1.1f : a < 0.12f ? (b - 0.5f) * 0.09f : (b - 0.5f) * 0.012f;
+                    if (gone && x > 1.22f) return Star(i, t);
+                    if (gone) x -= b * age * 1.5f; // Lichtschweif
+                    Paint(ref p, 1, 0.75f + 0.2f * heat, 0.45f + 0.3f * heat, gone ? 1 : 0.6f + 0.4f * heat);
+                }
+                else
+                {
+                    var ring = MathF.Floor(b * 4) + 1;
+                    var (sin, cos) = MathF.SinCos(a * MathF.Tau);
+                    var hit = age is > 0.2f and < 1.4f ? MathF.Exp(-(age - 0.2f) * 3) : 0;
+                    x = 1.28f + cos * ring * 0.035f + hit * 0.06f * MathF.Sin(age * 30);
+                    y = sin * ring * 0.095f;
+                    if (ring % 2 == 0) Paint(ref p, 1, 0.3f, 0.35f, 0.7f + hit * 2); else Paint(ref p, 0.9f, 0.95f, 1, 0.6f + hit * 2);
+                }
+                (p.X, p.Y, p.Z) = (x + shiver, y + shiver, (d - 0.5f) * 0.05f);
+                Turn(ref p, 0.10f * MathF.Sin(t * 0.4f), 0);
+                p.Y -= 0.22f;
+                return p;
+            }
+            case Shape.Barrel:
+            {
+                // Tunnel aus sechs verdrehten Schienen, der Zeiger ist das Visier
+                if (i % 6 == 0) return Star(i, t);
+                var z = (b * 10 - _run * 0.6f - t * 0.35f) % 10;
+                if (z < 0) z += 10;
+                var ring = c < 0.4f;
+                if (ring) z = MathF.Floor(z * 1.2f) / 1.2f;
+                var angle = (ring ? a : MathF.Floor(a * 6) / 6 + 0.012f * (d - 0.5f)) * MathF.Tau + z * 0.16f + _wind * 0.35f;
+                var r = 1.55f + 0.05f * MathF.Sin(z * 3 + t * 2);
+                (p.X, p.Y, p.Z) = (MathF.Cos(angle) * r, MathF.Sin(angle) * r * 0.8f - 0.2f, z - 1.6f);
+                p.X += _aimX * -0.03f * z; p.Y += _aimY * -0.03f * z;
+                Paint(ref p, 0.45f + 0.55f * _r, 0.4f + 0.2f * _r, 1 - 0.7f * _r, (ring ? 0.35f : 0.75f) * Math.Clamp(1.2f - z * 0.1f, 0.1f, 1));
+                return p;
+            }
+            case Shape.Road:
+            {
+                // Nächtliche Straße aus Licht, rechts Gas, links Bremse
+                if (i % 9 == 0) return Star(i, t);
+                var fast = Math.Clamp((float)Speed / 8, 0, 1);
+                var z = (b * 12 - _run) % 12;
+                if (z < 0) z += 12;
+                float x, y = 0.52f, power;
+                if (c < 0.42f) { x = (MathF.Floor(a * 23) - 11) * 0.42f; power = 0.32f; } // Längslinien
+                else if (c < 0.68f) { z = (MathF.Floor(b * 20) * 0.6f - _run) % 12; if (z < 0) z += 12; x = (a - 0.5f) * 9.6f; power = 0.32f; } // Querlinien
+                else if (c < 0.82f)
+                {
+                    // Fahrbahnrand und gestrichelte Mitte
+                    var lane = i % 3 - 1;
+                    x = lane * 0.92f + (a - 0.5f) * 0.03f;
+                    if (lane == 0) { z = (MathF.Floor(b * 10) * 1.2f + d * 0.55f - _run) % 12; if (z < 0) z += 12; }
+                    power = 1;
+                }
+                else
+                {
+                    // Lichtmasten
+                    z = (MathF.Floor(b * 8) * 1.5f - _run) % 12;
+                    if (z < 0) z += 12;
+                    var side = i % 2 == 0 ? 1 : -1;
+                    if (a < 0.7f) { x = side * 1.5f; y = 0.52f - a / 0.7f * 1.15f; } else { x = side * (1.5f - (a - 0.7f) / 0.3f * 0.45f); y = -0.63f; }
+                    power = 0.9f;
+                }
+                // In die Kurve legen
+                (p.X, p.Y, p.Z) = (x - _aimX * 0.5f + _aimX * 0.05f * z * z, y, z - 1.9f);
+                var (rs, rc) = MathF.SinCos(_aimX * 0.12f);
+                (p.X, p.Y) = (p.X * rc - p.Y * rs, p.X * rs + p.Y * rc);
+                var braking = _l * Math.Min(1, fast * 3);
+                Paint(ref p, 0.15f + 0.85f * Math.Max(fast * d, braking), 0.6f - 0.35f * Math.Max(fast * c, braking), 1 - 0.7f * braking, power * Math.Clamp(1.15f - z * 0.085f, 0.05f, 1));
+                p.Size = 0.010f;
                 return p;
             }
             default:
@@ -348,9 +511,23 @@ public sealed class IntroWorld : IDisposable
             var ease = Math.Min(1, dt * 7);
             _tiltX += ((float)Stick.X - _tiltX) * ease;
             _tiltY += ((float)Stick.Y - _tiltY) * ease;
+            _aspect = width / height;
+            _pose = Quaternion.Slerp(_pose, new Quaternion(Pose.X, Pose.Z, -Pose.Y, Pose.W), Math.Min(1, dt * 22)); // von oben auf den Controller gesehen
+            if (Pose.IsIdentity && Math.Abs(_pose.W) > 0.99999f) _pose = Quaternion.Identity;
+            _l += ((float)Grip.L - _l) * Math.Min(1, dt * 24);
+            _r += ((float)Grip.R - _r) * Math.Min(1, dt * 24);
+            _wind += dt * _r * 9;
+            _run += dt * (float)Speed;
+            _manual = Math.Max(_l, _r) > 0.04f ? Math.Min(1, _manual + dt * 6) : Math.Max(0, _manual - dt * 0.8f);
+            var since = t - _burstAt;
+            _burst = since is >= 0 and < 5 ? MathF.Exp(-since * 1.7f) * (1 - MathF.Exp(-since * 16)) : 0;
+            _aimOn += ((Aim is null ? 0 : 1) - _aimOn) * Math.Min(1, dt * 5);
+            if (Aim is { } aim) { _aimX += ((float)aim.X - _aimX) * Math.Min(1, dt * 14); _aimY += ((float)aim.Y - _aimY) * Math.Min(1, dt * 14); }
+            var portal = Window(width, height);
 
             canvas.Save();
             canvas.ClipRect(new SKRect(0, 0, width, height));
+            if (portal is not null) canvas.ClipRoundRect(portal, SKClipOperation.Difference, true); // dahinter liegt die echte Oberfläche
             Nebula(canvas, width, height, t, dt);
             // Kurz vor dem Knall bebt das Bild, danach klingt der Stoß nach
             var shake = _charge * _charge * _charge * 7 + 26 * MathF.Exp(-(t - _shockAt) * 3.2f);
@@ -362,8 +539,10 @@ public sealed class IntroWorld : IDisposable
             if (_warpAt >= 0) Streaks(canvas, t, unit);
             if (gpu) Sprites(canvas);
             Covers(canvas, t, unit);
+            Play(canvas, height, t);
             Shock(canvas, height, t);
             canvas.Restore();
+            if (portal is not null) Rim(canvas, portal, t);
 
             var flash = MathF.Exp(-(t - _flashAt) * 2.6f);
             if (flash > 0.01f)
@@ -393,19 +572,43 @@ public sealed class IntroWorld : IDisposable
         var moving = travel < 1.6f;
         Span<(float X, float Y, float Radius, float Power)> waves = stackalloc (float, float, float, float)[5];
         var n = 0;
-        if (_to == Shape.Figure)
+        if (_to is not (Shape.Void or Shape.Galaxy or Shape.Warp))
             foreach (var (x, y, at) in _pulses)
-                if (t - at < 2.2f && n < 5) waves[n++] = (x * 0.9f, y * 0.9f - 0.24f, (t - at) * 1.5f, MathF.Exp(-(t - at) * 2.1f));
+                if (t - at < 2.2f && n < 5) waves[n++] = (x, y, (t - at) * 1.5f, MathF.Exp(-(t - at) * 2.1f));
+        var skin = _to is >= Shape.Orb and <= Shape.Shelf;
+        var frame = Ease((float)Portal);
+        float frameX = _aspect * (float)PortalScale * Ease((float)Portal * 1.6f), frameY = (float)PortalScale * Ease((float)Portal * 1.6f - 0.6f);
         for (var i = 0; i < _count; i++)
         {
             var p = At(_to, i, t);
+            if (skin)
+            {
+                // Die ganze Welt neigt sich mit, unter dem Zeiger leuchtet sie auf
+                Turn(ref p, _tiltX * 0.22f, -_tiltY * 0.14f);
+                float ax = p.X - _aimX, ay = p.Y - _aimY;
+                var lit = _aimOn * MathF.Exp(-(ax * ax + ay * ay) * 11);
+                if (lit > 0.02f) { p.Z -= 0.16f * lit; p.R += 0.45f * lit * p.G; p.G += 0.45f * lit * p.G; p.B += 0.45f * lit; }
+            }
+            if (frame > 0.01f && i % 8 == 0)
+            {
+                // Ein Teil des Lichts läuft um das Fenster
+                var round = (_a[i] + t * 0.035f) % 1 * 4;
+                var f = round % 1 * 2 - 1;
+                var (rx, ry) = (int)round switch { 0 => (f, -1f), 1 => (1f, f), 2 => (-f, 1f), _ => (-1f, -f) };
+                var off = 0.012f + 0.05f * _b[i] * _b[i];
+                p.X += (rx * (frameX + off) - p.X) * frame;
+                p.Y += (ry * (frameY + off) + (float)PortalShift * 2 - p.Y) * frame;
+                p.Z *= 1 - frame;
+                p.Size = 0.010f;
+                p.R += 0.5f * frame; p.G += 0.55f * frame; p.B += 0.6f * frame;
+            }
             if (moving)
             {
                 var e = Math.Clamp(travel * 1.6f - _d[i] * 0.6f, 0, 1);
                 e = 1 - MathF.Pow(1 - e, 4);
                 var from = At(_from, i, t);
                 var bend = MathF.Sin(e * MathF.PI) * _swirl;
-                p.X = from.X + (p.X - from.X) * e + bend * MathF.Sin(_a[i] * 37 + e * 4);
+                p.X = from.X + (p.X - from.X) * e + bend * MathF.Sin(_a[i] * 37 + e * 4) + MathF.Sin(e * MathF.PI) * _slide * (1.2f + 2 * _b[i]);
                 p.Y = from.Y + (p.Y - from.Y) * e + bend * MathF.Cos(_b[i] * 41 + e * 4) * 0.7f;
                 p.Z = from.Z + (p.Z - from.Z) * e + bend * MathF.Sin(_c[i] * 43);
                 p.R = from.R + (p.R - from.R) * e + bend * 0.25f;
@@ -436,17 +639,86 @@ public sealed class IntroWorld : IDisposable
         }
     }
 
+    private static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+    /// <summary>Öffnet sich wie ein alter Fernseher: erst ein Strich, dann das Bild.</summary>
+    private SKRoundRect? Window(float width, float height)
+    {
+        if (Portal <= 0.001) return null;
+        var (w, h) = (width * (float)PortalScale / 2 * Ease((float)Portal * 1.6f), Math.Max(2, height * (float)PortalScale / 2 * Ease((float)Portal * 1.6f - 0.6f)));
+        float x = width / 2, y = height * (0.5f + (float)PortalShift);
+        return new SKRoundRect(new SKRect(x - w, y - h, x + w, y + h), Math.Min(18, h), Math.Min(18, h));
+    }
+
+    private void Rim(SKCanvas canvas, SKRoundRect window, float t)
+    {
+        var c = new SKColor(Byte(0.35f + _nebA[0]), Byte(0.35f + _nebA[1]), Byte(0.35f + _nebA[2]));
+        using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, BlendMode = SKBlendMode.Plus };
+        foreach (var (width, alpha) in ((float, float)[])[(26, 0.10f), (12, 0.20f), (3, 0.95f)])
+        {
+            line.StrokeWidth = width;
+            line.Color = c.WithAlpha(Byte(alpha * (0.85f + 0.15f * MathF.Sin(t * 2.4f))));
+            canvas.DrawRoundRect(window, line);
+        }
+    }
+
+    /// <summary>Zeiger, Ziele und Schüsse.</summary>
+    private void Play(SKCanvas canvas, float height, float t)
+    {
+        var unit = height / 2;
+        void Glow(float x, float y, float radius, SKColor color, float power)
+        {
+            if (power <= 0.01f) return;
+            using var paint = new SKPaint { BlendMode = SKBlendMode.Plus };
+            paint.Shader = SKShader.CreateRadialGradient(new SKPoint(x, y), radius, [SKColors.White.WithAlpha(Byte(power)), color.WithAlpha(Byte(0.6f * power)), color.WithAlpha(0)], [0, 0.22f, 1], SKShaderTileMode.Clamp);
+            canvas.DrawCircle(x, y, radius, paint);
+        }
+        using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, BlendMode = SKBlendMode.Plus };
+        for (var i = 0; i < _targets.Length; i++)
+        {
+            var (x, y, power) = _targets[i];
+            var beat = 0.5f + 0.5f * MathF.Sin(t * 4 + i * 1.7f);
+            var gold = new SKColor(255, 190, 90);
+            Glow(x * unit, y * unit, unit * (0.12f + 0.02f * beat), gold, power);
+            line.StrokeWidth = 2.5f;
+            line.Color = gold.WithAlpha(Byte(power * (0.75f - 0.5f * beat)));
+            canvas.DrawCircle(x * unit, y * unit, unit * (0.07f + 0.06f * beat), line);
+        }
+        foreach (var (x, y, at) in _tracers)
+        {
+            var e = (t - at) / 0.2f;
+            if (e is < 0 or > 1.3f) continue;
+            foreach (var side in (float[])[-1, 1])
+            {
+                SKPoint On(float f) { f = Math.Clamp(f, 0, 1); f = 1 - (1 - f) * (1 - f); return new SKPoint((side * 1.1f + (x - side * 1.1f) * f) * unit, (1.05f + (y - 1.05f) * f) * unit); }
+                line.StrokeWidth = 9 - 5 * Math.Min(1, e);
+                line.Color = new SKColor(255, 190, 110, Byte(1.3f - e));
+                canvas.DrawLine(On(e - 0.35f), On(e), line);
+            }
+            Glow(x * unit, y * unit, unit * 0.2f, new SKColor(255, 170, 80), 0.7f * (1 - Math.Abs(e - 0.8f) * 2));
+        }
+        if (_to is Shape.Road or Shape.Bow || _aimOn < 0.02f) return;
+        // Der Zeiger zieht einen kleinen Lichthof hinter sich her und wird mit dem Trigger dichter
+        var cool = new SKColor(150, 205, 255);
+        Glow(_aimX * unit, _aimY * unit, unit * (0.13f - 0.04f * _r), cool, 0.85f * _aimOn);
+        line.StrokeWidth = 2.5f;
+        line.Color = cool.WithAlpha(Byte(0.7f * _aimOn));
+        canvas.DrawCircle(_aimX * unit, _aimY * unit, unit * (0.085f - 0.04f * _r), line);
+    }
+
     private static byte Byte(float v) => (byte)Math.Clamp(v * 255, 0, 255);
 
     /// <summary>Ohne Grafikkarte: Punkte selbst in ein Bild addieren. Viel schneller, als Skia tausende Bildchen zeichnen zu lassen.</summary>
     private void Splat(SKCanvas canvas, float width, float height)
     {
-        var softW = Math.Max(16, (int)(SoftH * width / height));
-        if (_soft is null || _soft.Length != softW * SoftH * 4) _soft = new byte[softW * SoftH * 4];
+        // Nie feiner rechnen, als das Fenster Bildpunkte hat
+        var high = Math.Clamp((int)(height * canvas.TotalMatrix.ScaleY), 270, SoftH);
+        var softW = Math.Max(16, (int)(high * width / height));
+        if (_soft is null || _soft.Length != softW * high * 4) _soft = new byte[softW * high * 4];
         // Nebel als Grundlage weich vergrößern
-        for (var y = 0; y < SoftH; y++)
+        for (var y = 0; y < high; y++)
         {
-            var v = Math.Clamp((y + 0.5f) * CloudH / SoftH - 0.5f, 0, CloudH - 1.001f);
+            var v = Math.Clamp((y + 0.5f) * CloudH / high - 0.5f, 0, CloudH - 1.001f);
             var (row, fy) = ((int)v * CloudW, (int)(v % 1 * 256));
             for (var x = 0; x < softW; x++)
             {
@@ -461,15 +733,15 @@ public sealed class IntroWorld : IDisposable
                 _soft[o + 3] = 255;
             }
         }
-        var zoom = SoftH / height;
+        var zoom = high / height;
         for (var i = 0; i < _count; i++)
         {
             var color = _colors[i];
             if (color == default) continue;
             var place = _places[i];
             var radius = Math.Clamp(place.SCos * 16 * zoom, 1.3f, 26);
-            float cx = (place.TX + 16 * place.SCos) * zoom + softW / 2f, cy = (place.TY + 16 * place.SCos) * zoom + SoftH / 2f;
-            int x0 = Math.Max(0, (int)(cx - radius)), x1 = Math.Min(softW - 1, (int)(cx + radius) + 1), y0 = Math.Max(0, (int)(cy - radius)), y1 = Math.Min(SoftH - 1, (int)(cy + radius) + 1);
+            float cx = (place.TX + 16 * place.SCos) * zoom + softW / 2f, cy = (place.TY + 16 * place.SCos) * zoom + high / 2f;
+            int x0 = Math.Max(0, (int)(cx - radius)), x1 = Math.Min(softW - 1, (int)(cx + radius) + 1), y0 = Math.Max(0, (int)(cy - radius)), y1 = Math.Min(high - 1, (int)(cy + radius) + 1);
             var inverse = 1 / (radius * radius);
             for (var y = y0; y <= y1; y++)
                 for (var x = x0; x <= x1; x++)
@@ -489,7 +761,7 @@ public sealed class IntroWorld : IDisposable
         {
             fixed (byte* data = _soft)
             {
-                using var image = SKImage.FromPixels(new SKPixmap(new SKImageInfo(softW, SoftH, SKColorType.Rgba8888, SKAlphaType.Opaque), (nint)data));
+                using var image = SKImage.FromPixels(new SKPixmap(new SKImageInfo(softW, high, SKColorType.Rgba8888, SKAlphaType.Opaque), (nint)data));
                 using var paint = new SKPaint();
                 const float rim = 1.03f; // etwas größer, damit beim Beben kein Rand aufblitzt
                 canvas.DrawImage(image, new SKRect(-width / 2 * rim, -height / 2 * rim, width / 2 * rim, height / 2 * rim), new SKSamplingOptions(SKFilterMode.Linear), paint);

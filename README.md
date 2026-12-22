@@ -14,6 +14,12 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 
 Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein Funke explodiert. Aus bis zu 15.000 Lichtpunkten entstehen in Echtzeit dein Controller, deine Spiele und jeder Skin als eigene Welt. Die Musik dazu wird live berechnet. Noch einmal ansehen: Einstellungen › „Einführung ansehen“.
 
+![Controller-Demo und Skins zum Anfassen](docs/demo.png)
+
+- **Controller-Demo:** Lichter fangen durch Neigen und Drehen (DualSense, DualShock 4, Switch), einen Bogen spannen, Dauerfeuer, Gas und Bremse. Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
+- **Skins zum Anfassen:** Jede Welt reagiert auf Stick, Bewegung und Trigger. „Hineinsehen“ öffnet ein Fenster zur echten Oberfläche in diesem Skin.
+- **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Die Demo gibt es auch einzeln in den Einstellungen.
+
 ## Was es kann
 
 - **Findet Spiele** aus Steam, Epic Games, Xbox/Game Pass, GOG, Ubisoft Connect, EA App und Battle.net. Andere fügst du als `.exe` hinzu.

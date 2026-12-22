@@ -180,10 +180,11 @@ public sealed partial class MainView : Panel
         }, DispatcherPriority.Background);
     }
 
-    public void SetSkin(Skin skin)
+    /// <param name="keep">false zeigt den Skin nur zur Probe.</param>
+    public void SetSkin(Skin skin, bool keep = true)
     {
         if (skin == Skin) return;
-        Model.Store.Update(c => c.Skin = skin.Id);
+        if (keep) Model.Store.Update(c => c.Skin = skin.Id);
         Skin = skin;
         CloseKeyboard();
         BuildAll();
@@ -415,6 +416,9 @@ public sealed partial class MainView : Panel
         Rebuild();
     }
 
+    /// <summary>Zurück in die Skin-Welten, von überall aus.</summary>
+    public void ChooseSkin() => PlayIntro(start: Chapter.Skins);
+
     private void ShowPower()
     {
         Action Pc(Action action) => async () =>
@@ -423,7 +427,8 @@ public sealed partial class MainView : Panel
             await Task.Run(Model.Optimizer.Stop); // erst den Energieplan zurückstellen
             action();
         };
-        Menu("Ausschalten", "", [
+        Menu("Menü", "", [
+            ("Skin wechseln", "image", ChooseSkin),
             ("Gameview beenden", "home", () => Quit?.Invoke()),
             ("Zum Desktop", "grid", () => Minimize?.Invoke()),
             ("Energie sparen", "power", Pc(WindowsTools.Sleep)),

@@ -89,7 +89,7 @@ public sealed partial class MainView
         return item;
     }
 
-    private static (string Label, string Icon) Info(int index) => index switch { -2 => ("Freunde", "friends"), -1 => ("Suche", "search"), 4 => ("Ausschalten", "power"), _ => Tabs[index] };
+    private static (string Label, string Icon) Info(int index) => index switch { -2 => ("Freunde", "friends"), -1 => ("Suche", "search"), 4 => ("Menü", "power"), _ => Tabs[index] };
 
     private NavItem TextTab(int index, string? name = null)
     {

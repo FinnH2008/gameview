@@ -570,13 +570,13 @@ public sealed class UiTests
         await Snap(w, $"intro-{pad}-5-name");
         Press(v, PadAction.Confirm);
         Assert.Equal(Chapter.Device, intro.Chapter);
-        intro.Stick(0.8, 0.3);
+        intro.Feel(new PadFeel { LeftX = 0.8, LeftY = 0.3 });
         await Wait(2600);
         Press(v, PadAction.Menu);
         await Wait(250);
         await Snap(w, $"intro-{pad}-6-controller");
         Assert.Equal(Chapter.Device, intro.Chapter);
-        intro.Stick(0, 0);
+        intro.Feel(null); // ohne Fühler gibt es keine Proben
         Press(v, PadAction.Confirm);
         await Until(() => intro.Chapter == Chapter.Games);
         await Wait(4200);
@@ -646,6 +646,183 @@ public sealed class UiTests
         await Wait(2200);
         await Snap(w, "intro-switch");
     }, w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
+
+    [Theory, InlineData(true), InlineData(false)]
+    public Task Controller_Demo_mit_Bewegung_und_Triggern(bool dualSense) => Run(async (v, w) =>
+    {
+        v.SetController(dualSense ? GlyphSet.PlayStation : GlyphSet.Xbox);
+        v.PlayIntro(() => _time, Chapter.Device);
+        var intro = v.Introduction!;
+        // Hält den Controller schräg, bis der Zeiger an der gewünschten Stelle steht
+        double x = 0, y = 0;
+        void Feel(double l = 0, double r = 0) => intro.Feel(dualSense
+            ? new PadFeel { L = l, R = r, Adaptive = true, Touchpad = true, Pose = System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.Normalize(new((float)y + 1e-4f, 0, -(float)x)), (float)Math.Sqrt(x * x + y * y)) }
+            : new PadFeel { L = l, R = r, LeftX = x * 2, LeftY = y * 2 });
+        async Task Pull() { for (var r = 0.0; r <= 1; r += 0.25) { Feel(0, r); await Step(); } }
+        Feel();
+        await Wait(1500);
+        Assert.Equal(Trial.Meet, intro.Trial);
+        Press(v, PadAction.Confirm);
+        await Wait(700);
+
+        if (dualSense)
+        {
+            Assert.Equal(Trial.Motion, intro.Trial);
+            await Wait(1500);
+            (x, y) = (0.25, -0.1);
+            Feel();
+            await Wait(500);
+            await Snap(w, "intro-demo-bewegung");
+            for (var i = 0; i < 400 && intro.Trial == Trial.Motion; i++)
+            {
+                (x, y) = (0.45 * Math.Sin(i * 0.23), 0.45 * Math.Sin(i * 0.31)); // kreuz und quer
+                Feel();
+                await Step();
+            }
+            (x, y) = (0, 0);
+        }
+        Assert.Equal(Trial.Bow, intro.Trial); // ohne Sensor gleich zum Bogen
+        Assert.Equal(TriggerMode.Bow, intro.Triggers);
+        Feel();
+        await Wait(1800);
+        for (var i = 0; i < 3; i++)
+        {
+            await Pull();
+            if (i == 0) { await Wait(300); await Snap(w, $"intro-demo-bogen-{dualSense}"); }
+            Feel();
+            await Wait(200);
+            if (i == 0) await Snap(w, $"intro-demo-schuss-{dualSense}");
+            await Wait(600);
+        }
+        Assert.Equal(3, intro.Hits);
+        await Until(() => intro.Trial == Trial.Fire);
+        Assert.Equal(TriggerMode.MachineGun, intro.Triggers);
+        await Wait(1500);
+        for (var i = 0; i < 600 && intro.Trial == Trial.Fire; i++)
+        {
+            (x, y) = (0.45 * Math.Sin(i * 0.11), 0.3 * Math.Sin(i * 0.17));
+            Feel(0, 1);
+            await Step();
+            if (i == 12) await Snap(w, $"intro-demo-feuer-{dualSense}");
+        }
+        Assert.Equal(Trial.Drive, intro.Trial);
+        Assert.Equal(TriggerMode.Pedals, intro.Triggers);
+        (x, y) = (0.15, 0);
+        Feel(0, 1);
+        await Until(() => intro.TitleText.Contains("bremsen"), 15000);
+        await Snap(w, $"intro-demo-fahrt-{dualSense}");
+        Feel(1);
+        await Wait(500);
+        await Snap(w, $"intro-demo-bremse-{dualSense}");
+        await Until(() => intro.TitleText == "Steht.");
+        await Until(() => intro.Leaving);
+        await Gone(v);
+        Assert.Equal("ps5", v.Skin.Id); // die Demo allein ändert nichts
+    }, "ps5", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
+
+    [Fact]
+    public Task Controller_Demo_laesst_sich_ueberspringen_und_neu_beginnen() => Run(async (v, w) =>
+    {
+        v.SetController(GlyphSet.Xbox);
+        v.PlayIntro(() => _time, Chapter.Device);
+        var intro = v.Introduction!;
+        intro.Feel(new PadFeel());
+        await Wait(1500);
+        Press(v, PadAction.Confirm);
+        await Wait(1400);
+        Assert.Equal(Trial.Bow, intro.Trial);
+        Press(v, PadAction.Confirm);
+        Assert.Equal(Trial.Fire, intro.Trial);
+        await Wait(800);
+        Press(v, PadAction.Back);
+        Assert.Equal(Trial.Meet, intro.Trial);
+        Press(v, PadAction.System);
+        await Gone(v);
+        Assert.IsType<HomePage>(v.Page);
+    }, w: 640, h: 360);
+
+    [Fact]
+    public Task Skins_zum_Anfassen_von_ueberall() => Run(async (v, w) =>
+    {
+        v.SetController(GlyphSet.Xbox);
+        v.Open(3);
+        Press(v, PadAction.System, PadAction.Confirm); // Menü-Taste, erster Eintrag
+        var intro = v.Introduction!;
+        Assert.Equal(Chapter.Skins, intro.Chapter);
+        intro.Feel(new PadFeel());
+        await Settle(500); // läuft hier nach der echten Uhr
+        Press(v, PadAction.Back); // Abbrechen: alles wie vorher
+        await Gone(v);
+        Assert.Equal("ps4", v.Skin.Id);
+        Assert.IsType<SettingsPage>(v.Page);
+
+        v.PlayIntro(() => _time, Chapter.Skins);
+        await Wait(1000);
+        Press(v, PadAction.Left);
+        await Wait(1000);
+        var wanted = v.Introduction!.Chosen;
+        Press(v, PadAction.Confirm);
+        await Gone(v);
+        Assert.Equal((wanted, wanted.Id), (v.Skin, v.Model.Config.Skin));
+        Assert.Equal(new Config().ProfileName, v.Model.Config.ProfileName);
+        Assert.Equal(1, v.Backdrop.Opacity);
+        Assert.Null(v.Backdrop.RenderTransform);
+    }, "ps4", w: 640, h: 360);
+
+    [Fact]
+    public Task Skins_zum_Anfassen_reagieren_auf_Stick_und_Trigger() => Run(async (v, w) =>
+    {
+        v.SetController(GlyphSet.Xbox);
+        v.PlayIntro(() => _time, Chapter.Skins);
+        var intro = v.Introduction!;
+        for (var i = 0; i < Skin.All.Count; i++)
+        {
+            var id = intro.Chosen.Id;
+            intro.Feel(new PadFeel());
+            await Wait(2000);
+            var both = id == "switch" ? 1 : 0;
+            var before = intro.Bursts;
+            intro.Feel(new PadFeel { RightX = 0.4, RightY = 0.2, R = 1, L = both });
+            await Wait(700);
+            await Snap(w, $"intro-griff-{id}-1");
+            intro.Feel(new PadFeel { RightX = 0.4, RightY = 0.2 });
+            await Wait(300);
+            await Snap(w, $"intro-griff-{id}-2");
+            Assert.Equal(before + 1, intro.Bursts);
+            Press(v, PadAction.Right);
+        }
+    }, "ps4", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
+
+    [Fact]
+    public Task Skins_zum_Anfassen_mit_Fenster_zur_echten_Oberflaeche() => Run(async (v, w) =>
+    {
+        v.SetController(GlyphSet.Xbox);
+        v.Open(3);
+        v.PlayIntro(() => _time, Chapter.Skins);
+        var intro = v.Introduction!;
+        intro.Feel(new PadFeel());
+        await Wait(1000);
+        Press(v, PadAction.Menu);
+        await Until(() => intro.Peeking);
+        Assert.Equal(intro.Chosen, v.Skin);
+        Assert.Equal("ps4", v.Model.Config.Skin); // nur zur Probe
+        Assert.IsType<HomePage>(v.Page);
+        await Wait(500);
+        await Snap(w, $"intro-fenster-{v.Skin.Id}");
+        var first = v.Skin;
+        Press(v, PadAction.Right);
+        await Until(() => v.Skin != first && intro.Peeking);
+        Assert.Equal(intro.Chosen, v.Skin);
+        await Snap(w, $"intro-fenster-{v.Skin.Id}");
+        Press(v, PadAction.Back); // schließt nur das Fenster
+        await Wait(800);
+        Assert.False(intro.Leaving || intro.Peeking);
+        Press(v, PadAction.Back);
+        await Gone(v);
+        Assert.IsType<SettingsPage>(v.Page);
+        Assert.Equal(("ps4", "ps4"), (v.Skin.Id, v.Model.Config.Skin));
+        await Snap(w, "intro-fenster-abbruch");
+    }, "ps4", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
 
     [Fact]
     public void Einfuehrungsmusik_klingt_sauber_und_ist_schnell()

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Numerics;
 using Gameview.Core;
 using SDL;
 using static SDL.SDL3;
@@ -19,6 +21,9 @@ public sealed unsafe class Gamepads : IDisposable
         public HashSet<PadAction> Held = [];
         public PadAction? Repeat;
         public long RepeatAt;
+        public bool CanMove, Moving;
+        public long MovedAt;
+        public MotionTracker Motion = new();
     }
 
     private const int Deadzone = 16000, TriggerZone = 14000;
@@ -34,6 +39,9 @@ public sealed unsafe class Gamepads : IDisposable
     public TriggerMode Triggers { get; set; }
     /// <summary>Effekt auffrischen, weil Spiele ihn überschreiben können.</summary>
     public bool HoldTriggers { get; set; }
+
+    /// <summary>Bewegungssensoren einschalten. Kostet Akku, deshalb nur bei Bedarf.</summary>
+    public bool Motion { get; set; }
 
     public event Action<PadAction>? Pressed;
     public event Action<string, bool>? Connection;
@@ -56,18 +64,51 @@ public sealed unsafe class Gamepads : IDisposable
         SDL_UpdateGamepads();
         var now = Environment.TickCount64;
         if (now >= _nextScan) { _nextScan = now + 1000; Scan(); }
-        foreach (var pad in _pads.Values.ToArray()) { Dress(pad, now); Read(pad, accept, now); }
+        foreach (var pad in _pads.Values.ToArray()) { Dress(pad, now); Move(pad); Read(pad, accept, now); }
     }
 
     /// <summary>Wird die Taste gerade auf irgendeinem Controller gehalten?</summary>
     public bool IsHeld(PadAction action) => _pads.Values.Any(p => p.Held.Contains(action));
 
-    /// <summary>Linker Stick des zuletzt benutzten Controllers, je Achse -1 bis 1.</summary>
-    public (double X, double Y) Stick()
+    /// <summary>Sticks, Trigger, Lage und Touchfeld des zuletzt benutzten Controllers.</summary>
+    public PadFeel? Feel()
     {
-        if (_recent is not { } pad || !_pads.ContainsValue(pad)) return default;
-        double x = SDL_GetGamepadAxis(pad.Handle, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX) / 32767.0, y = SDL_GetGamepadAxis(pad.Handle, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY) / 32767.0;
-        return Math.Sqrt(x * x + y * y) < 0.12 ? default : (x, y);
+        if (_recent is not { } pad || !_pads.ContainsValue(pad)) return null;
+        double Axis(SDL_GamepadAxis a) => SDL_GetGamepadAxis(pad.Handle, a) / 32767.0;
+        (double, double) Stick(SDL_GamepadAxis h, SDL_GamepadAxis v)
+        {
+            double x = Axis(h), y = Axis(v);
+            return Math.Sqrt(x * x + y * y) < 0.12 ? default : (Math.Clamp(x, -1, 1), Math.Clamp(y, -1, 1));
+        }
+        var (lx, ly) = Stick(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY);
+        var (rx, ry) = Stick(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY);
+        var touchpad = SDL_GetNumGamepadTouchpads(pad.Handle) > 0;
+        SDLBool down = false;
+        float tx = 0, ty = 0, pressure = 0;
+        if (touchpad) SDL_GetGamepadTouchpadFinger(pad.Handle, 0, 0, &down, &tx, &ty, &pressure);
+        return new PadFeel
+        {
+            LeftX = lx, LeftY = ly, RightX = rx, RightY = ry,
+            L = Math.Clamp(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER), 0, 1), R = Math.Clamp(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), 0, 1),
+            Pose = pad.Moving ? pad.Motion.Pose : null, Touchpad = touchpad, Touch = down ? (tx, ty) : null, Adaptive = pad.DualSense
+        };
+    }
+
+    private void Move(Pad pad)
+    {
+        const SDL_SensorType gyro = SDL_SensorType.SDL_SENSOR_GYRO, accel = SDL_SensorType.SDL_SENSOR_ACCEL;
+        var now = Stopwatch.GetTimestamp();
+        if (pad.CanMove && pad.Moving != Motion)
+        {
+            var on = SDL_SetGamepadSensorEnabled(pad.Handle, gyro, Motion) && SDL_SetGamepadSensorEnabled(pad.Handle, accel, Motion);
+            if (Motion && !on) pad.CanMove = false;
+            (pad.Moving, pad.Motion, pad.MovedAt) = (Motion && on, new MotionTracker(), now);
+        }
+        if (!pad.Moving) return;
+        Vector3 g, a;
+        if (SDL_GetGamepadSensorData(pad.Handle, gyro, (float*)&g, 3) && SDL_GetGamepadSensorData(pad.Handle, accel, (float*)&a, 3))
+            pad.Motion.Update(g, a, (float)Stopwatch.GetElapsedTime(pad.MovedAt, now).TotalSeconds);
+        pad.MovedAt = now;
     }
 
     private void Dress(Pad pad, long now)
@@ -100,6 +141,7 @@ public sealed unsafe class Gamepads : IDisposable
             if (handle is null) continue;
             var type = SDL_GetGamepadType(handle);
             var pad = new Pad { DualSense = type == SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5, Handle = handle, Name = SDL_GetGamepadName(handle) ?? "Controller", Kind = KindOf(type) };
+            pad.CanMove = SDL_GamepadHasSensor(handle, SDL_SensorType.SDL_SENSOR_GYRO) && SDL_GamepadHasSensor(handle, SDL_SensorType.SDL_SENSOR_ACCEL);
             pad.Held = State(pad); // schon gedrückte Tasten nicht als neuen Druck werten
             _pads[id] = pad;
             Active ??= pad.Kind;

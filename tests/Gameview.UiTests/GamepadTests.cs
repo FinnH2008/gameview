@@ -100,4 +100,85 @@ public sealed unsafe class GamepadTests
         Assert.Equal([0x21, 0xFE, 0x03, (byte)force, (byte)(force >> 8), (byte)(force >> 16), (byte)(force >> 24), 0, 0, 0, 0], Triggers.Report(Gameview.Core.TriggerMode.Bow)[10..21]);
         Assert.Equal(0x05, Triggers.Report(Gameview.Core.TriggerMode.Off)[10]);
     }
+
+    [Fact]
+    public void Bewegung_Trigger_und_Touchfeld_kommen_an()
+    {
+        using var pads = new Gamepads();
+        var sensors = stackalloc SDL_VirtualJoystickSensorDesc[2];
+        sensors[0] = new() { type = SDL_SensorType.SDL_SENSOR_GYRO, rate = 250 };
+        sensors[1] = new() { type = SDL_SensorType.SDL_SENSOR_ACCEL, rate = 250 };
+        var touch = new SDL_VirtualJoystickTouchpadDesc { nfingers = 2 };
+        var desc = new SDL_VirtualJoystickDesc
+        {
+            version = (uint)sizeof(SDL_VirtualJoystickDesc), type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD, naxes = 6, nbuttons = 15, vendor_id = 0x054c, product_id = 0x0ce6,
+            nsensors = 2, sensors = sensors, ntouchpads = 1, touchpads = &touch
+        };
+        var id = SDL_AttachVirtualJoystick(&desc);
+        Assert.True(id != 0, SDL_GetError());
+        var joystick = SDL_OpenJoystick(id);
+        pads.Poll(true);
+        Assert.Null(pads.Feel()!.Value.Pose); // Sensoren sind aus, bis sie jemand braucht
+        pads.Motion = true;
+        SDL_SetJoystickVirtualAxis(joystick, (int)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+        SDL_SetJoystickVirtualTouchpad(joystick, 0, 0, true, 0.25f, 0.75f, 1);
+        var up = stackalloc float[] { 0, 9.81f, 0 };
+        var turn = stackalloc float[] { 0, 1f, 0 }; // eine Umdrehung in gut sechs Sekunden, links herum
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        double begun = 0;
+        for (var i = 0; i < 60; i++)
+        {
+            SDL_SendJoystickVirtualSensorData(joystick, SDL_SensorType.SDL_SENSOR_ACCEL, (ulong)i * 1000, up, 3);
+            SDL_SendJoystickVirtualSensorData(joystick, SDL_SensorType.SDL_SENSOR_GYRO, (ulong)i * 1000, turn, 3);
+            pads.Poll(true);
+            if (i == 1) begun = watch.Elapsed.TotalSeconds;
+            Thread.Sleep(5);
+        }
+        pads.Poll(true);
+        var feel = pads.Feel()!.Value;
+        Assert.InRange(feel.R, 0.99, 1);
+        Assert.Equal((0.25, 0.75), feel.Touch);
+        Assert.True(feel is { Adaptive: true, Touchpad: true });
+        var yaw = 2 * Math.Atan2(feel.Pose!.Value.Y, feel.Pose.Value.W);
+        Assert.InRange(yaw, (watch.Elapsed.TotalSeconds - begun) * 0.8, (watch.Elapsed.TotalSeconds - begun) * 1.2 + 0.02);
+        pads.Motion = false;
+        pads.Poll(true);
+        Assert.Null(pads.Feel()!.Value.Pose);
+        SDL_CloseJoystick(joystick);
+        SDL_DetachVirtualJoystick(id);
+    }
+
+    [Fact]
+    public void Lage_bleibt_gerade_und_zeigt_in_die_richtige_Richtung()
+    {
+        var gravity = new System.Numerics.Vector3(0, 9.81f, 0);
+        System.Numerics.Vector3 Rate(float x, float y, float z) => new(x, y, z);
+        (double X, double Y) After(System.Numerics.Vector3 rate)
+        {
+            var motion = new MotionTracker();
+            var pose = new RelativePose();
+            motion.Update(default, gravity, 0.01f);
+            pose.Update(motion.Pose, 0.01);
+            for (var i = 0; i < 30; i++)
+            {
+                motion.Update(rate, System.Numerics.Vector3.Transform(gravity, System.Numerics.Quaternion.Conjugate(motion.Pose)), 0.01f);
+                pose.Update(motion.Pose, 0.01);
+            }
+            return pose.Aim;
+        }
+        // SDL: positiv heißt gegen den Uhrzeigersinn um die Achse
+        Assert.True(After(Rate(0, 0, -1)).X > 0.4); // rechte Seite nach unten
+        Assert.True(After(Rate(0, -1, 0)).X > 0.4); // nach rechts gedreht
+        Assert.True(After(Rate(-1, 0, 0)).Y < -0.4); // vorne nach unten: Zeiger nach oben
+        Assert.True(After(Rate(1, 0, 0)).Y > 0.4);
+
+        // Ein schief messender Sensor kippt die Lage nicht, die Schwerkraft hält dagegen
+        var still = new MotionTracker();
+        for (var i = 0; i < 6000; i++) still.Update(Rate(0.03f, 0, 0.03f), gravity, 0.01f);
+        Assert.True(System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitY, still.Pose).Y > 0.998);
+        // Und falsch herum gestartet findet sie sich sofort
+        var tilted = new MotionTracker();
+        tilted.Update(default, new(0, -9.81f, 0), 0.01f);
+        Assert.True(System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitY, tilted.Pose).Y > 0.99);
+    }
 }

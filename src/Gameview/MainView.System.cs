@@ -103,6 +103,7 @@ public sealed partial class MainView
         {
             var session = Model.Session;
             if (session.Phase == SessionPhase.Running && session.Game is { } g && !IsWindowActive) return (Model.Config.GameTriggers.GetValueOrDefault(g.Id), true);
+            if (_intro is { Leaving: false } intro) return (intro.Triggers, false);
             if (_preview is { } p && HasOverlay) return (p, false);
             return (Model.Config.MenuTriggers && IsWindowActive ? TriggerMode.Click : TriggerMode.Off, false);
         }

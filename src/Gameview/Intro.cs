@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -17,7 +18,7 @@ namespace Gameview;
 public enum Chapter { Spark, Bang, Device, Games, Skins, Name, Leaving }
 
 /// <summary>Einführung beim ersten Start: ein Funke, ein Knall, und daraus entsteht deine eigene Konsole.</summary>
-public sealed class Intro : Panel
+public sealed partial class Intro : Panel
 {
     private sealed class Stage(IntroWorld world) : Control
     {
@@ -41,7 +42,11 @@ public sealed class Intro : Panel
     private readonly TextBlock _sub = Ui.Text("", 28, Color.Parse("#C9D2E8")).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 152));
     private readonly StackPanel _hints = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 62));
     private readonly StackPanel _dots = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 122));
+    /// <summary>Tacho der Fahrprobe.</summary>
+    private readonly TextBlock _meter = Ui.Text("0 km/h", 120, Colors.White, FontWeight.Light).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 120, 0, 0));
     private readonly Control _arrows;
+    private readonly bool _solo;
+    private int _loop;
     private readonly Func<double> _clock;
     private readonly List<(double At, Action Do)> _plan = [];
     private double _last, _rumbleAt, _entered;
@@ -65,7 +70,7 @@ public sealed class Intro : Panel
     public event Action? Apply;
     public event Action? Closed;
 
-    public Intro(MainView view, Func<GlyphSet> glyphs, Func<double>? clock = null)
+    public Intro(MainView view, Func<GlyphSet> glyphs, Func<double>? clock = null, Chapter start = Chapter.Spark)
     {
         var watch = Stopwatch.StartNew();
         _clock = clock ?? (() => watch.Elapsed.TotalSeconds);
@@ -75,7 +80,11 @@ public sealed class Intro : Panel
         _skin = Math.Max(0, Skin.All.ToList().FindIndex(s => s.Id == view.Model.Config.Skin));
         _name = view.Model.SuggestedName;
         _stage = new Stage(World);
-        Background = Brushes.Black;
+        _solo = start != Chapter.Spark;
+        Background = Brushes.Transparent; // die Bühne deckt alles ab, nur das Fenster zur Oberfläche bleibt frei
+        TextElement.SetFontFamily(this, FontFamily.Default); // unabhängig vom Skin dahinter
+        _meter.Opacity = 0;
+        _meter.Transitions = [Ui.Number(OpacityProperty, 500)];
         Cursor = new Cursor(StandardCursorType.Arrow);
         _sub.Transitions = [Ui.Number(OpacityProperty, 500)];
         _hints.Transitions = [Ui.Number(OpacityProperty, 500)];
@@ -94,20 +103,23 @@ public sealed class Intro : Panel
                 GradientStops = { new GradientStop(Color.Parse("#00000004"), 0), new GradientStop(Color.Parse("#B0000004"), 1) }
             }
         };
-        Children.AddRange([_stage, shade, _arrows, _title, _sub, _dots, _hints]);
-        AttachedToVisualTree += (_, _) => Loop();
+        Children.AddRange([_stage, shade, _arrows, _meter, _title, _sub, _dots, _hints]);
+        // Beim Skinwechsel wird die Einführung kurz aus- und wieder eingehängt: alte Schleife beenden
+        AttachedToVisualTree += (_, _) => Loop(++_loop);
         PointerPressed += OnPress;
-        PointerReleased += (_, _) => _pointer = false;
+        PointerReleased += OnRelease;
+        PointerMoved += (_, e) => _mouse = At(e);
         view.Model.GamesChanged += OnGames;
-        Enter(Chapter.Spark);
+        if (_solo) (Score.Heartbeat, Score.Pulse) = (false, true);
+        Enter(start);
     }
 
     // ---------- Ablauf ----------
 
-    private void Loop()
+    private void Loop(int number)
     {
-        if (_closed || TopLevel.GetTopLevel(this) is not { } top) return;
-        top.RequestAnimationFrame(_ => { Tick(); Loop(); });
+        if (_closed || number != _loop || TopLevel.GetTopLevel(this) is not { } top) return;
+        top.RequestAnimationFrame(_ => { if (number != _loop) return; Tick(); Loop(number); });
     }
 
     private double Now => _clock();
@@ -135,6 +147,7 @@ public sealed class Intro : Panel
         else _charge = Math.Max(0, _charge - dt * 3);
         World.Charge = Chapter == Chapter.Spark ? _charge : 0;
         Score.Charge = _charge;
+        if (!Leaving) Play(now, dt);
         UpdateLight(now);
         _stage.InvalidateVisual();
     }
@@ -148,8 +161,15 @@ public sealed class Intro : Panel
             Chapter.Bang => Color.FromRgb(170, 120, 255),
             Chapter.Skins or Chapter.Name => Bright(Color.Parse(Worlds[Chosen.Id].A)),
             Chapter.Leaving => Colors.White,
+            Chapter.Device => Trial switch
+            {
+                Trial.Motion => Color.FromRgb(40, 230, 200), Trial.Bow => Color.FromRgb(255, 150, 50), Trial.Fire => Color.FromRgb(255, 60, 70),
+                Trial.Drive => _l > 0.2 ? Color.FromRgb(255, 20, 20) : Color.FromRgb((byte)(60 + _speed * 0.6), 60, 255), _ => Color.FromRgb(70, 130, 255)
+            },
             _ => Color.FromRgb(70, 130, 255)
         };
+        // Triggerdruck und Treffer sieht man auch am Controller
+        if (Chapter is Chapter.Device or Chapter.Skins) glow = Math.Min(1, 0.45 + 0.4 * _r + _glow);
         // In Stufen, damit der Controller nicht mit Befehlen überschüttet wird
         byte Step(byte v) => (byte)((int)(v * glow) / 16 * 16);
         Light = Color.FromRgb(Step(c.R), Step(c.G), Step(c.B));
@@ -169,6 +189,9 @@ public sealed class Intro : Panel
         _plan.Clear();
         _arrows.Opacity = chapter == Chapter.Skins ? 1 : 0;
         _dots.Children.Clear();
+        _meter.Opacity = 0;
+        _peak = 0;
+        if (chapter != Chapter.Skins) _peek = false;
         if (before == Chapter.Games && chapter != Chapter.Games) World.DropCovers();
         switch (chapter)
         {
@@ -199,7 +222,7 @@ public sealed class Intro : Panel
                 World.Tint(Color.Parse("#173A8A"), Color.Parse("#050A1E"));
                 Score.Chord(-3, 4, 9, 12);
                 (Score.Pad, Score.Brightness) = (0.7, 0.45);
-                ShowDevice();
+                StartTrial(Trial.Meet);
                 break;
 
             case Chapter.Games:
@@ -212,8 +235,8 @@ public sealed class Intro : Panel
                 break;
 
             case Chapter.Skins:
+                _pose.Recenter();
                 ShowSkin();
-                Hints((PadAction.Left, ""), (PadAction.Right, "Welt wechseln"), (PadAction.Confirm, "Die nehme ich"), (PadAction.Back, "Zurück"));
                 break;
 
             case Chapter.Name:
@@ -238,13 +261,14 @@ public sealed class Intro : Panel
                     Score.Impact();
                     _view.Vibrate(1, 500);
                 });
-                After(2.08, () => { Apply?.Invoke(); Close(1100); });
+                After(2.08, () => { Apply?.Invoke(); Close(1100, true); });
                 break;
         }
     }
 
-    private void Close(int fade)
+    private void Close(int fade, bool applied = false)
     {
+        if (!applied) Cancelled?.Invoke();
         // Der Rest läuft über einen Timer, weil Tick nach dem Ende nichts mehr plant
         Leaving = true;
         IsHitTestVisible = false;
@@ -270,13 +294,16 @@ public sealed class Intro : Panel
     private void ShowDevice()
     {
         var set = _glyphs();
+        World.Tint(Color.Parse("#173A8A"), Color.Parse("#050A1E"));
         World.Form(IntroFigure.Device(set), 1.7, 0.6);
+        var her = set == GlyphSet.PlayStation ? "sie" : "ihn";
+        var how = _feel?.Pose is null ? $"Kipp {her} mit dem linken Stick." : $"Beweg {her}, {(her == "sie" ? "sie" : "er")} macht alles mit.";
         Title(set switch
         {
             GlyphSet.PlayStation => "Das ist deine DualSense.", GlyphSet.Ps4 => "Das ist dein DualShock 4.", GlyphSet.Switch => "Das ist dein Switch-Controller.",
             GlyphSet.Keyboard => "Das ist deine Tastatur.", GlyphSet.Xbox360 => "Das ist dein Xbox-360-Controller.", _ => "Das ist dein Xbox-Controller."
-        }, set == GlyphSet.Keyboard ? "Drück ein paar Tasten. Oder schließ einen Controller an und sieh zu, was passiert." : $"Kipp {(set == GlyphSet.PlayStation ? "sie" : "ihn")} mit dem linken Stick. Drück ein paar Tasten.");
-        Hints((PadAction.Confirm, "Weiter"));
+        }, set == GlyphSet.Keyboard ? "Drück ein paar Tasten. Oder schließ einen Controller an und sieh zu, was passiert." : $"{how} Drück ein paar Tasten{(_feel?.Touchpad == true ? " und streich über das Touchfeld" : "")}.");
+        if (_feel is null) Hints((PadAction.Confirm, "Weiter")); else Hints((PadAction.Confirm, "Demo starten"), (PadAction.System, "Demo überspringen"));
     }
 
     private void ShowGames()
@@ -368,11 +395,14 @@ public sealed class Intro : Panel
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
-    private void ShowSkin()
+    /// <param name="side">Richtung, in die geblättert wurde.</param>
+    private void ShowSkin(int side = 0)
     {
+        SkinHints();
+        (_peak, _snapped) = (0, true);
         var world = Worlds[Chosen.Id];
         World.Tint(Color.Parse(world.A), Color.Parse(world.B));
-        World.Morph(world.Shape, 1.5, 0.7);
+        World.Morph(world.Shape, 1.5, 0.7, -side);
         Score.Chord(world.Chord);
         (Score.Pad, Score.Brightness) = (0.8, world.Bright);
         for (var i = 0; i < 4; i++) Score.Ring(i + 2, 0.12, i * 0.5 - 0.75);
@@ -396,7 +426,6 @@ public sealed class Intro : Panel
     // ---------- Eingabe ----------
 
     public void Hold(bool down) => _held = down;
-    public void Stick(double x, double y) => World.Stick = (x, y);
 
     public void Handle(PadAction action)
     {
@@ -414,10 +443,12 @@ public sealed class Intro : Panel
                 else if (action == PadAction.System) Skip();
                 return;
             case Chapter.Device:
+                if (Trial != Trial.Meet) { HandleTrial(action); return; }
+                if (action == PadAction.System && _feel is not null) { LeaveDevice(); return; }
                 if (IntroFigure.Device(_glyphs()).Buttons.TryGetValue(action, out var at)) World.Pulse(at.X, at.Y);
                 Score.Ring((int)action, 0.15, at.X);
                 _view.Vibrate(0.35, 70);
-                if (action == PadAction.Confirm && Now - _entered > 1.2 && _plan.Count == 0) After(0.55, () => Enter(Chapter.Games));
+                if (action == PadAction.Confirm && Now - _entered > 1.2 && _plan.Count == 0) After(0.55, () => StartTrial(Trial.Motion));
                 return;
             case Chapter.Games:
                 if (!ready) return;
@@ -431,11 +462,14 @@ public sealed class Intro : Panel
                     var step = action is PadAction.Right or PadAction.NextTab ? 1 : Skin.All.Count - 1;
                     _skin = (_skin + step) % Skin.All.Count;
                     _view.Vibrate(0.3, 60);
-                    ShowSkin();
+                    _peekAt = Now + 0.8; // erst die neue Welt, dann öffnet sich das Fenster wieder
+                    ShowSkin(step == 1 ? 1 : -1);
                 }
+                else if (action == PadAction.Menu) TogglePeek();
+                else if (action is PadAction.NextFilter or PadAction.PrevFilter or PadAction.Up) { if (_feel is null) _tapUntil = Now + 0.6; }
                 else if (!ready) return;
-                else if (action == PadAction.Confirm) { Click(); Enter(Chapter.Name); }
-                else if (action == PadAction.Back) Enter(Chapter.Games);
+                else if (action == PadAction.Confirm) { Click(); if (_solo) Choose(); else Enter(Chapter.Name); }
+                else if (action == PadAction.Back) { if (_peek) TogglePeek(); else if (_solo) { _plan.Clear(); Close(450); } else Enter(Chapter.Games); }
                 return;
             case Chapter.Name:
                 if (!ready) return;
@@ -446,20 +480,22 @@ public sealed class Intro : Panel
         }
     }
 
-    private void Click() { Score.Ring(6, 0.16); _view.Vibrate(0.4, 70); }
-
-    private void OnPress(object? sender, PointerPressedEventArgs e)
+    /// <summary>Nur der Skin wurde gewechselt: Entladung, Blitz, fertig.</summary>
+    private void Choose()
     {
-        if (Chapter == Chapter.Spark) { _pointer = true; return; }
-        var x = e.GetPosition(this).X / Math.Max(1, Bounds.Width);
-        Handle(Chapter == Chapter.Skins && x < 0.25 ? PadAction.Left : Chapter == Chapter.Skins && x > 0.75 ? PadAction.Right : PadAction.Confirm);
+        Burst(0, -0.2);
+        World.Flash();
+        Score.Impact();
+        After(0.12, () => { Apply?.Invoke(); Close(900, true); });
     }
+
+    private void Click() { Score.Ring(6, 0.16); _view.Vibrate(0.4, 70); }
 
     /// <summary>Anderer Controller: Zeichen und Figur wechseln mit.</summary>
     public void DeviceChanged()
     {
         if (Leaving) return;
-        if (Chapter == Chapter.Device) { _plan.Clear(); ShowDevice(); } else Hints(_shown);
+        if (Chapter == Chapter.Device) StartTrial(Trial.Meet); else if (Chapter == Chapter.Skins) SkinHints(); else Hints(_hinted);
     }
 
     // ---------- Schrift ----------
@@ -496,11 +532,11 @@ public sealed class Intro : Panel
     }
 
     internal string TitleText => _text;
-    private (PadAction, string)[] _shown = [];
+    private (PadAction, string)[] _hinted = [];
 
     private void Hints(params (PadAction Action, string Label)[] hints)
     {
-        _shown = hints;
+        _hinted = hints;
         _hints.Children.Clear();
         var dark = Skin.Get("ps5");
         foreach (var (action, label) in hints)
