@@ -21,8 +21,9 @@ internal static class SelfTest
             var wav = Path.Combine(dir, "ton.wav");
             File.WriteAllBytes(wav, Sounds.Get("ps5", Sfx.Boot));
             var m4a = Path.Combine(dir, "ton.m4a");
-            using (var source = new NAudio.Wave.WaveFileReader(wav)) NAudio.Wave.MediaFoundationEncoder.EncodeToAac(source, m4a);
-            foreach (var file in new[] { wav, m4a })
+            try { using var source = new NAudio.Wave.WaveFileReader(wav); NAudio.Wave.MediaFoundationEncoder.EncodeToAac(source, m4a); }
+            catch (Exception e) when (e is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { m4a = wav; } // Wine kann kein AAC schreiben
+            foreach (var file in new[] { wav, m4a }.Distinct())
             {
                 using var reader = MusicPlayer.Open(file);
                 var samples = new float[(int)(reader.WaveFormat.SampleRate * reader.WaveFormat.Channels * reader.TotalTime.TotalSeconds * 2.5)];
@@ -37,12 +38,14 @@ internal static class SelfTest
     private static async Task CheckOnline(List<string> log)
     {
         var info = new GameInfoService(null);
+        using var http = new HttpClient();
         foreach (var title in new[] { "Hades", "Celeste", "The Witcher 3: Wild Hunt", "Stardew Valley", "Fortnite" })
         {
             var g = new Game { Id = "epic:" + title, Store = "Epic Games", Title = title, Launch = LaunchKind.Uri, LaunchTarget = "" };
             await info.LoadArt(g);
             var music = await info.LoadMusic(g, true);
             log.Add($"NETZ   {title} | {g.CoverImage} | {g.HeroImage} | {info.Get(g)?.Description?.Length} Zeichen | {info.Get(g)?.MusicTitle} {music}");
+            foreach (var url in new[] { g.CoverImage, g.HeroImage }.OfType<string>()) log.Add($"NETZ   Bild {(int)(await http.GetAsync(url)).StatusCode}");
             if (music is null) continue;
             try
             {
@@ -53,8 +56,8 @@ internal static class SelfTest
         }
         var profile = await Web.Get("https://steamcommunity.com/profiles/76561197960287930/?xml=1");
         log.Add($"NETZ   Steam-Profil: {(profile is null ? "keine Antwort" : SteamFriends.ReadProfile(profile, new Friend(1, "?")))}");
-        var friends = await Web.Get("https://steamcommunity.com/profiles/76561197960287930/friends/?xml=1");
-        log.Add($"NETZ   Steam-Freundesliste: {SteamFriends.ReadFriendIds(friends).Count}");
+        var friends = await Web.Get("https://steamcommunity.com/profiles/76561197960435530/friends/");
+        log.Add($"NETZ   Steam-Freundesliste: {SteamFriends.ReadFriendsPage(friends).Count}");
     }
 
     public static int Run(string[] args)

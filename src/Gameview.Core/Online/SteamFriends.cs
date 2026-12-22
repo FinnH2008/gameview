@@ -17,7 +17,7 @@ public sealed record Friend(ulong Id, string Name)
 public enum FriendsResult { Ok, NoSteam, Offline }
 
 /// <summary>
-/// Steam-Freunde ohne API-Schlüssel: die Liste kommt vom öffentlichen Profil oder aus den lokalen Steam-Dateien,
+/// Steam-Freunde ohne API-Schlüssel: die Liste kommt von der öffentlichen Freundesseite oder aus den lokalen Steam-Dateien,
 /// der Status von den öffentlichen Profilseiten. Private Profile bleiben "unbekannt".
 /// </summary>
 public sealed partial class SteamFriends(string? steamRoot, Fetch? fetch = null)
@@ -43,10 +43,16 @@ public sealed partial class SteamFriends(string? steamRoot, Fetch? fetch = null)
     public async Task<FriendsResult> Refresh()
     {
         if (OwnId() is not { } own) return FriendsResult.NoSteam;
+        // Ist die eigene Freundesliste öffentlich, steht alles auf einer Seite
+        if (ReadFriendsPage(await _fetch($"https://steamcommunity.com/profiles/{own}/friends/")) is { Count: > 0 } page)
+        {
+            List = Sort(page);
+            Updated = DateTime.UtcNow;
+            return FriendsResult.Ok;
+        }
+        // Sonst die Liste nehmen, die Steam auf diesem PC gespeichert hat, und die Profile einzeln ansehen
         var known = Local(own);
-        var ids = ReadFriendIds(await _fetch($"https://steamcommunity.com/profiles/{own}/friends/?xml=1"));
-        // Auf dem eigenen Profil verborgen: dann die Liste nehmen, die Steam auf diesem PC gespeichert hat
-        if (ids.Count == 0) ids = known.Keys.ToList();
+        var ids = known.Keys.ToList();
 
         using var slots = new SemaphoreSlim(4);
         var reached = 0;
@@ -95,8 +101,21 @@ public sealed partial class SteamFriends(string? steamRoot, Fetch? fetch = null)
         catch (System.Xml.XmlException) { return null; }
     }
 
-    public static List<ulong> ReadFriendIds(string? xml) =>
-        Parse(xml)?.Descendants("friend").Select(f => ulong.TryParse(f.Value, out var id) ? id : 0).Where(id => id > IdBase).Distinct().ToList() ?? [];
+    [GeneratedRegex("""persona (in-game|online|offline)[^>]*?data-steamid="(\d+)"(.*?)friend_block_content">(.*?)<br(.*?)(?=friend_block_v2|$)""", RegexOptions.Singleline)]
+    private static partial Regex Block();
+    [GeneratedRegex("""<img src="(https://[^"]+)""")]
+    private static partial Regex Picture();
+    [GeneratedRegex("""friend_game_link">(.*?)</span>""", RegexOptions.Singleline)]
+    private static partial Regex GameName();
+
+    public static List<Friend> ReadFriendsPage(string? html) => html is null ? [] : Block().Matches(html).Select(m => new Friend(ulong.Parse(m.Groups[2].Value), Plain(m.Groups[4].Value))
+    {
+        State = m.Groups[1].Value switch { "in-game" => FriendState.InGame, "online" => FriendState.Online, _ => FriendState.Offline },
+        Avatar = Picture().Match(m.Groups[3].Value) is { Success: true } p ? p.Groups[1].Value.Replace("_medium.", "_full.") : null,
+        Game = GameName().Match(m.Groups[5].Value) is { Success: true } g ? Plain(g.Groups[1].Value) : null
+    }).Where(f => f.Name.Length > 0).DistinctBy(f => f.Id).ToList();
+
+    private static string Plain(string html) => WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*>", "")).Trim();
 
     public static Friend ReadProfile(string xml, Friend basic)
     {

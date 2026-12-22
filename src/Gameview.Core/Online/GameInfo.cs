@@ -125,13 +125,19 @@ public sealed partial class GameInfoService
         return parts.Length < 2 || users >= 0 && parts.Length < users + 4 ? null : parts[^1];
     }
 
+    private static readonly HashSet<string> ReleaseWords = ["remastered", "enhanced", "legacy", "edition", "definitive", "complete", "special", "anniversary", "directors", "cut"];
+
     /// <summary>Nur ein eindeutiger Treffer zählt: lieber kein Cover als ein falsches.</summary>
     internal static uint? MatchSearch(string json, string title)
     {
         var wanted = Normalize(title);
-        return Read(json, root => root.GetProperty("items").EnumerateArray()
-            .Where(i => Normalize(Text(i, "name") ?? "") == wanted)
-            .Select(i => (uint?)i.GetProperty("id").GetUInt32()).FirstOrDefault());
+        return Read(json, root =>
+        {
+            var items = root.GetProperty("items").EnumerateArray().Select(i => (Name: Normalize(Text(i, "name") ?? ""), Id: (uint?)i.GetProperty("id").GetUInt32())).ToList();
+            // Manche Spiele heißen im Shop inzwischen "Titel Remastered" oder "Titel Enhanced"
+            return items.FirstOrDefault(i => i.Name == wanted).Id
+                   ?? items.FirstOrDefault(i => i.Name.StartsWith(wanted + " ") && i.Name[wanted.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries).All(ReleaseWords.Contains)).Id;
+        });
     }
 
     internal static (string? Cover, string? Hero) ReadAssets(string? json) => Read(json, root =>
@@ -233,17 +239,24 @@ public sealed partial class GameInfoService
                 // Direkt hinter dem Titel darf kein "2" stehen, sonst wäre es der Nachfolger
                 .Where(s => !Regex.IsMatch(s.Album[wanted.Length..], @"^ (\d+|ii|iii|iv|v|vi)\b"))
                 .Where(s => Soundtrack().IsMatch(s.Album) && !NotTheGame().IsMatch(s.Album[wanted.Length..]))
-                .OrderBy(s => Rank(Words(s.Name), wanted)).ThenBy(s => s.Number).FirstOrDefault();
+                // Erst das Album des Spiels selbst, dann Erweiterungen wie "Titel: Untertitel"
+                .OrderBy(s => Extras(s.Album[wanted.Length..], wanted)).ThenBy(s => Rank(Words(s.Name), wanted)).ThenBy(s => s.Number).FirstOrDefault();
             return best is null ? ((string, string, string)?)null : (best.Url!, best.Name, best.Link);
         });
     }
 
     private static string Words(string s) => Regex.Replace(s.ToLowerInvariant().Replace("'", "").Replace("’", ""), @"[^\p{L}\p{N}]+", " ").Trim();
 
+    private static readonly HashSet<string> AlbumWords =
+        ["original", "official", "game", "video", "videogame", "soundtrack", "ost", "score", "music", "from", "the", "deluxe", "edition", "complete", "single", "ep", "main", "theme"];
+
+    private static int Extras(string rest, string title) =>
+        rest.Split(' ', StringSplitOptions.RemoveEmptyEntries).Except(title.Split(' ')).Count(w => !AlbumWords.Contains(w));
+
     private static int Rank(string track, string title) =>
         track.Contains("main theme") || track.Contains("title theme") || track == "main title" ? 0
         : track.Contains("theme") || track.Contains("main menu") ? 1
-        : track == title || track.Contains("title") || track.Contains("menu") ? 2 : 3;
+        : track == title || track.Contains("title") || track.Contains("overture") || track.Contains("menu") ? 2 : 3;
 }
 
 /// <summary>Titelmusik, die das Spiel selbst als normale Audiodatei mitbringt.</summary>

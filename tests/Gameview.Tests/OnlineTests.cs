@@ -20,6 +20,15 @@ public sealed class OnlineTests : IDisposable
     public void Titel_werden_vergleichbar(string title, string expected) => Assert.Equal(expected, GameInfoService.Normalize(title));
 
     private const string Search = """{"total":2,"items":[{"type":"app","name":"Hades II","id":2},{"type":"app","name":"Hades","id":1145360}]}""";
+    [Fact]
+    public void Umbenannte_Neuauflagen_zaehlen_Nachfolger_nicht()
+    {
+        const string json = """{"items":[{"name":"Hexer 3 — Remastered Soundtrack","id":1},{"name":"Hexer 3 — Remastered","id":2},{"name":"Auto V Enhanced","id":3}]}""";
+        Assert.Equal(2u, GameInfoService.MatchSearch(json, "Hexer 3"));
+        Assert.Equal(3u, GameInfoService.MatchSearch(json, "Auto V"));
+        Assert.Null(GameInfoService.MatchSearch(json, "Auto"));
+    }
+
     private const string Assets = """{"response":{"store_items":[{"assets":{"asset_url_format":"steam/apps/1145360/${FILENAME}?t=5","library_capsule":"abc/library_600x900.jpg","library_hero":"library_hero.jpg"}}]}}""";
     private const string Details = """{"1145360":{"success":true,"data":{"short_description":"Trotze dem Gott &amp; Co","screenshots":[{"path_full":"https://x/shot.jpg"}]}}}""";
 
@@ -69,6 +78,8 @@ public sealed class OnlineTests : IDisposable
         var json = Songs(Song("Hades II (Original Soundtrack)", "Main Theme"), Song("Hades (Original Motion Picture Soundtrack)", "Main Theme", 2),
             Song("Piano Covers: Hades Soundtrack", "Main Theme", 3), Song("Hades: Original Soundtrack", "No Escape", 4), Song("Hades: Original Soundtrack", "Hades Theme", 9));
         Assert.Equal("Hades Theme", GameInfoService.MatchMusic(json, "Hades")!.Value.Title);
+        // Das Hauptspiel geht vor, auch wenn der Nachfolger genauso anfängt und ein "Theme" hat
+        Assert.Equal("Dirtmouth", GameInfoService.MatchMusic(Songs(Song("Hollow Knight: Silksong (Original Soundtrack)", "Silksong Theme"), Song("Hollow Knight (Original Soundtrack)", "Dirtmouth", 2)), "Hollow Knight")!.Value.Title);
         Assert.Null(GameInfoService.MatchMusic(json, "Hade"));
         Assert.Null(GameInfoService.MatchMusic(Songs(), "Hades"));
     }
@@ -95,6 +106,15 @@ public sealed class OnlineTests : IDisposable
     private static string Profile(string name, string state, string extra = "", string privacy = "public") =>
         $"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><profile><steamID><![CDATA[{name}]]></steamID><onlineState>{state}</onlineState><privacyState>{privacy}</privacyState><avatarFull><![CDATA[https://a/b.jpg]]></avatarFull>{extra}</profile>";
 
+    private static readonly string Page = $"""
+        <div class="selectable friend_block_v2 persona in-game  "
+            data-steamid="{Base + 77}" data-search="tom">
+            <div class="player_avatar in-game"><img src="https://a/b_medium.jpg"></div>
+            <div class="friend_block_content">Tom &amp; Co<br><span class="friend_small_text"><span class="friend_game_link">Path of Exile 2</span> </span></div>
+        </div><div class="selectable friend_block_v2 persona online  "
+            data-steamid="{Base + 78}"><div class="friend_block_content"><span class="nickname">Caro</span><br></div></div>
+        """;
+
     private string Steam()
     {
         _t.File("s/config/loginusers.vdf", $"\"users\" {{ \"{Base + 1}\" {{ \"MostRecent\" \"0\" }} \"{Base + 5}\" {{ \"MostRecent\" \"1\" }} }}");
@@ -106,7 +126,7 @@ public sealed class OnlineTests : IDisposable
     public async Task Freunde_mit_Status_auch_bei_verborgener_Liste()
     {
         var f = new SteamFriends(Steam(), url => Task.FromResult<string?>(
-            url.Contains("/friends/") ? "<friendsList><error>privat</error></friendsList>"
+            url.Contains("/friends/") ? "<html>privat</html>"
             : url.Contains($"{Base + 10}") ? Profile("Berta neu", "in-game", "<stateMessage><![CDATA[In-Game<br/>Tom &amp; Co]]></stateMessage>")
             : Profile("Anton", "offline", privacy: "private")));
         Assert.Equal(FriendsResult.Ok, await f.Refresh());
@@ -120,12 +140,13 @@ public sealed class OnlineTests : IDisposable
     {
         var online = true;
         var f = new SteamFriends(Steam(), url => Task.FromResult<string?>(!online ? null
-            : url.Contains("/friends/") ? $"<friendsList><friends><friend>{Base + 77}</friend></friends></friendsList>" : Profile("Caro", "online")));
+            : url.Contains("/friends/") ? Page : null));
         await f.Refresh();
-        Assert.Equal("Caro", Assert.Single(f.List).Name);
+        Assert.Equal(["Tom & Co", "Caro"], f.List.Select(x => x.Name));
+        Assert.Equal(new Friend(Base + 77, "Tom & Co") { State = FriendState.InGame, Game = "Path of Exile 2", Avatar = "https://a/b_full.jpg" }, f.List[0]);
         online = false;
         Assert.Equal(FriendsResult.Offline, await f.Refresh());
-        Assert.Equal(FriendState.Online, Assert.Single(f.List).State); // alter Stand bleibt
+        Assert.Equal(FriendState.Online, f.List[1].State); // alter Stand bleibt
         Assert.Equal(FriendsResult.NoSteam, await new SteamFriends(null).Refresh());
     }
 }

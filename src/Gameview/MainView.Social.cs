@@ -34,7 +34,7 @@ public sealed partial class MainView
                 var heading = Ui.Text($"{name}   {group.Count()}", 21, Skin.Muted, FontWeight.SemiBold);
                 heading.Margin = new Thickness(6, 18, 0, 4);
                 column.Children.Add(heading);
-                foreach (var f in group) column.Children.Add(FriendRow(f));
+                foreach (var f in group) column.Children.Add(FriendRow(f, column.Children.Count < 80)); // bei Hunderten Freunden nicht alle Bilder laden
             }
             // Ohne Freunde braucht der Controller trotzdem etwas zum Anwählen
             if (friends.Count == 0) column.Children.Add(Option("Schließen", null, Close));
@@ -69,7 +69,7 @@ public sealed partial class MainView
         Nav.FocusKey(key);
     }
 
-    private NavItem FriendRow(Friend f)
+    private NavItem FriendRow(Friend f, bool withPicture)
     {
         var item = new NavItem
         {
@@ -78,7 +78,7 @@ public sealed partial class MainView
         };
         var dim = f.State is FriendState.Offline or FriendState.Unknown;
         var face = new Panel { Children = { Ui.Text(f.Name[..1].ToUpper(), 27, Colors.White, FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
-        if (f.Avatar is { } url) LoadInto(face, url, 128);
+        if (f.Avatar is { } url && withPicture) LoadInto(face, url, 128);
         var avatar = new Border
         {
             Width = 60, Height = 60, CornerRadius = new CornerRadius(30), ClipToBounds = true, Child = face, Opacity = dim ? 0.55 : 1,
