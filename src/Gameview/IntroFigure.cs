@@ -41,9 +41,12 @@ public sealed class IntroFigure
     public static IntroFigure Text(string text, SKColor from, SKColor to) => new((canvas, paint, _) =>
     {
         var face = Face(text);
-        using var font = new SKFont(face, 0.62f) { Edging = SKFontEdging.Alias, Hinting = SKFontHinting.None, Subpixel = true };
+        // Groß setzen und verkleinern: Windows rundet Buchstabenabstände auf ganze Punkte
+        const float zoom = 200;
+        using var font = new SKFont(face, 0.62f * zoom) { Edging = SKFontEdging.Alias, Hinting = SKFontHinting.None, Subpixel = true, LinearMetrics = true };
         var width = font.MeasureText(text);
-        if (width > 2.35f) { font.Size *= 2.35f / width; width = 2.35f; }
+        var fit = Math.Min(1, 2.35f * zoom / width) / zoom;
+        canvas.Scale(fit);
         paint.Shader = SKShader.CreateLinearGradient(new SKPoint(-width / 2, 0), new SKPoint(width / 2, 0), [from, to], SKShaderTileMode.Clamp);
         canvas.DrawText(text, -width / 2, font.Size * 0.36f, font, paint);
     });

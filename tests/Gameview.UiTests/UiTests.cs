@@ -701,4 +701,15 @@ public sealed class UiTests
         Assert.InRange(a / b, 0.5, 2);
         Assert.True(a > 3 * Light(true, corner) && b > 3 * Light(false, corner));
     }
+
+    [Fact]
+    public void Schrift_aus_Lichtpunkten_ist_vollstaendig()
+    {
+        // Jeder Buchstabe ergibt eine Spalte, dazwischen liegen Lücken
+        var columns = IntroFigure.Text("HHHHHHHH", SkiaSharp.SKColors.White, SkiaSharp.SKColors.White).Points.Select(p => (int)MathF.Round(p.X * 235)).Distinct().Order().ToList();
+        var gaps = columns.Zip(columns.Skip(1)).Where(c => c.Second - c.First > 1).Select(c => c.Second - c.First).ToList();
+        Assert.Equal(7, gaps.Count);
+        Assert.True(gaps.Max() < 20);
+        Assert.InRange(columns[^1] - columns[0], 300, 600);
+    }
 }
