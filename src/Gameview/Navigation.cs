@@ -109,7 +109,9 @@ public sealed class Navigator(Visual root)
         }
         // Von anderen Reihen zählt nur das dort gemerkte Element.
         var candidates = items.Where(i => i != Current && (i.Shelf is null || i.Shelf != Current.Shelf && i.Shelf.Selected == i)).ToList();
-        var hit = Spatial.Pick(RectOf(Current), candidates.Select(RectOf).ToList(), dir);
+        var rects = candidates.Select(Visible).ToList();
+        for (var i = rects.Count - 1; i >= 0; i--) if (rects[i].Height < 1) { rects.RemoveAt(i); candidates.RemoveAt(i); }
+        var hit = Spatial.Pick(RectOf(Current), rects, dir);
         if (hit < 0)
         {
             if (dir != PadAction.Left || Current.LeftKey is not { } key || items.FirstOrDefault(i => i.Key == key) is not { } left) return false;
@@ -122,8 +124,18 @@ public sealed class Navigator(Visual root)
         return true;
     }
 
+    /// <summary>Von außerhalb einer scrollenden Liste zählt nur das Stück, das darin gerade zu sehen ist. Der Rest liegt etwa hinter der Kopfzeile.</summary>
+    private Rect Visible(NavItem item)
+    {
+        var rect = RectOf(item);
+        if (item.FindAncestorOfType<ScrollViewer>() is not { } scroll || scroll.IsVisualAncestorOf(Current!)) return rect;
+        if (scroll.TranslatePoint(default, root) is not { } top || scroll.TranslatePoint(new Point(0, scroll.Bounds.Height), root) is not { } bottom) return rect;
+        var (from, to) = (Math.Max(rect.Top, top.Y), Math.Min(rect.Bottom, bottom.Y));
+        return new Rect(rect.X, from, rect.Width, Math.Max(0, to - from));
+    }
+
     private Rect RectOf(NavItem item) =>
-        item.TranslatePoint(default, root) is { } p ? new Rect(p, item.Bounds.Size) : default;
+        item.TranslatePoint(default, root) is { } p && item.TranslatePoint(new Point(item.Bounds.Width, item.Bounds.Height), root) is { } q ? new Rect(p, q) : default;
 
     private static void Reveal(NavItem item)
     {

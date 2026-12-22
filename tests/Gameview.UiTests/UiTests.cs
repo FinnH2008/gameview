@@ -98,7 +98,24 @@ public sealed class UiTests
     }, skin);
 
     [Fact]
-    public Task Kein_Element_ist_unerreichbar() => Run(async (v, w) =>
+    public Task Weggescrolltes_faengt_den_Fokus_nicht_ab() => Run(async (v, w) =>
+    {
+        v.Open(3);
+        await Settle();
+        var scroll = v.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Extent.Height > s.Viewport.Height + 400);
+        scroll.Transitions = null; // sonst ist die Seite beim Prüfen noch unterwegs
+        for (var y = 0; y < scroll.Extent.Height - scroll.Viewport.Height; y += 40)
+        {
+            v.Nav.FocusKey("nav:0");
+            scroll.Offset = new Vector(0, y);
+            v.UpdateLayout();
+            v.Nav.Move(PadAction.Left);
+            Assert.True(v.Nav.Current!.Key == "nav:profile", $"bei {y}: {v.Nav.Current.Key}");
+        }
+    });
+
+    [Theory, InlineData(1920), InlineData(1280), InlineData(3840)]
+    public Task Kein_Element_ist_unerreichbar(int width) => Run(async (v, w) =>
     {
         foreach (var tab in Enumerable.Range(0, 4))
         {
@@ -121,7 +138,7 @@ public sealed class UiTests
             var missed = v.Nav.Items().Except(seen).Select(i => i.Key).ToList();
             Assert.True(missed.Count == 0, $"Seite {tab}: {string.Join(", ", missed)}");
         }
-    });
+    }, w: width, h: width * 9 / 16);
 
     [Fact]
     public Task Spielmenue_Favorit_und_Ausblenden() => Run(async (v, w) =>
