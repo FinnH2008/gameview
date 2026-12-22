@@ -1,0 +1,49 @@
+name: Windows-Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Tests
+        run: |
+          dotnet test tests/Gameview.Tests
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet test tests/Gameview.UiTests
+      - name: Gameview.exe bauen
+        run: dotnet publish src/Gameview -c Release -r win-x64 -o publish
+      - name: Selbsttest auf echtem Windows
+        shell: powershell
+        run: |
+          # Launcher und ein Spiel nachstellen, das nach 4 Sekunden endet
+          New-Item -ItemType Directory -Force C:\Steam\steamapps\common\Testspiel, C:\Gog\Zwei | Out-Null
+          Add-Type -OutputType ConsoleApplication -OutputAssembly C:\Gog\Zwei\Testspiel.exe -TypeDefinition 'class P { static void Main() { System.Threading.Thread.Sleep(4000); } }'
+          Set-Content C:\Steam\steamapps\appmanifest_42.acf '"AppState" { "appid" "42" "name" "Steam Eins" "StateFlags" "4" "installdir" "Testspiel" }'
+          New-Item -Force HKCU:\Software\Valve\Steam | New-ItemProperty -Name SteamPath -Value 'c:/steam' | Out-Null
+          $gog = New-Item -Force HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\7
+          $gog | New-ItemProperty -Name gameName -Value 'Gog Zwei' | Out-Null
+          $gog | New-ItemProperty -Name exe -Value 'C:\Gog\Zwei\Testspiel.exe' | Out-Null
+          $p = Start-Process publish\Gameview.exe -ArgumentList '--selftest','ergebnis.txt','C:\Gog\Zwei\Testspiel.exe' -PassThru -Wait
+          Get-Content ergebnis.txt -Encoding UTF8
+          if ($p.ExitCode -ne 0) { exit 1 }
+          if (-not (Select-String ergebnis.txt -Pattern 'steam:42' -Quiet) -or -not (Select-String ergebnis.txt -Pattern 'gog:7' -Quiet)) { throw 'Spiele nicht gefunden' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gameview
+          path: publish/Gameview.exe
+          if-no-files-found: error

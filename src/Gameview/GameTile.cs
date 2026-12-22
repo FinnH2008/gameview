@@ -1,0 +1,212 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Gameview.Core;
+
+namespace Gameview;
+
+/// <summary>Spielebild. Ohne Bild wird ein Cover aus dem Titel gezeichnet.</summary>
+public sealed class GameArt : Panel
+{
+    private readonly Game _game;
+    private readonly int _decode;
+    private readonly Image _image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, Transitions = [Ui.Number(OpacityProperty, 250)] };
+    private bool _wanted;
+
+    public GameArt(Game game, double width, double height, int decode)
+    {
+        _game = game;
+        _decode = decode;
+        ClipToBounds = true;
+        var (a, b, c) = Colors(game);
+        Background = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(a, 0), new GradientStop(b, 1) }
+        };
+        var seed = Hash(game.Title);
+        var shapes = new Canvas { Width = 100, Height = 100 };
+        for (var i = 0; i < 3; i++)
+        {
+            var size = 38 + (seed >> (i * 5)) % 45;
+            var ring = new Ellipse { Width = size, Height = size, Stroke = Ui.Brush(c, 0.5 - i * 0.12), StrokeThickness = 3 + (seed >> (i * 3)) % 9 };
+            Canvas.SetLeft(ring, (seed >> (i * 4)) % 90 - 10);
+            Canvas.SetTop(ring, (seed >> (i * 6)) % 60 - 15);
+            shapes.Children.Add(ring);
+        }
+        Children.Add(new Viewbox { Stretch = Stretch.UniformToFill, Child = shapes });
+        // Titel in fester Größe setzen und dann skalieren, damit er beim Wachsen der Kachel nicht neu umbricht
+        var title = Ui.Text(game.Title, 23, Avalonia.Media.Colors.White, FontWeight.Bold);
+        title.TextWrapping = TextWrapping.Wrap;
+        title.LineHeight = 26;
+        title.MaxLines = 4;
+        title.VerticalAlignment = VerticalAlignment.Bottom;
+        title.Margin = new Thickness(13, 10);
+        Children.Add(new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = 190, Height = 190 * height / width, Child = title } });
+        Children.Add(_image);
+    }
+
+    public static (Color, Color, Color) Colors(Game game)
+    {
+        var hue = Hash(game.Title) % 360;
+        Color C(double h, double s, double l) => new HslColor(1, (h + 360) % 360, s, l).ToRgb();
+        return (C(hue, 0.52, 0.42), C(hue + 38, 0.60, 0.20), C(hue - 30, 0.70, 0.68));
+    }
+
+    private static int Hash(string s) => (int)(s.Aggregate(2166136261u, (h, c) => (h ^ c) * 16777619u) & 0x7FFFFFFF);
+
+    /// <summary>Lädt das Bild oder gibt es wieder frei. So bleiben auch große Bibliotheken sparsam.</summary>
+    public async void Show(bool on)
+    {
+        if (_wanted == on) return;
+        _wanted = on;
+        if (!on) { _image.Source = null; _image.Opacity = 0; return; }
+        var bitmap = _game.Cover is { } cover ? await Images.Load(cover, _decode) : null;
+        var icon = bitmap is null && _game.IconExe is { } exe ? await Images.Load("icon:" + exe, 256) : null;
+        if (!_wanted || (bitmap ?? icon) is not { } image) return;
+        _image.Source = image;
+        _image.Opacity = 1;
+        if (icon is null) return;
+        _image.Stretch = Stretch.Uniform;
+        _image.Width = _image.Height = 0.42 * Math.Min(Bounds.Width, Bounds.Height);
+        _image.VerticalAlignment = VerticalAlignment.Top;
+        _image.Margin = new Thickness(0, Bounds.Height * 0.14, 0, 0);
+    }
+}
+
+public sealed class GameTile : NavItem
+{
+    public Game? Game { get; }
+    public GameArt? Art { get; }
+    private readonly Skin _skin;
+    private readonly bool _grow;
+
+    /// <param name="grow">Kachel zoomt beim Anwählen. Reihen mit wachsenden Kacheln (Shelf) regeln die Größe selbst.</param>
+    public GameTile(Skin skin, Game? game, double width, double height, bool grow, Control? content = null)
+    {
+        _skin = skin;
+        _grow = grow;
+        Game = game;
+        Width = width;
+        Height = height;
+        var ring = skin.Layout == HomeLayout.Center ? 5 : 4;
+        BorderThickness = new Thickness(ring);
+        Padding = new Thickness(ring);
+        CornerRadius = new CornerRadius(skin.Radius + ring * 2);
+        Art = game is null ? null : new GameArt(game, width, height, height > width ? 300 : 420);
+        var inner = new Panel { Children = { (Control?)Art ?? content! } };
+        if (game?.Favorite == true)
+            inner.Children.Add(new Border
+            {
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = Ui.Brush(Avalonia.Media.Colors.Black, 0.6), Margin = new Thickness(10),
+                Child = Ui.Icon("heart", 18, Avalonia.Media.Colors.White, true)
+            }.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(9)));
+        Child = new Border { CornerRadius = new CornerRadius(skin.Radius), ClipToBounds = true, Background = Ui.Brush(skin.Panel), Child = inner };
+        Transitions = [Ui.Move(), Ui.Number(WidthProperty), Ui.Number(HeightProperty)];
+        RenderTransform = Ui.Scale(1);
+        Look = OnLook;
+    }
+
+    private void OnLook(bool on)
+    {
+        BorderBrush = on ? Ui.Brush(_skin.Ring) : Brushes.Transparent;
+        ZIndex = on ? 1 : 0;
+        if (_grow) RenderTransform = Ui.Scale(on ? 1.06 : 1);
+    }
+}
+
+/// <summary>Waagerechte Reihe. Die gewählte Kachel steht immer links, die Reihe gleitet darunter hinweg.</summary>
+public sealed class Shelf : Panel
+{
+    private readonly StackPanel _strip;
+    private readonly List<NavItem> _items = [];
+    private readonly double _small, _big, _aspect, _gap;
+    private readonly bool _center;
+    public NavItem? Selected { get; private set; }
+
+    /// <param name="center">Ganze Reihe einrücken statt anschlagen lassen, wenn sie auf den Schirm passt.</param>
+    public Shelf(double small, double big, double aspect, double gap, VerticalAlignment align, bool center = false)
+    {
+        (_small, _big, _aspect, _gap, _center) = (small, big, aspect, gap, center);
+        Height = big * aspect;
+        _strip = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = gap, HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = align, RenderTransform = Ui.Translate(0), Transitions = [Ui.Move(240)]
+        };
+        Children.Add(_strip);
+        Background = Brushes.Transparent;
+        PointerWheelChanged += (_, e) =>
+        {
+            if (Selected is null || Neighbor(Selected, e.Delta.Y < 0 ? 1 : -1) is not { } next) return;
+            Scrolled?.Invoke(next);
+            e.Handled = true;
+        };
+    }
+
+    public event Action<NavItem>? Scrolled;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        _strip.Measure(new Size(double.PositiveInfinity, available.Height));
+        return new Size(0, Height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        _strip.Arrange(new Rect(0, 0, Math.Max(final.Width, _strip.DesiredSize.Width), final.Height));
+        return final;
+    }
+
+    public void Add(NavItem item)
+    {
+        item.Shelf = this;
+        item.VerticalAlignment = _strip.VerticalAlignment;
+        _items.Add(item);
+        _strip.Children.Add(item);
+        Resize(item, Selected is null);
+        Selected ??= item;
+        Activate();
+    }
+
+    public NavItem? Neighbor(NavItem item, int step)
+    {
+        var i = _items.IndexOf(item) + step;
+        return i >= 0 && i < _items.Count ? _items[i] : null;
+    }
+
+    private void Resize(NavItem item, bool big)
+    {
+        // Nicht item.Width zurücklesen: während der Animation steht dort noch ein Zwischenwert
+        var width = big ? _big : _small;
+        item.Width = width;
+        item.Height = width * _aspect;
+    }
+
+    public void Select(NavItem item)
+    {
+        if (Selected != item)
+        {
+            if (Selected is not null) Resize(Selected, false);
+            Selected = item;
+            Resize(item, true);
+        }
+        item.SetFocused(true);
+        var index = _items.IndexOf(item);
+        var pitch = _small + _gap;
+        var total = _items.Count * pitch + _big - _small;
+        // Mittige Reihen (Switch) erst verschieben, wenn die Kachel sonst aus dem Bild liefe
+        var offset = !_center ? index * pitch : Math.Max(0, Math.Min((index - 2) * pitch, total - Bounds.Width));
+        _strip.RenderTransform = Ui.Translate(-offset);
+        Activate();
+    }
+
+    private void Activate()
+    {
+        var at = Selected is null ? 0 : _items.IndexOf(Selected);
+        for (var i = 0; i < _items.Count; i++) (_items[i] as GameTile)?.Art?.Show(i >= at - 4 && i <= at + 14);
+    }
+}

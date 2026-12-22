@@ -1,1 +1,59 @@
-# gameview
+# Gameview
+
+Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native `Gameview.exe` (C#/.NET, Avalonia), ohne Browser und ohne Installation.
+
+![Startseite im Xbox-Stil](docs/xbox.png)
+
+| PS5-Stil | PS4-Stil | Switch-Stil |
+|---|---|---|
+| ![PS5-Stil](docs/ps5.png) | ![PS4-Stil](docs/ps4.png) | ![Switch-Stil](docs/switch.png) |
+
+## Was es kann
+
+- **Findet Spiele** aus Steam, Epic Games, Xbox/Game Pass, GOG, Ubisoft Connect, EA App und Battle.net. Andere fügst du als `.exe` hinzu.
+- **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Umschalten unter Einstellungen.
+- **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Die Tastensymbole passen sich an.
+- **Optimiert beim Spielen** und stellt danach alles zurück, auch nach einem Absturz.
+
+## Was die Optimierung macht
+
+| Eingriff | Standard |
+|---|---|
+| Energieplan auf Höchstleistung | an |
+| Browser, Cloud-Speicher und Messenger auf niedrigere Priorität | an |
+| Spielprozess auf höhere Priorität | aus |
+| Ausgewählte Programme beim Spielstart schließen | keine ausgewählt |
+| Temporäre Dateien löschen, die älter als 7 Tage sind | nur auf Knopfdruck |
+
+„RAM-Booster“ und Registry-Tricks sind absichtlich nicht dabei, sie bringen nichts oder schaden.
+
+## Bedienung
+
+| | Xbox | PlayStation | Tastatur |
+|---|---|---|---|
+| Starten / Auswählen | A | ✕ | Enter |
+| Zurück | B | ○ | Esc |
+| Favorit | X | □ | F |
+| Mehr | Y | △ | M |
+| Bereich wechseln | LB / RB | L1 / R1 | Q / E |
+| Filter in der Bibliothek | LT / RT | L2 / R2 | 1 / 2 |
+| Suche | View | Share | Strg+F |
+| Ausschalten-Menü | Menü | Options | P |
+| Gameview nach vorne holen | Home | PS | Strg+Alt+G |
+
+F11 schaltet das Vollbild um.
+
+## Bauen
+
+Mit dem [.NET 10 SDK](https://dotnet.microsoft.com/download):
+
+```
+dotnet publish src/Gameview -c Release -r win-x64 -o publish
+dotnet test
+```
+
+GitHub baut die `.exe` bei jedem Push: Actions › Windows-Build › Artifacts.
+
+Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--software` (bei Problemen mit dem Grafiktreiber).
+
+Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern verbunden.

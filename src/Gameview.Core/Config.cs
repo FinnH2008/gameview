@@ -1,0 +1,105 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Gameview.Core;
+
+[JsonConverter(typeof(JsonStringEnumConverter<BoostMode>))]
+public enum BoostMode { Off, WhilePlaying, Always }
+
+public sealed class GameStats
+{
+    public DateTime? LastPlayed { get; set; }
+    public long Seconds { get; set; }
+}
+
+public sealed class ManualGame
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Exe { get; set; } = "";
+}
+
+/// <summary>Was der Optimierer verändert hat. Liegt auf der Platte, damit ein Absturz nichts verstellt zurücklässt.</summary>
+public sealed class BoostSnapshot
+{
+    public Guid? PowerPlan { get; set; }
+    public List<ChangedProcess> Processes { get; set; } = [];
+}
+
+public sealed class ChangedProcess
+{
+    public int Pid { get; set; }
+    public string Name { get; set; } = "";
+    public DateTime Started { get; set; }
+    public System.Diagnostics.ProcessPriorityClass Original { get; set; }
+}
+
+public sealed class Config
+{
+    public string Skin { get; set; } = "xbox";
+    public string Glyphs { get; set; } = "auto";
+    public bool Sound { get; set; } = true;
+    public bool Fullscreen { get; set; } = true;
+    public bool HomeButton { get; set; } = true;
+
+    public BoostMode BoostMode { get; set; } = BoostMode.WhilePlaying;
+    public bool BoostPowerPlan { get; set; } = true;
+    public bool BoostBackground { get; set; } = true;
+    public bool BoostGamePriority { get; set; }
+    public List<string> CloseApps { get; set; } = [];
+
+    public HashSet<string> Favorites { get; set; } = [];
+    public HashSet<string> Hidden { get; set; } = [];
+    public Dictionary<string, GameStats> Stats { get; set; } = [];
+    public List<ManualGame> ManualGames { get; set; } = [];
+    public BoostSnapshot? Snapshot { get; set; }
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(Config))]
+internal partial class ConfigJson : JsonSerializerContext;
+
+public sealed class ConfigStore
+{
+    private readonly string? _file;
+    private readonly Lock _gate = new();
+    public Config Data { get; }
+
+    /// <param name="file">null = nur im Speicher (Demo, Tests).</param>
+    public ConfigStore(string? file)
+    {
+        _file = file;
+        Data = Load(file);
+    }
+
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Gameview", "config.json");
+
+    private static Config Load(string? file)
+    {
+        if (file is null || !File.Exists(file)) return new Config();
+        try
+        {
+            return JsonSerializer.Deserialize(File.ReadAllText(file), ConfigJson.Default.Config) ?? new Config();
+        }
+        catch (JsonException)
+        {
+            File.Copy(file, file + ".defekt", true);
+            return new Config();
+        }
+    }
+
+    /// <summary>Ändert und speichert unter einer Sperre, weil Oberfläche und Spielsitzung beide schreiben.</summary>
+    public void Update(Action<Config> change)
+    {
+        lock (_gate)
+        {
+            change(Data);
+            if (_file is null) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+            var tmp = _file + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(Data, ConfigJson.Default.Config));
+            File.Move(tmp, _file, true);
+        }
+    }
+}

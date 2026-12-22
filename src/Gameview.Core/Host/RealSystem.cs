@@ -1,0 +1,108 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace Gameview.Core.Host;
+
+public sealed partial class RealSystem : ISystem
+{
+    public IReadOnlyList<ProcessInfo> Processes()
+    {
+        var list = new List<ProcessInfo>();
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                // StartTime ist bei geschützten Prozessen gesperrt; sie bleiben trotzdem in der Liste.
+                var started = DateTime.MinValue;
+                try { started = p.StartTime.ToUniversalTime(); }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { }
+                try { list.Add(new ProcessInfo(p.Id, p.ProcessName, started)); }
+                catch (InvalidOperationException) { }
+            }
+        }
+        return list;
+    }
+
+    public IReadOnlyList<int> Pids()
+    {
+        var processes = Process.GetProcesses();
+        var ids = Array.ConvertAll(processes, p => p.Id);
+        foreach (var p in processes) p.Dispose();
+        return ids;
+    }
+
+    public string? PathOf(int pid)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            try { return File.ResolveLinkTarget($"/proc/{pid}/exe", false)?.FullName; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        }
+        // Mit "limited information" klappt das auch bei Spielen mit Anti-Cheat oder Adminrechten,
+        // bei denen Process.MainModule den Zugriff verweigert.
+        var handle = OpenProcess(0x1000, false, pid);
+        if (handle == 0) return null;
+        try
+        {
+            unsafe
+            {
+                var size = 1024;
+                var buffer = stackalloc char[size];
+                return QueryFullProcessImageName(handle, 0, buffer, ref size) ? new string(buffer, 0, size) : null;
+            }
+        }
+        finally { CloseHandle(handle); }
+    }
+
+    private static T? With<T>(int pid, Func<Process, T> use)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return use(p);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException or NotSupportedException) { return default; }
+    }
+
+    public ProcessPriorityClass? GetPriority(int pid) => With<ProcessPriorityClass?>(pid, p => p.PriorityClass);
+    public bool SetPriority(int pid, ProcessPriorityClass priority) => With(pid, p => { p.PriorityClass = priority; return true; });
+    public bool RequestClose(int pid) => With(pid, p => p.CloseMainWindow());
+    public void Kill(int pid) => With(pid, p => { p.Kill(); return true; });
+
+    public Guid? GetPowerPlan()
+    {
+        if (!OperatingSystem.IsWindows() || PowerGetActiveScheme(0, out var ptr) != 0) return null;
+        try { return Marshal.PtrToStructure<Guid>(ptr); }
+        finally { Marshal.FreeHGlobal(ptr); }
+    }
+
+    public bool SetPowerPlan(Guid plan) => OperatingSystem.IsWindows() && PowerSetActiveScheme(0, in plan) == 0;
+
+    public void Launch(Game game)
+    {
+        var info = game.Launch == LaunchKind.StoreApp
+            ? new ProcessStartInfo("explorer.exe", $@"shell:AppsFolder\{game.LaunchTarget}")
+            : new ProcessStartInfo(game.LaunchTarget, game.LaunchArgs);
+        info.UseShellExecute = true; // nötig für steam:// und für Spiele, die Adminrechte anfordern
+        if (game.Launch == LaunchKind.Exe) info.WorkingDirectory = Path.GetDirectoryName(game.LaunchTarget)!;
+        Process.Start(info)?.Dispose();
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool QueryFullProcessImageName(nint process, uint flags, char* name, ref int size);
+
+    [LibraryImport("powrprof.dll")]
+    private static partial uint PowerGetActiveScheme(nint root, out nint plan);
+
+    [LibraryImport("powrprof.dll")]
+    private static partial uint PowerSetActiveScheme(nint root, in Guid plan);
+}

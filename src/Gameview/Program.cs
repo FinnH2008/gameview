@@ -1,0 +1,164 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Themes.Simple;
+using Avalonia.Threading;
+
+namespace Gameview;
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args.Contains("--selftest")) return SelfTest.Run(args);
+        var demo = args.Contains("--demo");
+        EventWaitHandle? show = null;
+        if (OperatingSystem.IsWindows() && !demo)
+        {
+            show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Gameview.Show", out var first);
+            if (!first) { show.Set(); return 0; } // läuft schon: das vorhandene Fenster nach vorne holen
+        }
+        App.ShowSignal = show;
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont();
+        // Notausgang für PCs mit kaputtem Grafiktreiber
+        if (args.Contains("--software")) builder = builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });
+        return builder.StartWithClassicDesktopLifetime(args);
+    }
+}
+
+public sealed class App : Application
+{
+    internal static EventWaitHandle? ShowSignal;
+
+    public override void Initialize()
+    {
+        // Die Oberfläche ist deutsch, also auch Zahlen und Uhrzeit
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        Styles.Add(new SimpleTheme());
+        RequestedThemeVariant = ThemeVariant.Dark;
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var args = desktop.Args ?? [];
+            var window = new MainWindow(new AppModel(args.Contains("--demo")), args.Contains("--windowed"));
+            desktop.MainWindow = window;
+            // Auch beim Abmelden von Windows den Energieplan zurückstellen
+            desktop.ShutdownRequested += (_, _) => window.Model.Optimizer.Stop();
+            desktop.Exit += (_, _) => window.Model.Optimizer.Stop();
+            if (ShowSignal is { } signal)
+                new Thread(() => { while (signal.WaitOne()) Dispatcher.UIThread.Post(window.BringToFront); }) { IsBackground = true }.Start();
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}
+
+public sealed partial class MainWindow : Window
+{
+    private const int HotkeyId = 0x4756;
+    private readonly MainView _view;
+    private readonly Gamepads _pads = new();
+    private readonly DispatcherTimer _poll = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };
+    private readonly DispatcherTimer _cursor = new() { Interval = TimeSpan.FromSeconds(3) };
+    private static readonly Cursor Hidden = new(StandardCursorType.None);
+    public AppModel Model { get; }
+
+    public MainWindow(AppModel model, bool windowed)
+    {
+        Model = model;
+        Title = "Gameview";
+        Width = 1280;
+        Height = 720;
+        MinWidth = 800;
+        MinHeight = 450;
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Gameview/Assets/gameview.ico")));
+        if (!windowed && model.Config.Fullscreen) WindowState = WindowState.FullScreen;
+        Content = _view = new MainView(model);
+
+        _view.Quit += Close;
+        _view.Minimize += () => WindowState = WindowState.Minimized;
+        _view.Restore += BringToFront;
+
+        _pads.Pressed += a =>
+        {
+            _view.SetController(_pads.Active);
+            if (a != PadAction.Home) _view.Handle(a);
+            else if (Model.Config.HomeButton && !IsActive) BringToFront();
+        };
+        _pads.Connection += (name, on) =>
+        {
+            _view.SetController(_pads.Active);
+            _view.Toast(on ? $"{name} verbunden" : $"{name} getrennt");
+        };
+        _poll.Tick += (_, _) =>
+        {
+            // Im Hintergrund nur noch gemächlich nach der Home-Taste sehen
+            var wanted = TimeSpan.FromMilliseconds(IsActive ? 8 : 100);
+            if (_poll.Interval != wanted) _poll.Interval = wanted;
+            _pads.Poll(IsActive);
+        };
+
+        AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        TextInput += (_, e) => { if (e.Text is { Length: > 0 } t && !char.IsControl(t[0]) && _view.TypeText(t)) e.Handled = true; };
+        PointerMoved += (_, _) => { Cursor = Cursor.Default; _cursor.Stop(); _cursor.Start(); };
+        _cursor.Tick += (_, _) => { _cursor.Stop(); Cursor = Hidden; };
+
+        Opened += async (_, _) =>
+        {
+            _poll.Start();
+            RegisterHotkey();
+            await Task.Run(Model.Optimizer.Recover);
+            await Model.Scan();
+            await Task.Run(() => Model.Optimizer.Sync(false));
+        };
+        Closed += (_, _) => { _poll.Stop(); _pads.Dispose(); };
+    }
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F11) { Model.Store.Update(c => c.Fullscreen ^= true); _view.ApplyFullscreen(); e.Handled = true; return; }
+        if (_view.Typing)
+        {
+            // In der Suche gehören Buchstaben und Leertaste dem Suchfeld
+            if (e.Key == Key.Back) { _view.TypeText("\b"); e.Handled = true; return; }
+            if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Escape)) return;
+        }
+        if (MainView.FromKey(e) is not { } action) return;
+        _view.Handle(action);
+        e.Handled = true;
+    }
+
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = Model.Config.Fullscreen ? WindowState.FullScreen : WindowState.Normal;
+        Show();
+        // Windows lässt Programme sich nicht einfach vordrängeln; kurz "immer oben" umgeht das.
+        Topmost = true;
+        Activate();
+        Topmost = false;
+        if (Model.Session.Game is not null) _view.ShowSessionIfHidden();
+    }
+
+    private void RegisterHotkey()
+    {
+        if (!OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { } handle) return;
+        RegisterHotKey(handle.Handle, HotkeyId, 0x0001 | 0x0002, 0x47); // Strg+Alt+G
+        Win32Properties.AddWndProcHookCallback(this, (nint _, uint message, nint w, nint _, ref bool handled) =>
+        {
+            if (message == 0x0312 && w == HotkeyId) { handled = true; BringToFront(); }
+            return 0;
+        });
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
+}

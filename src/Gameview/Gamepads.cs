@@ -1,0 +1,139 @@
+using SDL;
+using static SDL.SDL3;
+
+namespace Gameview;
+
+/// <summary>Controller über SDL: Xbox, DualShock 4, DualSense, Switch Pro und die meisten anderen.</summary>
+public sealed unsafe class Gamepads : IDisposable
+{
+    private sealed class Pad
+    {
+        public SDL_Gamepad* Handle;
+        public string Name = "";
+        public GlyphSet Kind;
+        public HashSet<PadAction> Held = [];
+        public PadAction? Repeat;
+        public long RepeatAt;
+    }
+
+    private const int Deadzone = 16000, TriggerZone = 14000;
+    private static readonly PadAction[] Directions = [PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right];
+
+    private readonly Dictionary<SDL_JoystickID, Pad> _pads = [];
+    private readonly bool _ready;
+    private long _nextScan;
+    public bool Ready => _ready;
+
+    public event Action<PadAction>? Pressed;
+    public event Action<string, bool>? Connection;
+    /// <summary>Art des zuletzt benutzten Controllers, null ohne Controller.</summary>
+    public GlyphSet? Active { get; private set; }
+
+    public Gamepads()
+    {
+        // Ohne eigenes SDL-Fenster gilt die App für SDL immer als "im Hintergrund".
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+        SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+        try { _ready = SDL_Init(SDL_InitFlags.SDL_INIT_GAMEPAD); }
+        catch (DllNotFoundException) { _ready = false; }
+    }
+
+    /// <param name="accept">false, wenn Gameview nicht im Vordergrund ist: dann zählt nur die Home-Taste.</param>
+    public void Poll(bool accept)
+    {
+        if (!_ready) return;
+        SDL_UpdateGamepads();
+        var now = Environment.TickCount64;
+        if (now >= _nextScan) { _nextScan = now + 1000; Scan(); }
+        foreach (var pad in _pads.Values.ToArray()) Read(pad, accept, now);
+    }
+
+    private void Scan()
+    {
+        var ids = new HashSet<SDL_JoystickID>();
+        using (var list = SDL_GetGamepads())
+        {
+            if (list is not null) for (var i = 0; i < list.Count; i++) ids.Add(list[i]);
+        }
+        foreach (var (id, pad) in _pads.Where(p => !ids.Contains(p.Key)).ToArray())
+        {
+            SDL_CloseGamepad(pad.Handle);
+            _pads.Remove(id);
+            if (_pads.Count == 0) Active = null;
+            Connection?.Invoke(pad.Name, false);
+        }
+        foreach (var id in ids.Where(i => !_pads.ContainsKey(i)))
+        {
+            var handle = SDL_OpenGamepad(id);
+            if (handle is null) continue;
+            var pad = new Pad { Handle = handle, Name = SDL_GetGamepadName(handle) ?? "Controller", Kind = KindOf(SDL_GetGamepadType(handle)) };
+            pad.Held = State(pad); // schon gedrückte Tasten nicht als neuen Druck werten
+            _pads[id] = pad;
+            Active ??= pad.Kind;
+            Connection?.Invoke(pad.Name, true);
+        }
+    }
+
+    private static GlyphSet KindOf(SDL_GamepadType type) => type switch
+    {
+        SDL_GamepadType.SDL_GAMEPAD_TYPE_PS3 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS4 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5 => GlyphSet.PlayStation,
+        SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR
+            or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT => GlyphSet.Switch,
+        _ => GlyphSet.Xbox
+    };
+
+    private static HashSet<PadAction> State(Pad pad)
+    {
+        var s = new HashSet<PadAction>();
+        void B(SDL_GamepadButton b, PadAction a) { if (SDL_GetGamepadButton(pad.Handle, b)) s.Add(a); }
+        int Axis(SDL_GamepadAxis a) => SDL_GetGamepadAxis(pad.Handle, a);
+
+        // Bei Nintendo liegt A (Bestätigen) rechts statt unten.
+        var nintendo = pad.Kind == GlyphSet.Switch;
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH, nintendo ? PadAction.Back : PadAction.Confirm);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST, nintendo ? PadAction.Confirm : PadAction.Back);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST, PadAction.Favorite);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH, PadAction.Menu);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, PadAction.PrevTab);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, PadAction.NextTab);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK, PadAction.Search);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START, PadAction.System);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_GUIDE, PadAction.Home);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP, PadAction.Up);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN, PadAction.Down);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT, PadAction.Left);
+        B(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT, PadAction.Right);
+        if (Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TriggerZone) s.Add(PadAction.PrevFilter);
+        if (Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TriggerZone) s.Add(PadAction.NextFilter);
+
+        int x = Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX), y = Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY);
+        if (Math.Max(Math.Abs(x), Math.Abs(y)) > Deadzone)
+            s.Add(Math.Abs(x) > Math.Abs(y) ? (x > 0 ? PadAction.Right : PadAction.Left) : (y > 0 ? PadAction.Down : PadAction.Up));
+        return s;
+    }
+
+    private void Read(Pad pad, bool accept, long now)
+    {
+        var state = State(pad);
+        var fresh = state.Except(pad.Held).ToList();
+        pad.Held = state;
+        if (fresh.Count > 0) Active = pad.Kind;
+        foreach (var action in fresh)
+        {
+            if (!accept && action != PadAction.Home) continue;
+            Pressed?.Invoke(action);
+            if (Directions.Contains(action)) { pad.Repeat = action; pad.RepeatAt = now + 380; }
+        }
+        if (pad.Repeat is not { } r) return;
+        if (!accept || !state.Contains(r)) pad.Repeat = null;
+        else if (now >= pad.RepeatAt) { pad.RepeatAt = now + 95; Pressed?.Invoke(r); }
+    }
+
+    public void Dispose()
+    {
+        if (!_ready) return;
+        foreach (var pad in _pads.Values) SDL_CloseGamepad(pad.Handle);
+        _pads.Clear();
+        SDL_Quit();
+    }
+}

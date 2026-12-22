@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Gameview.Core/Gameview.Core.csproj" />
+  <Project Path="src/Gameview/Gameview.csproj" />
+  <Project Path="tests/Gameview.Tests/Gameview.Tests.csproj" />
+  <Project Path="tests/Gameview.UiTests/Gameview.UiTests.csproj" />
+</Solution>
