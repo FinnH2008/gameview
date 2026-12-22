@@ -32,19 +32,20 @@ public static partial class WindowsTools
     // ---- Autostart ----
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    public static bool Autostart
+    /// <summary>Startoptionen beim Hochfahren, null = kein Autostart.</summary>
+    public static string? Autostart
     {
         get
         {
-            if (!OperatingSystem.IsWindows()) return false;
+            if (!OperatingSystem.IsWindows()) return null;
             using var k = Registry.CurrentUser.OpenSubKey(RunKey);
-            return k?.GetValue("Gameview") is not null;
+            return k?.GetValue("Gameview") is string s ? s[(s.LastIndexOf('"') + 1)..].Trim() : null;
         }
         set
         {
             if (!OperatingSystem.IsWindows()) return;
             using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) k.SetValue("Gameview", $"\"{Environment.ProcessPath}\"");
+            if (value is not null) k.SetValue("Gameview", $"\"{Environment.ProcessPath}\" {value}".TrimEnd());
             else k.DeleteValue("Gameview", false);
         }
     }

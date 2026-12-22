@@ -41,9 +41,9 @@ public sealed partial class MainView
         {
             results.Children.Clear();
             if (query.Length == 0) return;
-            var hits = Model.Visible.Where(g => g.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .OrderBy(g => !g.Title.StartsWith(query, StringComparison.CurrentCultureIgnoreCase)).ThenBy(g => g.Title).Take(5).ToList();
-            foreach (var g in hits) results.Children.Add(Option(g.Title, "play", () => { CloseKeyboard(); Remove(me!); Launch(g); }));
+            var hits = Model.Visible.Concat(Model.NotInstalled).Where(g => g.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .OrderBy(g => !g.Installed).ThenBy(g => !g.Title.StartsWith(query, StringComparison.CurrentCultureIgnoreCase)).ThenBy(g => g.Title).Take(5).ToList();
+            foreach (var g in hits) results.Children.Add(Option(g.Title, g.Installed ? "play" : "download", () => { CloseKeyboard(); Remove(me!); Launch(g); }));
             if (hits.Count == 0) results.Children.Add(Ui.Text("Keine Treffer", 23, Skin.Muted));
         }, _ => { }, () =>
         {
@@ -137,7 +137,8 @@ public sealed partial class MainView
         var second = Ui.Row(14,
             Ui.Button(Skin, "Cover ändern", () => ChangeArt(g, false, () => Reopen("cover")), "image", key: "cover", group: "overlay"),
             Ui.Button(Skin, "Hintergrund ändern", () => ChangeArt(g, true, () => Reopen("hero")), "image", key: "hero", group: "overlay"),
-            Ui.Button(Skin, "Musik", () => ChooseMusic(g, () => Reopen("music")), "music", key: "music", group: "overlay"));
+            Ui.Button(Skin, "Musik", () => ChooseMusic(g, () => Reopen("music")), "music", key: "music", group: "overlay"),
+            Ui.Button(Skin, "Trigger", () => ChooseTriggers(g, () => Reopen("trigger")), "pad", key: "trigger", group: "overlay"));
 
         var facts = new WrapPanel { ItemSpacing = 50, LineSpacing = 18 };
         void Fact(string label, string value) => facts.Children.Add(Ui.Column(2, Ui.Text(label, 19, Skin.Muted), Ui.Text(value, 24, Skin.Text, FontWeight.Medium, 620)));

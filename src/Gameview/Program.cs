@@ -16,6 +16,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Nach einem Update wartet die neue Version, bis die alte beendet ist
+        if (Array.IndexOf(args, "--updated") is >= 0 and var u && u + 1 < args.Length && int.TryParse(args[u + 1], out var old))
+        {
+            try { using var p = System.Diagnostics.Process.GetProcessById(old); p.WaitForExit(20_000); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { } // schon weg
+        }
         if (args.Contains("--selftest")) return SelfTest.Run(args);
         var demo = args.Contains("--demo");
         EventWaitHandle? show = null;
@@ -49,7 +55,7 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = desktop.Args ?? [];
-            var window = new MainWindow(new AppModel(args.Contains("--demo")), args.Contains("--windowed"));
+            var window = new MainWindow(new AppModel(args.Contains("--demo")), args.Contains("--windowed"), args.Contains("--background"));
             desktop.MainWindow = window;
             // Auch beim Abmelden von Windows den Energieplan zurückstellen
             desktop.ShutdownRequested += (_, _) => window.Model.Optimizer.Stop();
@@ -71,7 +77,7 @@ public sealed partial class MainWindow : Window
     private static readonly Cursor Hidden = new(StandardCursorType.None);
     public AppModel Model { get; }
 
-    public MainWindow(AppModel model, bool windowed)
+    public MainWindow(AppModel model, bool windowed, bool background)
     {
         Model = model;
         Title = "Gameview";
@@ -81,6 +87,7 @@ public sealed partial class MainWindow : Window
         MinHeight = 450;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Gameview/Assets/gameview.ico")));
         if (!windowed && model.Config.Fullscreen) WindowState = WindowState.FullScreen;
+        if (background) { WindowState = WindowState.Minimized; ShowActivated = false; }
         Content = _view = new MainView(model);
 
         if (OperatingSystem.IsWindows() && !model.Demo)
@@ -98,6 +105,7 @@ public sealed partial class MainWindow : Window
         _pads.Pressed += a =>
         {
             _view.SetController(_pads.Active);
+            if (IsActive) Model.System.StayAwake();
             if (a != PadAction.Home) _view.Handle(a);
             else if (IsActive) _view.OnHome();
             else if (Model.Config.HomeButton) BringToFront();
@@ -112,6 +120,9 @@ public sealed partial class MainWindow : Window
             // Im Hintergrund nur noch gemächlich nach der Home-Taste sehen
             var wanted = TimeSpan.FromMilliseconds(IsActive ? 8 : 100);
             if (_poll.Interval != wanted) _poll.Interval = wanted;
+            (_pads.Triggers, _pads.HoldTriggers) = _view.WantedTriggers;
+            var light = _view.Light;
+            _pads.Light = (light.R, light.G, light.B);
             _pads.Poll(IsActive);
         };
 
@@ -123,11 +134,12 @@ public sealed partial class MainWindow : Window
         Opened += async (_, _) =>
         {
             _poll.Start();
-            if (Model.Config.BootAnimation) _view.PlayBoot();
+            if (Model.Config.BootAnimation && !background) _view.PlayBoot();
             RegisterHotkey();
             await Task.Run(Model.Optimizer.Recover);
             await Model.Scan();
             await Task.Run(() => Model.Optimizer.Sync(false));
+            Model.Updater?.CleanUp();
         };
         Closed += (_, _) => { _poll.Stop(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
     }
@@ -142,6 +154,7 @@ public sealed partial class MainWindow : Window
             if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Escape)) return;
         }
         if (MainView.FromKey(e) is not { } action) return;
+        _view.SetController(null); // ab jetzt Tastaturzeichen, bis wieder ein Controller benutzt wird
         _view.Handle(action);
         e.Handled = true;
     }

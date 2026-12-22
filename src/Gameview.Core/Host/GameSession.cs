@@ -14,6 +14,8 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
     /// <summary>So viele leere Prüfungen, bis das Spiel als beendet gilt (Startprogramme wechseln den Prozess).</summary>
     public int EmptyChecks { get; init; } = 3;
 
+    public TimeSpan CatchUpInterval { get; init; } = TimeSpan.FromSeconds(20);
+
     private CancellationTokenSource? _cancel;
     private volatile IReadOnlyList<int> _pids = [];
 
@@ -26,20 +28,29 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
     public event Action? Changed;
     public event Action<Game, SessionEnd, string?>? Ended;
 
-    public async Task Start(Game game)
+    /// <summary>true, wenn das Spiel nicht über Gameview gestartet wurde.</summary>
+    public bool External { get; private set; }
+
+    public Task Start(Game game) => Run(game, false);
+
+    /// <summary>Begleitet ein Spiel, das schon läuft.</summary>
+    public Task Attach(Game game) => Run(game, true);
+
+    private async Task Run(Game game, bool external)
     {
         if (Phase != SessionPhase.Idle) return;
         Game = game;
+        External = external;
         Phase = SessionPhase.Starting;
         _pids = [];
         using var cancel = _cancel = new CancellationTokenSource();
-        Changed?.Invoke();
+        if (!external) Changed?.Invoke();
 
         var end = SessionEnd.Failed;
         string? error = null;
         try
         {
-            end = await Task.Run(() => Watch(game, cancel.Token));
+            end = await Task.Run(() => Watch(game, external, cancel.Token));
         }
         catch (OperationCanceledException) { end = SessionEnd.Cancelled; }
         catch (Exception e) { error = e.Message; }
@@ -67,18 +78,18 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
         }
     }
 
-    private async Task<SessionEnd> Watch(Game game, CancellationToken cancel)
+    private async Task<SessionEnd> Watch(Game game, bool external, CancellationToken cancel)
     {
         optimizer.CloseSelectedApps();
         optimizer.Sync(true);
-        system.Launch(game);
+        if (!external) system.Launch(game);
         store.Update(c => Stats(c, game).LastPlayed = DateTime.UtcNow);
         if (game.Folders.Count == 0) return SessionEnd.NotDetected;
 
         var clock = Stopwatch.StartNew();
         while ((_pids = Find(game)).Count == 0)
         {
-            if (clock.Elapsed > DetectTimeout) return SessionEnd.NotDetected;
+            if (external || clock.Elapsed > DetectTimeout) return SessionEnd.NotDetected;
             await Task.Delay(Interval, cancel);
         }
 
@@ -87,15 +98,18 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
         Changed?.Invoke();
         var boosted = new HashSet<int>();
         var empty = 0;
+        var caughtUp = 0L;
         clock.Restart();
         try
         {
             while (empty < EmptyChecks)
             {
-                if (store.Data is { BoostGamePriority: true, BoostMode: not BoostMode.Off })
+                if (store.Data is { BoostGameFirst: true, BoostMode: not BoostMode.Off })
                 {
                     foreach (var pid in _pids.Where(boosted.Add)) system.SetPriority(pid, ProcessPriorityClass.AboveNormal);
                 }
+                system.StayAwake();
+                if (clock.ElapsedMilliseconds - caughtUp > CatchUpInterval.TotalMilliseconds) { caughtUp = clock.ElapsedMilliseconds; optimizer.CatchUp(); }
                 await Task.Delay(Interval, cancel);
                 _pids = Find(game);
                 empty = _pids.Count == 0 ? empty + 1 : 0;

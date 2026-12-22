@@ -19,6 +19,14 @@ public sealed class AppModel
     public IReadOnlyList<string> ScanErrors { get; private set; } = [];
     public GameInfoService Info { get; }
     private readonly SteamFriends _steam;
+    private readonly SteamLibrary _library;
+    private readonly string? _steamRoot;
+    public GameWatcher Watcher { get; }
+    public Updater? Updater { get; }
+    /// <summary>Gehört dir bei Steam, ist aber nicht installiert.</summary>
+    public IReadOnlyList<Game> NotInstalled { get; private set; } = [];
+    /// <summary>Laufende Steam-Downloads: Nummer und Prozent.</summary>
+    public IReadOnlyDictionary<uint, int> Downloads { get; private set; } = new Dictionary<uint, int>();
     public bool Scanning { get; private set; }
     public event Action? GamesChanged;
 
@@ -30,8 +38,12 @@ public sealed class AppModel
         Optimizer = new Optimizer(System, Store);
         Session = new GameSession(System, Optimizer, Store);
         Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);
-        _steam = new SteamFriends(!demo && OperatingSystem.IsWindows() ? SteamScanner.FindRoot(new WindowsRegistry()) : null);
-        if (demo) Games = DemoData.Games(Config);
+        _steamRoot = !demo && OperatingSystem.IsWindows() ? SteamScanner.FindRoot(new WindowsRegistry()) : null;
+        _steam = new SteamFriends(_steamRoot);
+        _library = new SteamLibrary(_steamRoot, Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "steambibliothek.json"));
+        Watcher = new GameWatcher(System, Store);
+        if (!demo && Environment.ProcessPath is { } exe) Updater = new Updater(exe, typeof(AppModel).Assembly.GetName().Version!);
+        if (demo) (Games, NotInstalled) = (DemoData.Games(Config), DemoData.NotInstalled);
     }
 
     public IEnumerable<Game> Visible => Games.Where(g => !g.Hidden);
@@ -50,6 +62,47 @@ public sealed class AppModel
         finally { Scanning = false; }
         GamesChanged?.Invoke();
         LoadInfos();
+        LoadNotInstalled();
+    }
+
+    // ---- Nicht installierte Steam-Spiele ----
+
+    public async void LoadNotInstalled()
+    {
+        if (Demo) return;
+        var games = Games;
+        try
+        {
+            var list = await Task.Run(() => _library.NotInstalled(games, Config.OnlineInfo));
+            if (games != Games || list.Count == 0 && NotInstalled.Count == 0) return;
+            NotInstalled = list.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            GamesChanged?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Steam schreibt gerade, beim nächsten Suchlauf wieder
+    }
+
+    /// <summary>Erwartete Spiele und wann zuletzt etwas davon zu sehen war. Nach zehn Minuten gilt es als abgebrochen.</summary>
+    private readonly Dictionary<uint, DateTime> _waiting = [];
+    private static uint AppId(Game g) => uint.Parse(g.Id["steam:".Length..]);
+    public void WaitFor(Game g) => _waiting[AppId(g)] = DateTime.UtcNow;
+    public bool Waiting => _waiting.Count > 0;
+
+    /// <summary>Fortschritt der Downloads nachsehen. Liefert die Namen frisch installierter Spiele.</summary>
+    public async Task<IReadOnlyList<string>> CheckDownloads()
+    {
+        if (_steamRoot is not { } root || !OperatingSystem.IsWindows()) return [];
+        try { Downloads = await Task.Run(() => SteamScanner.Downloads(root)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+        var now = DateTime.UtcNow;
+        foreach (var id in Downloads.Keys) _waiting[id] = now;
+        if (_waiting.Keys.All(Downloads.ContainsKey)) return []; // nichts fertig geworden
+        var before = Games.Select(g => g.Id).ToHashSet();
+        var scanner = new SteamScanner(new WindowsRegistry());
+        var here = (await Task.Run(() => GameLibrary.Scan([scanner], new Config()))).Games;
+        var done = here.Where(g => _waiting.Remove(AppId(g)) && !before.Contains(g.Id)).Select(g => g.Title).ToList();
+        foreach (var (id, _) in _waiting.Where(w => now - w.Value > TimeSpan.FromMinutes(10)).ToArray()) _waiting.Remove(id);
+        if (done.Count > 0) await Scan();
+        return done;
     }
 
     // ---- Bilder und Beschreibungen aus dem Netz ----
@@ -178,6 +231,10 @@ internal sealed class DemoSystem : ISystem
     public bool SetPowerPlan(Guid plan) { _plan = plan; return true; }
     public bool RequestClose(int pid) { _clock.Reset(); return true; }
     public void Kill(int pid) => _clock.Reset();
+    public Guid? GetPowerMode() => null;
+    public bool SetPowerMode(Guid mode) => false;
+    public bool Throttle(int pid, bool on) => true;
+    public void StayAwake() { }
     public void Launch(Game game) => _clock.Restart();
 }
 
@@ -189,6 +246,11 @@ internal static class DemoData
         new(3, "Kante_88") { State = FriendState.Online }, new(4, "Pixelpaula") { State = FriendState.Online },
         new(5, "Emre") { State = FriendState.Offline }, new(6, "Nachtfalke") { State = FriendState.Offline }, new(7, "Lotte") { State = FriendState.Unknown }
     ]);
+
+    public static readonly IReadOnlyList<Game> NotInstalled = new[] { ("Eisfeld", 12), ("Kartenkönig", 0), ("Sandsturm", 63), ("Waldhüter", 0), ("Zeitriss", 4) }.Select((d, i) => new Game
+    {
+        Id = "steam:" + (900 + i), Store = "Steam", Title = d.Item1, Launch = LaunchKind.Uri, LaunchTarget = "", Installed = false, PlaySeconds = d.Item2 * 3600L
+    }).ToList();
 
     public static IReadOnlyList<Game> Games(Config config)
     {

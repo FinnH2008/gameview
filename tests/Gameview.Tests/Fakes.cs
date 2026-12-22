@@ -20,7 +20,7 @@ sealed class FakeRegistry : IRegistry
 
 sealed class FakeSystem : ISystem
 {
-    public sealed class Proc { public required string Name; public string? Path; public DateTime Started = DateTime.UnixEpoch; public ProcessPriorityClass Priority = ProcessPriorityClass.Normal; public bool Closed; }
+    public sealed class Proc { public required string Name; public string? Path; public DateTime Started = DateTime.UnixEpoch; public ProcessPriorityClass Priority = ProcessPriorityClass.Normal; public bool Closed, Throttled; }
     public Dictionary<int, Proc> List { get; } = [];
     public Guid Plan = Guid.Parse("381b4222-f694-41f0-9685-ff5bb260df2e");
     public bool HasHighPerformance = true;
@@ -33,6 +33,11 @@ sealed class FakeSystem : ISystem
     public bool SetPriority(int pid, ProcessPriorityClass p) { if (!List.TryGetValue(pid, out var x)) return false; x.Priority = p; return true; }
     public Guid? GetPowerPlan() => Plan;
     public bool SetPowerPlan(Guid plan) { if (plan == Optimizer.HighPerformance && !HasHighPerformance) return false; Plan = plan; return true; }
+    public Guid? Mode;
+    public Guid? GetPowerMode() => Mode;
+    public bool SetPowerMode(Guid mode) { Mode = mode; return true; }
+    public bool Throttle(int pid, bool on) { if (!List.TryGetValue(pid, out var x)) return false; x.Throttled = on; return true; }
+    public void StayAwake() { }
     public bool RequestClose(int pid) => List[pid].Closed = true;
     public void Kill(int pid) { lock (List) List.Remove(pid); }
     public void Launch(Game game) => OnLaunch?.Invoke(game);

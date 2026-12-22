@@ -424,4 +424,73 @@ public sealed class UiTests
         }
         finally { File.Delete(file); }
     });
+
+    [Fact]
+    public Task Nicht_installierte_Spiele_nur_in_eigenem_Filter() => Run(async (v, w) =>
+    {
+        Assert.DoesNotContain(v.GetVisualDescendants().OfType<GameTile>(), t => t.Game is { Installed: false });
+        v.Open(1);
+        await Settle();
+        var filter = v.Nav.Items().Single(i => i.Key?.Contains("Nicht installiert") == true);
+        v.Nav.Focus(filter);
+        Press(v, PadAction.Confirm);
+        await Settle();
+        var tiles = v.GetVisualDescendants().OfType<GameTile>().Where(t => t.Game is not null).ToList();
+        Assert.Equal(5, tiles.Count);
+        Assert.All(tiles, t => Assert.False(t.Game!.Installed));
+        v.Nav.Focus(tiles[0]);
+        await Shot(w, "nicht-installiert");
+        Press(v, PadAction.Confirm); // fragt nach, statt zu starten
+        Assert.True(v.HasOverlay);
+        Assert.Equal(SessionPhase.Idle, v.Model.Session.Phase);
+        await Shot(w, "dialog-installieren");
+        Press(v, PadAction.Back);
+        Press(v, PadAction.Menu);
+        Assert.True(v.HasOverlay);
+    });
+
+    [Fact]
+    public Task Update_fragt_erst_und_startet_nur_auf_Wunsch() => Run(async (v, w) =>
+    {
+        var installed = 0;
+        v.OfferUpdate(new Update(new Version(0, 3, 0), "", "", ""), () => installed++);
+        await Shot(w, "dialog-update");
+        Press(v, PadAction.Back);
+        Assert.Equal(0, installed);
+        v.OfferUpdate(new Update(new Version(0, 3, 0), "", "", ""), () => installed++);
+        Press(v, PadAction.Confirm);
+        Assert.Equal(1, installed);
+        Assert.False(v.HasOverlay);
+    });
+
+    [Fact]
+    public Task Trigger_je_Spiel_mit_Vorschau() => Run(async (v, w) =>
+    {
+        var game = v.Model.Games[0];
+        v.ShowDetails(game);
+        Choose(v, "trigger");
+        await Shot(w, "dialog-trigger");
+        Press(v, PadAction.Down, PadAction.Down, PadAction.Confirm);
+        Assert.Equal(TriggerMode.Pistol, v.Model.Config.GameTriggers[game.Id]);
+        Assert.Equal((TriggerMode.Pistol, false), v.WantedTriggers); // gleich ausprobieren
+        Press(v, PadAction.Back);
+        Assert.False(v.HasOverlay);
+        Assert.NotEqual(TriggerMode.Pistol, v.WantedTriggers.Mode);
+    });
+
+    [Fact]
+    public Task Zeichen_folgen_dem_Geraet() => Run(async (v, w) =>
+    {
+        Assert.Equal("SHARE", Ui.GlyphText(PadAction.Search, GlyphSet.Ps4));
+        Assert.Equal("BACK", Ui.GlyphText(PadAction.Search, GlyphSet.Xbox360));
+        Assert.Equal("ZL", Ui.GlyphText(PadAction.PrevFilter, GlyphSet.Switch));
+        v.Open(1);
+        foreach (var set in Enum.GetValues<GlyphSet>())
+        {
+            v.SetController(set);
+            await Shot(w, "zeichen-" + set);
+        }
+        v.SetController(null);
+        Assert.Contains(v.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Enter");
+    });
 }

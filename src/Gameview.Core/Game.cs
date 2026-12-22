@@ -17,6 +17,8 @@ public sealed class Game
     public string? Cover { get; init; }
     public string? Hero { get; init; }
     public string? IconExe { get; init; }
+    /// <summary>false = gehört dir bei Steam, liegt aber nicht auf der Platte.</summary>
+    public bool Installed { get; init; } = true;
 
     /// <summary>Vom Nutzer gewählte Bilder gehen vor.</summary>
     public string? CustomCover { get; set; }

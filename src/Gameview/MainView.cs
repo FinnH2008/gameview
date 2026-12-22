@@ -42,6 +42,7 @@ public sealed partial class MainView : Panel
     private TextBlock _clock = new();
     private Overlay? _sessionOverlay;
     private int _tab;
+    private bool _wasOpen = true;
 
     public MainView(AppModel model)
     {
@@ -61,8 +62,10 @@ public sealed partial class MainView : Panel
         AddHandler(PointerReleasedEvent, OnClick, handledEventsToo: true);
         var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         tick.Tick += (_, _) => { if (!IsEffectivelyVisible) return; UpdateClock(); if (!HasOverlay) Page.Tick(); WatchFriends(); };
-        AttachedToVisualTree += (_, _) => tick.Start();
-        DetachedFromVisualTree += (_, _) => tick.Stop();
+        var background = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        background.Tick += (_, _) => BackgroundWork();
+        AttachedToVisualTree += (_, _) => { tick.Start(); background.Start(); };
+        DetachedFromVisualTree += (_, _) => { tick.Stop(); background.Stop(); };
     }
 
     protected override Size MeasureOverride(Size available)
@@ -186,7 +189,7 @@ public sealed partial class MainView : Panel
 
     private GlyphSet Glyphs => Model.Config.Glyphs switch
     {
-        "Xbox" => GlyphSet.Xbox, "PlayStation" => GlyphSet.PlayStation, "Switch" => GlyphSet.Switch,
+        "Xbox" => GlyphSet.Xbox, "PlayStation" => GlyphSet.PlayStation, "PlayStation 4" => GlyphSet.Ps4, "Switch" => GlyphSet.Switch, "Tastatur" => GlyphSet.Keyboard,
         _ => Controller ?? GlyphSet.Keyboard
     };
 
@@ -302,6 +305,7 @@ public sealed partial class MainView : Panel
         if (index < 0) return;
         var top = index == _overlays.Count - 1;
         _overlays.RemoveAt(index);
+        if (!HasOverlay) _preview = null;
         _layers.Children.Remove(overlay.Root);
         if (!top)
         {
@@ -361,14 +365,20 @@ public sealed partial class MainView : Panel
     /// <summary>Auswahl anzeigen. Der Dialog schließt sich vor der Aktion.</summary>
     public void Ask(string title, string text, params (string Label, Action Action)[] options) => Menu(title, text, options.Select(o => (o.Label, (string?)null, o.Action)));
 
-    private void Menu(string title, string text, IEnumerable<(string Label, string? Icon, Action Action)> options)
+    private void Menu(string title, string text, IEnumerable<(string Label, string? Icon, Action Action)> options, double width = 680)
     {
         Overlay? me = null;
-        me = Push(Card(title, text, 680, options.Select(o => (Control)Option(o.Label, o.Icon, () => { Remove(me!); o.Action(); })).ToArray()));
+        me = Push(Card(title, text, width, options.Select(o => (Control)Option(o.Label, o.Icon, () => { Remove(me!); o.Action(); })).ToArray()));
     }
 
     public void ShowGameMenu(Game g)
     {
+        if (!g.Installed)
+        {
+            Menu(g.Title, InstallState(g), [("Installieren", "download", () => Install(g)), ("Im Steam-Shop ansehen", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("steam://store/" + g.Id[6..]); }), ("Schließen", null, () => { })]);
+            return;
+        }
+        var watched = !Model.Config.NoDetect.Contains(g.Id);
         var options = new List<(string, string?, Action)>
         {
             ("Spielen", "play", () => Launch(g)),
@@ -382,6 +392,11 @@ public sealed partial class MainView : Panel
                 Rebuild();
             })
         };
+        options.Add((watched ? "Nicht mehr automatisch erkennen" : "Wieder automatisch erkennen", "gauge", () =>
+        {
+            Model.Store.Update(c => { if (!c.NoDetect.Remove(g.Id)) c.NoDetect.Add(g.Id); });
+            Toast(watched ? $"{g.Title} wird nur noch begleitet, wenn du es hier startest" : $"{g.Title} wird wieder überall erkannt");
+        }));
         if (g.Store == "Eigene") options.Add(("Aus Gameview entfernen", null, () => _ = Model.RemoveManual(g)));
         options.Add(("Schließen", null, () => { }));
         Menu(g.Title, $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}", options);
@@ -430,6 +445,7 @@ public sealed partial class MainView : Panel
 
     public void Launch(Game g)
     {
+        if (!g.Installed) { Install(g); return; }
         if (Model.Session.Phase != SessionPhase.Idle)
         {
             ShowSession(true);
@@ -453,7 +469,9 @@ public sealed partial class MainView : Panel
         var running = session.Phase == SessionPhase.Running;
         _sessionOverlay = running ? QuickMenu(g)
             : Push(Card(g.Title, $"Wird über {g.Store} gestartet …", 720, Option("Nicht mehr warten", null, session.StopWatching)), CloseSession, dim: 0.75);
-        if (running && !fromUser) Minimize?.Invoke();
+        if (!running || fromUser) return;
+        _wasOpen = TopLevel.GetTopLevel(this) is not Window { WindowState: WindowState.Minimized };
+        Minimize?.Invoke();
     }
 
     public void ShowSessionIfHidden() { if (_sessionOverlay is null) ShowSession(fromUser: true); }
@@ -465,12 +483,14 @@ public sealed partial class MainView : Panel
         CloseSession();
         Music?.Update();
         foreach (var game in Model.Games) Core.Library.GameLibrary.Apply(game, Model.Config);
-        if (end is SessionEnd.Finished) Restore?.Invoke();
+        if (end is SessionEnd.Cancelled) Model.Watcher.Skip();
+        // Wer sein Spiel vom Desktop aus gestartet hat, will danach auch wieder dorthin
+        if (end is SessionEnd.Finished && (!Model.Session.External || _wasOpen)) Restore?.Invoke();
         Rebuild();
         switch (end)
         {
             case SessionEnd.Failed: Ask($"{g.Title} ließ sich nicht starten", $"{error}\n\nPrüfe, ob {g.Store} noch installiert ist, und suche in den Einstellungen neu.", ("OK", () => { })); break;
-            case SessionEnd.NotDetected: Toast($"{g.Title} wurde nicht erkannt. Die Optimierung ist wieder aus."); break;
+            case SessionEnd.NotDetected when !Model.Session.External: Toast($"{g.Title} wurde nicht erkannt. Die Optimierung ist wieder aus."); break;
         }
     }
 

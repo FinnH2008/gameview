@@ -18,15 +18,20 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 - **Steam-Freunde**: sehen, wer online ist und was gespielt wird, Nachricht schreiben, dasselbe Spiel starten.
 - **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“.
 - **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Mit Vibration, die Tastensymbole passen sich an.
+- **DualSense**: adaptive Trigger in den Menüs und auf Wunsch je Spiel (Pedale, Abzug, Dauerfeuer, Bogen), Lichtleiste in der Farbe des Skins. Am besten per USB.
+- **Nicht installierte Steam-Spiele** stehen in der Bibliothek unter „Nicht installiert“ und lassen sich von dort installieren.
+- **Erkennt Spiele, die du woanders startest**, etwa direkt in Steam, solange Gameview läuft: mit Optimierung, Spielzeit und Schnellmenü.
+- **Updates** über GitHub-Releases, geprüft per SHA-256 und nur nach Rückfrage. Dafür muss das Repository öffentlich sein.
 - **Optimiert beim Spielen** und stellt danach alles zurück, auch nach einem Absturz.
 
 ## Was die Optimierung macht
 
 | Eingriff | Standard |
 |---|---|
-| Energieplan auf Höchstleistung | an |
-| Browser, Cloud-Speicher und Messenger auf niedrigere Priorität | an |
-| Spielprozess auf höhere Priorität | aus |
+| Energieplan auf Höchstleistung, ersatzweise Energiemodus „Beste Leistung“ | an |
+| Browser, Cloud-Speicher, Messenger und andere Launcher auf niedrigste Priorität und in den Effizienzmodus, auch wenn sie erst während des Spiels starten | an |
+| Spielprozess auf höhere Priorität | an |
+| Bildschirmschoner und Standby aufschieben, solange ein Spiel läuft | immer |
 | Ausgewählte Programme beim Spielstart schließen | keine ausgewählt |
 | Temporäre Dateien löschen, die älter als 7 Tage sind | nur auf Knopfdruck |
 
@@ -34,7 +39,7 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 
 ## Was ins Internet geht
 
-Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Beides lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
+Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Dazu kommt die Suche nach Updates bei GitHub. Alles lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
 
 ## Bedienung
 
@@ -46,7 +51,7 @@ Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-
 | Mehr | Y | △ | M |
 | Bereich wechseln | LB / RB | L1 / R1 | Q / E |
 | Filter in der Bibliothek | LT / RT | L2 / R2 | 1 / 2 |
-| Suche | View | Share | Strg+F |
+| Suche | Ansicht (360: Back) | Create (PS4: Share) | Strg+F |
 | Ausschalten-Menü | Menü | Options | P |
 | Gameview nach vorne holen | Home | PS | Strg+Alt+G |
 
@@ -63,6 +68,6 @@ dotnet test
 
 GitHub baut die `.exe` bei jedem Push: Actions › Windows-Build › Artifacts.
 
-Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--software` (bei Problemen mit dem Grafiktreiber).
+Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--software` (bei Problemen mit dem Grafiktreiber).
 
 Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern verbunden.

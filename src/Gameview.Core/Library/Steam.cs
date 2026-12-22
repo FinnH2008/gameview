@@ -70,7 +70,37 @@ public sealed class SteamScanner(IRegistry registry) : IStoreScanner
         };
     }
 
-    private static bool IsTool(string id, string name) =>
+    /// <summary>Alle Spiele, die Steam auf diesem PC kennt, mit Spielzeit. Auch nicht installierte.</summary>
+    public static Dictionary<uint, (long Seconds, DateTime? Last)> KnownApps(string root)
+    {
+        var result = new Dictionary<uint, (long, DateTime?)>();
+        // Für jedes Spiel in der Bibliothek liegen hier Bilder
+        var cache = Path.Combine(root, "appcache", "librarycache");
+        if (Directory.Exists(cache))
+            foreach (var entry in Directory.EnumerateFileSystemEntries(cache))
+                if (uint.TryParse(Path.GetFileName(entry).Split('_', '.')[0], out var id)) result[id] = default;
+        foreach (var (key, p) in ReadPlaytime(root))
+            if (uint.TryParse(key, out var id)) result[id] = (p.Item1 * 60, p.Item2 > 0 ? DateTimeOffset.FromUnixTimeSeconds(p.Item2).UtcDateTime : null);
+        return result;
+    }
+
+    /// <summary>Laufende Downloads in Prozent.</summary>
+    public static Dictionary<uint, int> Downloads(string root)
+    {
+        var result = new Dictionary<uint, int>();
+        foreach (var apps in Libraries(root).Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists))
+            foreach (var file in Directory.EnumerateFiles(apps, "appmanifest_*.acf"))
+            {
+                if (Safe.Try(() => Vdf.Parse(File.ReadAllText(file)))?["AppState"] is not { } app || !uint.TryParse(app.Text("appid"), out var id)) continue;
+                if (!int.TryParse(app.Text("StateFlags"), out var flags) || (flags & 4) != 0) continue;
+                long.TryParse(app.Text("BytesToDownload"), out var total);
+                long.TryParse(app.Text("BytesDownloaded"), out var done);
+                result[id] = total > 0 ? (int)Math.Clamp(100 * done / total, 0, 100) : 0;
+            }
+        return result;
+    }
+
+    internal static bool IsTool(string id, string name) =>
         id == "228980" || name.StartsWith("Proton ") || name.StartsWith("Steam Linux Runtime") || name == "Steamworks Common Redistributables";
 
     // Steam hat die Ablage mehrfach geändert: <id>_datei, <id>/datei und <id>/<hash>/datei.

@@ -79,6 +79,43 @@ public sealed partial class RealSystem : ISystem
 
     public bool SetPowerPlan(Guid plan) => OperatingSystem.IsWindows() && PowerSetActiveScheme(0, in plan) == 0;
 
+    // Beide Funktionen sind nicht offiziell dokumentiert. Fehlen sie, bleibt der Energiemodus, wie er ist.
+    public Guid? GetPowerMode()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try { return PowerGetActualOverlayScheme(out var mode) == 0 ? mode : null; }
+        catch (EntryPointNotFoundException) { return null; }
+    }
+
+    public bool SetPowerMode(Guid mode)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try { return PowerSetActiveOverlayScheme(mode) == 0; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
+    public bool Throttle(int pid, bool on)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 16299)) return false;
+        var handle = OpenProcess(0x0200, false, pid);
+        if (handle == 0) return false;
+        try
+        {
+            unsafe
+            {
+                // Version, betroffene Schalter, Zustand. Ohne Schalter entscheidet wieder Windows.
+                var power = stackalloc uint[3] { 1, on ? 1u : 0, on ? 1u : 0 };
+                var memory = on ? 2u : 5u; // niedrig oder normal
+                var ok = SetProcessInformation(handle, 4, power, 12);
+                SetProcessInformation(handle, 0, &memory, 4);
+                return ok;
+            }
+        }
+        finally { CloseHandle(handle); }
+    }
+
+    public void StayAwake() { if (OperatingSystem.IsWindows()) SetThreadExecutionState(1 | 2); }
+
     public void Launch(Game game)
     {
         var info = game.Launch == LaunchKind.StoreApp
@@ -99,6 +136,19 @@ public sealed partial class RealSystem : ISystem
     [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static unsafe partial bool QueryFullProcessImageName(nint process, uint flags, char* name, ref int size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool SetProcessInformation(nint process, int kind, void* data, uint size);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint SetThreadExecutionState(uint flags);
+
+    [LibraryImport("powrprof.dll")]
+    private static partial uint PowerGetActualOverlayScheme(out Guid mode);
+
+    [LibraryImport("powrprof.dll")]
+    private static partial uint PowerSetActiveOverlayScheme(Guid mode);
 
     [LibraryImport("powrprof.dll")]
     private static partial uint PowerGetActiveScheme(nint root, out nint plan);

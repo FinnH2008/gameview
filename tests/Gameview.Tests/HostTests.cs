@@ -20,14 +20,94 @@ public sealed class HostTests
         var o = new Optimizer(_s, _c);
         o.Sync(true); o.Sync(true);
         Assert.Equal(Optimizer.HighPerformance, _s.Plan);
-        Assert.Equal(ProcessPriorityClass.BelowNormal, _s.List[1].Priority);
+        Assert.Equal((ProcessPriorityClass.Idle, true), (_s.List[1].Priority, _s.List[1].Throttled));
         Assert.Equal(ProcessPriorityClass.Idle, _s.List[2].Priority);
         Assert.Equal(ProcessPriorityClass.Normal, _s.List[3].Priority);
         Assert.Equal(2, o.Actions.Count);
         o.Sync(false);
         Assert.Equal(plan, _s.Plan);
-        Assert.Equal(ProcessPriorityClass.Normal, _s.List[1].Priority);
+        Assert.Equal((ProcessPriorityClass.Normal, false), (_s.List[1].Priority, _s.List[1].Throttled));
         Assert.Null(_c.Data.Snapshot);
+    }
+
+    [Fact]
+    public void Notebook_ohne_Hoechstleistungsplan_nutzt_den_Energiemodus()
+    {
+        var mode = Guid.Empty;
+        (_s.HasHighPerformance, _s.Mode) = (false, mode);
+        var o = new Optimizer(_s, _c);
+        o.Sync(true);
+        Assert.Equal(Optimizer.BestPerformance, _s.Mode);
+        new Optimizer(_s, _c).Recover(); // auch nach einem Absturz
+        Assert.Equal(mode, _s.Mode);
+        Assert.Null(_c.Data.Snapshot);
+    }
+
+    [Fact]
+    public void Immer_bremst_nur_im_Spiel_stark_und_erfasst_neue_Programme()
+    {
+        _c.Update(c => c.BoostMode = BoostMode.Always);
+        _s.List[1] = new() { Name = "chrome" };
+        var o = new Optimizer(_s, _c);
+        o.Sync(false);
+        Assert.Equal((ProcessPriorityClass.BelowNormal, false), (_s.List[1].Priority, _s.List[1].Throttled));
+        o.Sync(true);
+        Assert.Equal((ProcessPriorityClass.Idle, true), (_s.List[1].Priority, _s.List[1].Throttled));
+        _s.List[2] = new() { Name = "chrome" };
+        o.CatchUp();
+        Assert.Equal((ProcessPriorityClass.Idle, true), (_s.List[2].Priority, _s.List[2].Throttled));
+        Assert.Contains("2 Hintergrundprozesse gedrosselt", o.Actions);
+        o.Sync(false);
+        Assert.All([_s.List[1], _s.List[2]], p => Assert.Equal((ProcessPriorityClass.BelowNormal, false), (p.Priority, p.Throttled)));
+        o.Stop();
+        Assert.All([_s.List[1], _s.List[2]], p => Assert.Equal(ProcessPriorityClass.Normal, p.Priority));
+    }
+
+    [Fact]
+    public async Task Aussen_gestartetes_Spiel_wird_begleitet_ohne_es_zu_starten()
+    {
+        Game[] games = [G];
+        var watcher = new GameWatcher(_s, _c);
+        _s.List[1] = new() { Name = "crash", Path = @"C:\Spiele\Eins\UnityCrashHandler64.exe" };
+        _s.List[2] = new() { Name = "fremd", Path = @"C:\Spiele\Einsteiger\x.exe" };
+        Assert.Null(watcher.Check(games));
+        _s.List[7] = new() { Name = "spiel", Path = @"C:\Spiele\Eins\spiel.exe" };
+        Assert.Same(G, watcher.Check(games));
+
+        _s.OnLaunch = _ => Assert.Fail("darf nicht gestartet werden");
+        var o = new Optimizer(_s, _c); var session = Session(o);
+        SessionEnd? end = null; var boosted = false;
+        session.Changed += () => boosted |= session.Phase == SessionPhase.Running && session.External && o.Active;
+        session.Ended += (_, e, _) => end = e;
+        _s.List.Remove(1);
+        var run = session.Attach(G);
+        await Task.Delay(60);
+        lock (_s.List) _s.List.Remove(7);
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(boosted);
+        Assert.Equal(SessionEnd.Finished, end);
+        Assert.Equal(ProcessPriorityClass.Normal, _s.List[2].Priority);
+    }
+
+    [Fact]
+    public void Erkennung_laesst_sich_abschalten_und_uebergehen()
+    {
+        Game[] games = [G];
+        _s.List[7] = new() { Name = "spiel", Path = @"C:\Spiele\Eins\spiel.exe" };
+        _c.Update(c => c.DetectGames = false);
+        Assert.Null(new GameWatcher(_s, _c).Check(games));
+        _c.Update(c => { c.DetectGames = true; c.NoDetect.Add("g"); });
+        Assert.Null(new GameWatcher(_s, _c).Check(games));
+        _c.Update(c => c.NoDetect.Clear());
+        var watcher = new GameWatcher(_s, _c);
+        watcher.Skip();
+        Assert.Null(watcher.Check(games));
+        Assert.Null(watcher.Check([G])); // auch nach einem neuen Suchlauf
+        _s.List[8] = new() { Name = "spiel", Path = @"C:\Spiele\Eins\spiel.exe" };
+        Assert.Same(G, watcher.Check(games));
+        var shared = new Game { Id = "m", Store = "Eigene", Title = "M", Launch = LaunchKind.Exe, LaunchTarget = "", Folders = [@"C:\Users\a\Downloads"] };
+        _s.List[9] = new() { Name = "x", Path = @"C:\Users\a\Downloads\x.exe" };
+        Assert.Null(new GameWatcher(_s, _c).Check([shared]));
     }
 
     [Fact]

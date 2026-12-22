@@ -6,6 +6,10 @@ namespace Gameview.Core;
 [JsonConverter(typeof(JsonStringEnumConverter<BoostMode>))]
 public enum BoostMode { Off, WhilePlaying, Always }
 
+/// <summary>Fester Effekt für die adaptiven Trigger der DualSense.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TriggerMode>))]
+public enum TriggerMode { Off, Click, Pedals, Pistol, MachineGun, Bow }
+
 public sealed class GameStats
 {
     public DateTime? LastPlayed { get; set; }
@@ -35,6 +39,8 @@ public sealed class GameFolder
 public sealed class BoostSnapshot
 {
     public Guid? PowerPlan { get; set; }
+    /// <summary>Energiemodus (Regler in den Windows-Einstellungen).</summary>
+    public Guid? PowerMode { get; set; }
     public List<ChangedProcess> Processes { get; set; } = [];
 }
 
@@ -44,6 +50,8 @@ public sealed class ChangedProcess
     public string Name { get; set; } = "";
     public DateTime Started { get; set; }
     public System.Diagnostics.ProcessPriorityClass Original { get; set; }
+    /// <summary>Zusätzlich in den Effizienzmodus versetzt.</summary>
+    public bool Throttled { get; set; }
 }
 
 public sealed class Config
@@ -72,11 +80,21 @@ public sealed class Config
     public BoostMode BoostMode { get; set; } = BoostMode.WhilePlaying;
     public bool BoostPowerPlan { get; set; } = true;
     public bool BoostBackground { get; set; } = true;
-    public bool BoostGamePriority { get; set; }
+    /// <summary>Hintergrundprogramme in den Effizienzmodus statt nur auf niedrigere Priorität.</summary>
+    public bool BoostStrong { get; set; } = true;
+    public bool BoostGameFirst { get; set; } = true;
     public List<string> CloseApps { get; set; } = [];
 
     public HashSet<string> Favorites { get; set; } = [];
     public HashSet<string> Hidden { get; set; } = [];
+    /// <summary>Spiele erkennen, die außerhalb von Gameview gestartet wurden.</summary>
+    public bool DetectGames { get; set; } = true;
+    /// <summary>Ausnahmen davon.</summary>
+    public HashSet<string> NoDetect { get; set; } = [];
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Adaptive Trigger der DualSense in den Menüs.</summary>
+    public bool MenuTriggers { get; set; } = true;
+    public Dictionary<string, TriggerMode> GameTriggers { get; set; } = [];
     public Dictionary<string, GameStats> Stats { get; set; } = [];
     public List<ManualGame> ManualGames { get; set; } = [];
     public Dictionary<string, CustomArt> Art { get; set; } = [];

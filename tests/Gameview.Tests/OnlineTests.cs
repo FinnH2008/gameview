@@ -149,4 +149,75 @@ public sealed class OnlineTests : IDisposable
         Assert.Equal(FriendState.Online, f.List[1].State); // alter Stand bleibt
         Assert.Equal(FriendsResult.NoSteam, await new SteamFriends(null).Refresh());
     }
+
+    // ---- Nicht installierte Steam-Spiele ----
+
+    [Fact]
+    public async Task Steam_Bibliothek_zeigt_nur_echte_nicht_installierte_Spiele()
+    {
+        _t.File("steam/userdata/1/config/localconfig.vdf", """" "UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" { "10" { "Playtime" "120" "LastPlayed" "1700000000" } "20" { "Playtime" "5" } } } } } }"""");
+        _t.File("steam/appcache/librarycache/30/abc/library_600x900.jpg");
+        _t.File("steam/appcache/librarycache/40_library_hero.jpg");
+        var calls = 0; var online = false;
+        Task<string?> Fetch(string url)
+        {
+            calls++;
+            return Task.FromResult<string?>(!online ? null : """{"response":{"store_items":[{"id":10,"success":1,"type":0,"name":"Zehn"},{"id":20,"success":1,"type":0,"name":"Zwanzig"},{"id":30,"success":1,"type":11,"name":"Dreißig Soundtrack"},{"id":40,"success":15,"name":""}]}}""");
+        }
+        var file = Path.Combine(_t.Root, "bib.json");
+        var root = Path.Combine(_t.Root, "steam");
+        Assert.Empty(await new SteamLibrary(root, file, Fetch).NotInstalled([], true)); // offline: nichts merken
+        online = true;
+        var game = Assert.Single(await new SteamLibrary(root, file, Fetch).NotInstalled([G("steam:20", "Zwanzig")], true));
+        Assert.Equal(("steam:10", "Zehn", "steam://install/10", 7200L, false), (game.Id, game.Title, game.LaunchTarget, game.PlaySeconds, game.Installed));
+        var before = calls;
+        Assert.Equal(2, (await new SteamLibrary(root, file, Fetch).NotInstalled([], true)).Count);
+        Assert.Equal(before, calls); // gemerkt
+        Assert.Empty(await new SteamLibrary(null, null, Fetch).NotInstalled([], true));
+    }
+
+    [Fact]
+    public void Steam_Downloads_mit_Fortschritt()
+    {
+        _t.File("steam/steamapps/appmanifest_10.acf", """" "AppState" { "appid" "10" "StateFlags" "1026" "BytesToDownload" "200" "BytesDownloaded" "50" }"""");
+        _t.File("steam/steamapps/appmanifest_20.acf", """" "AppState" { "appid" "20" "StateFlags" "4" }"""");
+        Assert.Equal([KeyValuePair.Create(10u, 25)], Gameview.Core.Library.SteamScanner.Downloads(Path.Combine(_t.Root, "steam")));
+    }
+
+    // ---- Updates ----
+
+    private static string Release(string tag, string hash, string name = "Gameview.exe", string host = "https://github.com/FinnH2008/gameview/releases/download/x/Gameview.exe") =>
+        $$$"""{"tag_name":"{{{tag}}}","body":"Neu","assets":[{"name":"{{{name}}}","browser_download_url":"{{{host}}}","digest":"sha256:{{{hash}}}"}]}""";
+
+    [Fact]
+    public void Update_nur_bei_neuerer_Version_mit_Pruefsumme_aus_dem_eigenen_Repository()
+    {
+        var now = new Version(0, 2, 0, 0);
+        Assert.Equal(new Version(0, 3, 0), Updater.Read(Release("v0.3.0", "aa"), now)!.Version);
+        Assert.Null(Updater.Read(Release("v0.2.0", "aa"), now));
+        Assert.Null(Updater.Read(Release("v0.1.9", "aa"), now));
+        Assert.Null(Updater.Read(Release("v0.3.0", "aa", "anderes.exe"), now));
+        Assert.Null(Updater.Read(Release("v0.3.0", "aa", host: "https://boese.example/Gameview.exe"), now));
+        Assert.Null(Updater.Read("""{"tag_name":"v0.3.0","assets":[{"name":"Gameview.exe","browser_download_url":"https://github.com/FinnH2008/gameview/x"}]}""", now));
+        Assert.Null(Updater.Read("kaputt", now));
+    }
+
+    [Fact]
+    public async Task Update_tauscht_die_Datei_und_laesst_sie_bei_falscher_Pruefsumme_in_Ruhe()
+    {
+        var exe = _t.File("app/Gameview.exe", "alt");
+        var bytes = "neu"u8.ToArray();
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        var updater = new Updater(exe, new Version(0, 2, 0), _ => Task.FromResult<string?>(Release("v0.3.0", hash)));
+        var (reached, update) = await updater.Check();
+        Assert.True(reached);
+        Task<Stream> Open(string _) => Task.FromResult<Stream>(new MemoryStream(bytes));
+        await Assert.ThrowsAsync<IOException>(() => updater.Install(update! with { Sha256 = "00" }, Open));
+        Assert.Equal("alt", File.ReadAllText(exe));
+        await updater.Install(update!, Open);
+        Assert.Equal("neu", File.ReadAllText(exe));
+        updater.CleanUp();
+        Assert.Equal([exe], Directory.GetFiles(Path.GetDirectoryName(exe)!));
+        Assert.Equal((false, null), await new Updater(exe, new Version(0, 2), _ => Task.FromResult<string?>(null)).Check());
+    }
 }

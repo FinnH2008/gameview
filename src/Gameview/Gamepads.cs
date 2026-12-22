@@ -1,3 +1,4 @@
+using Gameview.Core;
 using SDL;
 using static SDL.SDL3;
 
@@ -11,6 +12,10 @@ public sealed unsafe class Gamepads : IDisposable
         public SDL_Gamepad* Handle;
         public string Name = "";
         public GlyphSet Kind;
+        public bool DualSense;
+        public (byte, byte, byte)? Light;
+        public TriggerMode? Triggers;
+        public long TriggersAt;
         public HashSet<PadAction> Held = [];
         public PadAction? Repeat;
         public long RepeatAt;
@@ -24,6 +29,11 @@ public sealed unsafe class Gamepads : IDisposable
     private long _nextScan;
     private Pad? _recent;
     public bool Ready => _ready;
+    /// <summary>Farbe der Lichtleiste und gewünschter Trigger-Effekt. Beide werden beim nächsten Abfragen übernommen.</summary>
+    public (byte R, byte G, byte B) Light { get; set; }
+    public TriggerMode Triggers { get; set; }
+    /// <summary>Effekt auffrischen, weil Spiele ihn überschreiben können.</summary>
+    public bool HoldTriggers { get; set; }
 
     public event Action<PadAction>? Pressed;
     public event Action<string, bool>? Connection;
@@ -46,7 +56,16 @@ public sealed unsafe class Gamepads : IDisposable
         SDL_UpdateGamepads();
         var now = Environment.TickCount64;
         if (now >= _nextScan) { _nextScan = now + 1000; Scan(); }
-        foreach (var pad in _pads.Values.ToArray()) Read(pad, accept, now);
+        foreach (var pad in _pads.Values.ToArray()) { Dress(pad, now); Read(pad, accept, now); }
+    }
+
+    private void Dress(Pad pad, long now)
+    {
+        if (pad.Light != Light && !HoldTriggers) { pad.Light = Light; SDL_SetGamepadLED(pad.Handle, Light.R, Light.G, Light.B); }
+        if (!pad.DualSense || pad.Triggers == Triggers && !(HoldTriggers && Triggers != TriggerMode.Off && now - pad.TriggersAt > 3000)) return;
+        (pad.Triggers, pad.TriggersAt) = (Triggers, now);
+        var report = Gameview.Triggers.Report(Triggers);
+        fixed (byte* data = report) SDL_SendGamepadEffect(pad.Handle, (nint)data, report.Length);
     }
 
     private void Scan()
@@ -68,7 +87,8 @@ public sealed unsafe class Gamepads : IDisposable
         {
             var handle = SDL_OpenGamepad(id);
             if (handle is null) continue;
-            var pad = new Pad { Handle = handle, Name = SDL_GetGamepadName(handle) ?? "Controller", Kind = KindOf(SDL_GetGamepadType(handle)) };
+            var type = SDL_GetGamepadType(handle);
+            var pad = new Pad { DualSense = type == SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5, Handle = handle, Name = SDL_GetGamepadName(handle) ?? "Controller", Kind = KindOf(type) };
             pad.Held = State(pad); // schon gedrückte Tasten nicht als neuen Druck werten
             _pads[id] = pad;
             Active ??= pad.Kind;
@@ -83,6 +103,7 @@ public sealed unsafe class Gamepads : IDisposable
         if (_recent is not { } pad || !_pads.ContainsValue(pad)) return;
         var s = (ushort)(Math.Clamp(strength, 0, 1) * ushort.MaxValue);
         SDL_RumbleGamepad(pad.Handle, s, s, (uint)ms);
+        if (strength >= 0.5) SDL_RumbleGamepadTriggers(pad.Handle, s, s, (uint)ms); // Impulstrigger der Xbox-Controller
     }
 
     /// <summary>Akkustand in Prozent, null bei Kabel oder ohne Angabe.</summary>
@@ -96,7 +117,9 @@ public sealed unsafe class Gamepads : IDisposable
 
     private static GlyphSet KindOf(SDL_GamepadType type) => type switch
     {
-        SDL_GamepadType.SDL_GAMEPAD_TYPE_PS3 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS4 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5 => GlyphSet.PlayStation,
+        SDL_GamepadType.SDL_GAMEPAD_TYPE_PS5 => GlyphSet.PlayStation,
+        SDL_GamepadType.SDL_GAMEPAD_TYPE_PS3 or SDL_GamepadType.SDL_GAMEPAD_TYPE_PS4 => GlyphSet.Ps4,
+        SDL_GamepadType.SDL_GAMEPAD_TYPE_XBOX360 => GlyphSet.Xbox360,
         SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR
             or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT or SDL_GamepadType.SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT => GlyphSet.Switch,
         _ => GlyphSet.Xbox
@@ -152,7 +175,8 @@ public sealed unsafe class Gamepads : IDisposable
     public void Dispose()
     {
         if (!_ready) return;
-        foreach (var pad in _pads.Values) SDL_CloseGamepad(pad.Handle);
+        (Triggers, HoldTriggers) = (TriggerMode.Off, false); // Trigger nicht schwergängig zurücklassen
+        foreach (var pad in _pads.Values) { Dress(pad, 0); SDL_CloseGamepad(pad.Handle); }
         _pads.Clear();
         SDL_Quit();
     }

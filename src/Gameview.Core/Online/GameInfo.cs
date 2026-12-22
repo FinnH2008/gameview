@@ -142,11 +142,27 @@ public sealed partial class GameInfoService
 
     internal static (string? Cover, string? Hero) ReadAssets(string? json) => Read(json, root =>
     {
-        var a = root.GetProperty("response").GetProperty("store_items")[0].GetProperty("assets");
+        return ItemAssets(root.GetProperty("response").GetProperty("store_items")[0]);
+    });
+
+    private static (string? Cover, string? Hero) ItemAssets(JsonElement item)
+    {
+        if (!item.TryGetProperty("assets", out var a)) return default;
         var format = Text(a, "asset_url_format")!;
         string? Url(string name) => Text(a, name) is { Length: > 0 } f ? "https://shared.akamai.steamstatic.com/store_item_assets/" + format.Replace("${FILENAME}", f) : null;
         return (Url("library_capsule"), Url("library_hero"));
-    });
+    }
+
+    /// <summary>Alle echten Spiele aus einer Sammelabfrage, ohne Soundtracks, Demos und Werkzeuge.</summary>
+    internal static List<OwnedGame>? ReadItems(string? json) => Read(json, root =>
+        root.GetProperty("response").GetProperty("store_items").EnumerateArray()
+            .Where(i => i.TryGetProperty("success", out var ok) && ok.GetInt32() == 1 && i.TryGetProperty("type", out var t) && t.GetInt32() == 0 && Text(i, "name") is { Length: > 0 })
+            .Select(i =>
+            {
+                var (cover, hero) = ItemAssets(i);
+                var text = i.TryGetProperty("basic_info", out var info) ? Text(info, "short_description") : null;
+                return new OwnedGame { Id = i.GetProperty("id").GetUInt32(), Title = Text(i, "name")!, Cover = cover, Hero = hero, Description = WebUtility.HtmlDecode(text) };
+            }).ToList());
 
     internal static (string? Text, string? Screenshot) ReadDetails(string? json, uint id) => Read(json, root =>
     {

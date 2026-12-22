@@ -4,7 +4,8 @@ namespace Gameview;
 
 public enum HomeLayout { Rows, Dashboard, Spotlight, Strip, Center }
 public enum HeaderStyle { Text, Xbox, Ps5, Ps4, Switch }
-public enum GlyphSet { Xbox, PlayStation, Switch, Keyboard }
+/// <summary>PlayStation = DualSense, Ps4 = DualShock 4 (dort heißt Create noch Share), Xbox360 mit Back und Start.</summary>
+public enum GlyphSet { Xbox, Xbox360, PlayStation, Ps4, Switch, Keyboard }
 
 /// <summary>Farben, Formen und Startseiten-Aufbau eines Looks. Eigene Gestaltung, keine Marken oder Logos der Hersteller.</summary>
 public sealed record Skin

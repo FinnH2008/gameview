@@ -91,6 +91,17 @@ internal static class SelfTest
             optimizer.Sync(false);
             Check("Energieplan wiederhergestellt", system.GetPowerPlan() == plan, system.GetPowerPlan());
 
+            if (OperatingSystem.IsWindows())
+            {
+                // Eigener Energiemodus und Effizienzmodus eines Testprozesses: setzen und zurücknehmen
+                var mode = system.GetPowerMode();
+                log.Add($"INFO   Energiemodus {mode}, umschaltbar: {mode is { } m && system.SetPowerMode(Optimizer.BestPerformance) && system.SetPowerMode(m)}");
+                using var helper = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true })!;
+                log.Add($"INFO   Effizienzmodus an {system.Throttle(helper.Id, true)}, aus {system.Throttle(helper.Id, false)}");
+                Check("Priorität", system.SetPriority(helper.Id, ProcessPriorityClass.Idle) && system.GetPriority(helper.Id) == ProcessPriorityClass.Idle);
+                system.StayAwake();
+                helper.Kill();
+            }
             using (var pads = new Gamepads()) { pads.Poll(true); Check("SDL geladen", pads.Ready); }
 
             CheckMusic(Check);

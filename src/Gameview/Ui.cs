@@ -67,6 +67,7 @@ public static class Ui
         ["folder"] = "M3.5 6 H9.5 L11.5 8.5 H20.5 V18.5 H3.5 Z",
         ["friends"] = "M9 4.5 A3.5 3.5 0 1 0 9 11.5 A3.5 3.5 0 1 0 9 4.5 M2.5 19.5 C2.5 15.5 5.5 14 9 14 C12.5 14 15.5 15.5 15.5 19.5 M16 5 A3.2 3.2 0 0 1 16 11 M18 14.3 C20.3 15 21.5 16.7 21.5 19.5",
         ["music"] = "M9 17.5 V5 L19.5 3 V15.5 M6.5 15 A2.5 2.5 0 1 0 6.5 20 A2.5 2.5 0 1 0 6.5 15 M17 13 A2.5 2.5 0 1 0 17 18 A2.5 2.5 0 1 0 17 13",
+        ["download"] = "M12 4 V14.5 M7.5 10.5 L12 15 L16.5 10.5 M5 19.5 H19",
         ["info"] = "M12 3.5 A8.5 8.5 0 1 0 12 20.5 A8.5 8.5 0 1 0 12 3.5 M12 11 V16 M12 7.8 V7.9",
         ["pad"] = "M7.5 7 H16.5 C20 7 21.5 12 21.5 15.5 C21.5 18.5 18.5 18.5 16.5 15 H7.5 C5.5 18.5 2.5 18.5 2.5 15.5 C2.5 12 4 7 7.5 7 Z M8 9.5 V12.5 M6.5 11 H9.5 M15.5 11 H15.6",
         ["grid"] = "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z"
@@ -153,14 +154,50 @@ public static class Ui
         };
     }
 
+    /// <summary>Aufdruck der kleinen Tasten in der Mitte: Create und Options, Ansicht und Menü.</summary>
+    private static string? Symbol(PadAction action, GlyphSet set) => (set, action) switch
+    {
+        (GlyphSet.PlayStation, PadAction.Search) => "M12 17 V7 M6 16 L3.5 8 M18 16 L20.5 8",
+        (GlyphSet.PlayStation, PadAction.System) => "M5 7 H19 M5 12 H19 M5 17 H19",
+        (GlyphSet.Xbox, PadAction.Search) => "M4 5 H15 V14 H4 Z M9 14 V19 H20 V10 H15",
+        (GlyphSet.Xbox, PadAction.System) => "M5 7 H19 M5 12 H19 M5 17 H19",
+        _ => null
+    };
+
+    /// <summary>Name der Taste auf dem jeweiligen Gerät.</summary>
+    internal static string GlyphText(PadAction action, GlyphSet set) => set switch
+    {
+        GlyphSet.Keyboard => action switch
+        {
+            PadAction.Confirm => "Enter", PadAction.Back => "Esc", PadAction.Favorite => "F", PadAction.Menu => "M", PadAction.PrevTab => "Q", PadAction.NextTab => "E",
+            PadAction.PrevFilter => "1", PadAction.NextFilter => "2", PadAction.Search => "Strg+F", _ => "P"
+        },
+        GlyphSet.PlayStation or GlyphSet.Ps4 => action switch
+        {
+            PadAction.Confirm => "✕", PadAction.Back => "○", PadAction.Favorite => "□", PadAction.Menu => "△", PadAction.PrevTab => "L1", PadAction.NextTab => "R1",
+            PadAction.PrevFilter => "L2", PadAction.NextFilter => "R2", PadAction.Search => set == GlyphSet.Ps4 ? "SHARE" : "Create", _ => set == GlyphSet.Ps4 ? "OPTIONS" : "Options"
+        },
+        GlyphSet.Switch => action switch
+        {
+            PadAction.Confirm => "A", PadAction.Back => "B", PadAction.Favorite => "Y", PadAction.Menu => "X", PadAction.PrevTab => "L", PadAction.NextTab => "R",
+            PadAction.PrevFilter => "ZL", PadAction.NextFilter => "ZR", PadAction.Search => "−", _ => "+"
+        },
+        _ => action switch
+        {
+            PadAction.Confirm => "A", PadAction.Back => "B", PadAction.Favorite => "X", PadAction.Menu => "Y", PadAction.PrevTab => "LB", PadAction.NextTab => "RB",
+            PadAction.PrevFilter => "LT", PadAction.NextFilter => "RT", PadAction.Search => set == GlyphSet.Xbox360 ? "BACK" : "Ansicht", _ => set == GlyphSet.Xbox360 ? "START" : "Menü"
+        }
+    };
+
     /// <summary>Taste als Zeichen, passend zum benutzten Controller.</summary>
     public static Control Glyph(PadAction action, GlyphSet set, Skin skin)
     {
         var fg = skin.Text;
-        if (set == GlyphSet.PlayStation && action is (PadAction.Confirm or PadAction.Back or PadAction.Favorite or PadAction.Menu))
+        if ((set is GlyphSet.PlayStation or GlyphSet.Ps4) && action is (PadAction.Confirm or PadAction.Back or PadAction.Favorite or PadAction.Menu))
         {
             var (data, color) = action switch
             {
+                // Auf der DualSense sind die Zeichen einfarbig
                 PadAction.Confirm => ("M8 8 L16 16 M16 8 L8 16", "#7FA8F0"),
                 PadAction.Back => ("M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7", "#F0716F"),
                 PadAction.Favorite => ("M7.5 7.5 H16.5 V16.5 H7.5 Z", "#E58CC4"),
@@ -173,36 +210,29 @@ public static class Ui
                     Width = 24, Height = 24, Children =
                     {
                         new Ellipse { Width = 24, Height = 24, Fill = Brush(Color.Parse("#1A1D26")) },
-                        new Path { Data = Geometry.Parse(data), Stroke = Brush(Color.Parse(color)), StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round }
+                        new Path { Data = Geometry.Parse(data), Stroke = Brush(set == GlyphSet.PlayStation ? Color.Parse("#E8EAF2") : Color.Parse(color)), StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round }
                     }
                 }
             };
         }
-        var text = (set, action) switch
-        {
-            (GlyphSet.Keyboard, PadAction.Confirm) => "Enter", (GlyphSet.Keyboard, PadAction.Back) => "Esc",
-            (GlyphSet.Keyboard, PadAction.Favorite) => "F", (GlyphSet.Keyboard, PadAction.Menu) => "M",
-            (GlyphSet.Keyboard, PadAction.PrevTab) => "Q", (GlyphSet.Keyboard, PadAction.NextTab) => "E",
-            (GlyphSet.Keyboard, PadAction.PrevFilter) => "1", (GlyphSet.Keyboard, PadAction.NextFilter) => "2",
-            (GlyphSet.Keyboard, PadAction.Search) => "Strg+F", (GlyphSet.Keyboard, _) => "P",
-            (GlyphSet.PlayStation, PadAction.PrevTab) => "L1", (GlyphSet.PlayStation, PadAction.NextTab) => "R1",
-            (GlyphSet.PlayStation, PadAction.PrevFilter) => "L2", (GlyphSet.PlayStation, PadAction.NextFilter) => "R2",
-            (GlyphSet.PlayStation, PadAction.Search) => "Share", (GlyphSet.PlayStation, _) => "Options",
-            (_, PadAction.Confirm) => "A", (_, PadAction.Back) => "B",
-            (GlyphSet.Switch, PadAction.Favorite) => "Y", (GlyphSet.Switch, PadAction.Menu) => "X",
-            (_, PadAction.Favorite) => "X", (_, PadAction.Menu) => "Y",
-            (GlyphSet.Switch, PadAction.PrevTab) => "L", (GlyphSet.Switch, PadAction.NextTab) => "R",
-            (GlyphSet.Switch, PadAction.PrevFilter) => "ZL", (GlyphSet.Switch, PadAction.NextFilter) => "ZR",
-            (GlyphSet.Switch, PadAction.Search) => "−", (GlyphSet.Switch, _) => "+",
-            (_, PadAction.PrevTab) => "LB", (_, PadAction.NextTab) => "RB",
-            (_, PadAction.PrevFilter) => "LT", (_, PadAction.NextFilter) => "RT",
-            (_, PadAction.Search) => "View", _ => "Menü"
-        };
+        if (Symbol(action, set) is { } symbol)
+            return new Border
+            {
+                Height = 36, Width = 44, CornerRadius = new CornerRadius(set is GlyphSet.PlayStation or GlyphSet.Ps4 ? 8 : 18), Background = Brush(skin.Light ? Color.Parse("#3A3A3A") : Color.Parse("#3B403D")),
+                VerticalAlignment = VerticalAlignment.Center, Child = new Viewbox
+                {
+                    Width = 24, Height = 24, Child = new Canvas
+                    {
+                        Width = 24, Height = 24, Children = { new Path { Data = Geometry.Parse(symbol), Stroke = Brushes.White, StrokeThickness = 2.2, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round } }
+                    }
+                }
+            };
+        var text = GlyphText(action, set);
         var round = text.Length == 1 && set != GlyphSet.Keyboard;
         var fill = (set, action) switch
         {
-            (GlyphSet.Xbox, PadAction.Confirm) => Color.Parse("#2E8B2E"), (GlyphSet.Xbox, PadAction.Back) => Color.Parse("#C23B34"),
-            (GlyphSet.Xbox, PadAction.Favorite) => Color.Parse("#2F6FC4"), (GlyphSet.Xbox, PadAction.Menu) => Color.Parse("#B98900"),
+            (GlyphSet.Xbox or GlyphSet.Xbox360, PadAction.Confirm) => Color.Parse("#2E8B2E"), (GlyphSet.Xbox or GlyphSet.Xbox360, PadAction.Back) => Color.Parse("#C23B34"),
+            (GlyphSet.Xbox or GlyphSet.Xbox360, PadAction.Favorite) => Color.Parse("#2F6FC4"), (GlyphSet.Xbox or GlyphSet.Xbox360, PadAction.Menu) => Color.Parse("#B98900"),
             _ => skin.Light ? Color.Parse("#3A3A3A") : Color.Parse("#3B403D")
         };
         var label = Text(text, 18, Colors.White, FontWeight.Bold);

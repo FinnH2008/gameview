@@ -16,6 +16,13 @@ public interface ISystem
     bool SetPriority(int pid, ProcessPriorityClass priority);
     Guid? GetPowerPlan();
     bool SetPowerPlan(Guid plan);
+    /// <summary>Energiemodus, den Windows zusätzlich zum Plan kennt. Viele Notebooks haben nur diesen.</summary>
+    Guid? GetPowerMode();
+    bool SetPowerMode(Guid mode);
+    /// <summary>Effizienzmodus: sparsame Kerne, niedriger Takt, Speicher wird zuerst ausgelagert.</summary>
+    bool Throttle(int pid, bool on);
+    /// <summary>Bildschirmschoner und Standby aufschieben. Windows zählt Controller nicht als Eingabe.</summary>
+    void StayAwake();
     /// <summary>Bittet das Programm, sich zu schließen (wie ein Klick auf X).</summary>
     bool RequestClose(int pid);
     void Kill(int pid);

@@ -26,6 +26,7 @@ public abstract class Page(MainView view)
     protected bool HandleGame(PadAction action, Game? game)
     {
         if (game is null) return false;
+        if (action == PadAction.Favorite && !game.Installed) return true;
         if (action == PadAction.Favorite) { View.ToggleFavorite(game); return true; }
         if (action == PadAction.Menu) { View.ShowGameMenu(game); return true; }
         return false;
@@ -237,6 +238,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
 {
     private const double TileW = 200, TileH = 300, Gap = 12;
     private const int Columns = 8;
+    private const string Absent = "Nicht installiert";
     private const string FolderKey = "Ordner: "; // unterscheidet Ordner von Launchern mit demselben Namen
     private string _filter = "Alle";
     private bool _byTitle = true;
@@ -249,18 +251,19 @@ public sealed class LibraryPage(MainView view) : Page(view)
         if (Model.Visible.Any(g => g.Favorite)) list.Add("Favoriten");
         list.AddRange(Model.Config.Folders.Select(f => FolderKey + f.Name));
         list.AddRange(Model.Visible.Select(g => g.Store).Distinct().Order());
+        if (Model.NotInstalled.Count > 0) list.Add(Absent);
         if (Model.Games.Any(g => g.Hidden)) list.Add("Ausgeblendet");
         return list;
     }
 
     public override Control Build()
     {
-        if (Model.Games.Count == 0) return Empty("Deine Bibliothek ist leer", "Installiere ein Spiel in einem deiner Launcher oder füge eine .exe selbst hinzu.");
+        if (Model.Games.Count == 0 && Model.NotInstalled.Count == 0) return Empty("Deine Bibliothek ist leer", "Installiere ein Spiel in einem deiner Launcher oder füge eine .exe selbst hinzu.");
         var filters = Filters();
         if (!filters.Contains(_filter)) _filter = "Alle";
 
         var chips = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
-        foreach (var f in filters) chips.Children.Add(Chip(f.StartsWith(FolderKey) ? f[FolderKey.Length..] : f, f == _filter, () => { _filter = f; View.Rebuild("f:" + f); }, f, f.StartsWith(FolderKey) ? "folder" : null));
+        foreach (var f in filters) chips.Children.Add(Chip(f.StartsWith(FolderKey) ? f[FolderKey.Length..] : f, f == _filter, () => { _filter = f; View.Rebuild("f:" + f); }, f, f.StartsWith(FolderKey) ? "folder" : f == Absent ? "download" : null));
         var folder = _filter.StartsWith(FolderKey) ? Model.Folder(_filter[FolderKey.Length..]) : null;
         var tools = Ui.Row(10,
             Chip(_byTitle ? "A bis Z" : "Zuletzt gespielt", false, () => { _byTitle = !_byTitle; View.Rebuild("f:sort"); }, "sort"));
@@ -273,7 +276,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _info.Margin = new Thickness(108, 16, 100, 8);
         Grid.SetRow(_info, 1);
 
-        var games = Model.Games
+        var games = _filter == Absent ? Model.NotInstalled : Model.Games
             .Where(g => _filter == "Ausgeblendet" ? g.Hidden : !g.Hidden)
             .Where(g => _filter is "Alle" or "Ausgeblendet" || (folder is not null ? folder.Games.Contains(g.Id) : _filter == "Favoriten" ? g.Favorite : g.Store == _filter));
         games = _byTitle ? games.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase) : games.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue);
@@ -281,7 +284,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _tiles = games.Select(g => new GameTile(Skin, g, TileW, TileH, true)
         {
             Key = g.Id, Confirm = () => View.Launch(g),
-            OnFocus = () => { _info.Text = $"{g.Title}   ·   {g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}"; View.Music?.Want(g); }
+            OnFocus = () => { _info.Text = $"{g.Title}   ·   {g.Store}   ·   {(g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))}"; View.Music?.Want(g); }
         }).ToList();
         var grid = new WrapPanel { ItemSpacing = Gap, LineSpacing = Gap, Width = Columns * (TileW + Gap) - Gap, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(100, 14, 0, 60) };
         grid.Children.AddRange(_tiles);
@@ -337,7 +340,9 @@ public sealed class LibraryPage(MainView view) : Page(view)
     }
 
     public override IEnumerable<(PadAction, string)> Hints() =>
-        [(PadAction.Confirm, "Starten"), (PadAction.Favorite, "Favorit"), (PadAction.Menu, "Mehr"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Filter"), (PadAction.Search, "Suche")];
+        _filter == Absent
+            ? [(PadAction.Confirm, "Installieren"), (PadAction.Menu, "Mehr"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Filter"), (PadAction.Search, "Suche")]
+            : [(PadAction.Confirm, "Starten"), (PadAction.Favorite, "Favorit"), (PadAction.Menu, "Mehr"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Filter"), (PadAction.Search, "Suche")];
 }
 
 public sealed class PerformancePage(MainView view) : Page(view)
@@ -374,9 +379,11 @@ public sealed class PerformancePage(MainView view) : Page(view)
             Heading("Optimierung"),
             Ui.Setting(Skin, "Wann optimieren", "", () => Model.Config.BoostMode switch { BoostMode.Off => "Nie", BoostMode.Always => "Immer, solange Gameview läuft", _ => "Beim Spielen" },
                 Toggle(c => c.BoostMode = (BoostMode)(((int)c.BoostMode + 1) % 3))),
-            Ui.Setting(Skin, "Energieplan Höchstleistung", "Mehr Takt, höherer Stromverbrauch. Nicht jedes Notebook bietet diesen Plan an.", () => Model.Config.BoostPowerPlan, Toggle(c => c.BoostPowerPlan ^= true)),
-            Ui.Setting(Skin, "Hintergrundprogramme drosseln", "Browser, Cloud-Speicher und Messenger geben dem Spiel den Vortritt.", () => Model.Config.BoostBackground, Toggle(c => c.BoostBackground ^= true)),
-            Ui.Setting(Skin, "Spielprozess bevorzugen", "Erhöht die Priorität des Spiels. Ausschalten, falls ein Anti-Cheat meckert.", () => Model.Config.BoostGamePriority, Toggle(c => c.BoostGamePriority ^= true)),
+            Ui.Setting(Skin, "Energieplan Höchstleistung", "Mehr Takt, höherer Stromverbrauch. Fehlt der Plan (viele Notebooks), nimmt Gameview den Energiemodus „Beste Leistung“.", () => Model.Config.BoostPowerPlan, Toggle(c => c.BoostPowerPlan ^= true)),
+            Ui.Setting(Skin, "Hintergrundprogramme drosseln", "Browser, Cloud-Speicher, Messenger und andere Launcher geben dem Spiel den Vortritt.", () => Model.Config.BoostBackground, Toggle(c => c.BoostBackground ^= true)),
+            Ui.Setting(Skin, "Stark drosseln", "Schickt sie auf sparsame Prozessorkerne und lagert ihren Speicher zuerst aus. Ausschalten, wenn nebenbei ein Video laufen soll.", () => Model.Config.BoostStrong, Toggle(c => c.BoostStrong ^= true)),
+            Ui.Setting(Skin, "Spielprozess bevorzugen", "Erhöht die Priorität des Spiels. Ausschalten, falls ein Anti-Cheat meckert.", () => Model.Config.BoostGameFirst, Toggle(c => c.BoostGameFirst ^= true)),
+            Ui.Setting(Skin, "Alle Spiele erkennen", "Hilft auch bei Spielen, die du direkt in Steam oder vom Desktop startest, solange Gameview läuft.", () => Model.Config.DetectGames, () => Model.Store.Update(c => c.DetectGames ^= true)),
             Heading("Beim Spielstart schließen"));
 
         var running = Model.System.Processes().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -459,27 +466,32 @@ public sealed class SettingsPage(MainView view) : Page(view)
         foreach (var s in Skin.All) cards.Children.Add(Card(s));
 
         Action Change(Action<Config> change, Action? after = null) => () => { Model.Store.Update(change); after?.Invoke(); };
-        string[] glyphs = ["auto", "Xbox", "PlayStation", "Switch"];
+        string[] glyphs = ["auto", "Xbox", "PlayStation", "PlayStation 4", "Switch", "Tastatur"];
         var list = Ui.Column(Skin.Flat ? 4 : 10,
             Heading("Aussehen"), cards,
             Heading("Profil"),
             Ui.Setting(Skin, "Name, Bild und Farbe", "", () => Model.Config.ProfileName, View.ShowProfile),
             Heading("Bedienung"),
-            Ui.Setting(Skin, "Tastensymbole", "Automatisch richtet sich nach dem angeschlossenen Controller.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
+            Ui.Setting(Skin, "Tastensymbole", "Automatisch zeigt die Tasten des Geräts, das du gerade benutzt.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
             Ui.Setting(Skin, "Bedientöne", "Jeder Skin hat eigene Töne.", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
             Ui.Setting(Skin, "Titelmusik", "Spielt die Musik des ausgewählten Spiels, aus dem Spielordner oder als Hörprobe von iTunes.", () => Model.Config.Music switch { 0 => "Aus", 1 => "Leise", 2 => "Mittel", _ => "Laut" },
                 Change(c => c.Music = (c.Music + 1) % 4, () => View.Music?.Refresh())),
             Ui.Setting(Skin, "Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
+            Ui.Setting(Skin, "Adaptive Trigger im Menü", "Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein.", () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
             Ui.Setting(Skin, "Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne. Mit der Tastatur geht das über Strg+Alt+G.", () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
             Heading("Internet"),
             Ui.Setting(Skin, "Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
                 Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
             Ui.Setting(Skin, "Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),
             Heading("Start"),
-            Ui.Setting(Skin, "Mit Windows starten", "Der PC fährt direkt in Gameview hoch, wie eine Konsole.", () => WindowsTools.Autostart, () => { if (!Model.Demo) WindowsTools.Autostart ^= true; }),
+            Ui.Setting(Skin, "Mit Windows starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
+                () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
             Ui.Setting(Skin, "Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
             Ui.Setting(Skin, "Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen)),
+            Heading("Updates"),
+            Ui.Setting(Skin, "Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
+            Ui.Setting(Skin, "Jetzt nach Updates suchen", $"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}", () => "", () => View.CheckUpdate(true)),
             Heading("Spiele"),
             Ui.Setting(Skin, "Neu suchen", Model.ScanErrors.Count > 0 ? "Letzte Suche mit Fehlern: " + string.Join("; ", Model.ScanErrors) : $"{Model.Games.Count} Spiele gefunden", () => "", View.Rescan),
             Ui.Setting(Skin, "Spiel hinzufügen", "Für Spiele ohne Launcher. Zum Auswählen der .exe brauchst du Maus oder Tastatur.", () => "", View.AddGame));
