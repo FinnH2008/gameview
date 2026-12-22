@@ -27,7 +27,7 @@ public sealed partial class MainView
             }
             if (_round++ % (Model.Waiting ? 2 : 12) == 0 && Model.Session.Phase == SessionPhase.Idle)
                 foreach (var title in await Model.CheckDownloads()) Toast($"{title} ist installiert");
-            if (DateTime.UtcNow >= _nextUpdate && Model.Config.CheckUpdates && Model.Session.Phase == SessionPhase.Idle && !HasOverlay && _boot is null && IsWindowActive)
+            if (DateTime.UtcNow >= _nextUpdate && Model.Config.CheckUpdates && Model.Session.Phase == SessionPhase.Idle && !HasOverlay && _boot is null && _intro is null && IsWindowActive)
             {
                 _nextUpdate = DateTime.UtcNow.AddHours(12);
                 CheckUpdate(false);
@@ -109,7 +109,7 @@ public sealed partial class MainView
     }
 
     /// <summary>Farbe der Lichtleiste, passend zum Skin.</summary>
-    public Color Light => Skin.Boot is { R: < 60, G: < 60, B: < 60 } ? Skin.Accent : Skin.Boot;
+    public Color Light => _intro is { Leaving: false } intro ? intro.Light : Skin.Boot is { R: < 60, G: < 60, B: < 60 } ? Skin.Accent : Skin.Boot;
 
     private void ChooseTriggers(Game g, Action done)
     {

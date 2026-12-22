@@ -27,6 +27,8 @@ public sealed class ThemeMusic
     private int _ticket;
 
     public bool WindowActive { get; set; } = true;
+    /// <summary>Die Einführung bringt ihre eigene Musik mit.</summary>
+    public bool Muted { get; set; }
 
     public ThemeMusic(AppModel model, IMusicPlayer player)
     {
@@ -51,7 +53,7 @@ public sealed class ThemeMusic
         if (Allowed) Want(_wanted); else { _delay.Stop(); Apply(); }
     }
 
-    private bool Allowed => WindowActive && _model.Config.Music > 0 && _model.Session.Phase == SessionPhase.Idle;
+    private bool Allowed => WindowActive && !Muted && _model.Config.Music > 0 && _model.Session.Phase == SessionPhase.Idle;
 
     private async void Apply()
     {

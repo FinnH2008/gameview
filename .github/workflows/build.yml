@@ -24,7 +24,7 @@ jobs:
         run: |
           dotnet test tests/Gameview.Tests
           if ($LASTEXITCODE) { exit 1 }
-          dotnet test tests/Gameview.UiTests
+          dotnet test tests/Gameview.UiTests -c Release
       - name: Gameview.exe bauen
         run: dotnet publish src/Gameview -c Release -r win-x64 -o publish
       - name: Selbsttest auf echtem Windows

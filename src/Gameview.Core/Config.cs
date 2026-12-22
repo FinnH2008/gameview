@@ -63,6 +63,8 @@ public sealed class Config
     public bool HomeButton { get; set; } = true;
     public bool Vibration { get; set; } = true;
     public bool BootAnimation { get; set; } = true;
+    /// <summary>Einführung schon gesehen.</summary>
+    public bool Introduced { get; set; }
 
     /// <summary>Bilder und Beschreibungen im Steam-Shop suchen.</summary>
     public bool OnlineInfo { get; set; } = true;

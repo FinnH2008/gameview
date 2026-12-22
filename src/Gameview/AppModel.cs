@@ -46,6 +46,9 @@ public sealed class AppModel
         if (demo) (Games, NotInstalled) = (DemoData.Games(Config), DemoData.NotInstalled);
     }
 
+    /// <summary>Eigener Name oder, solange keiner vergeben ist, der von Steam.</summary>
+    public string SuggestedName => Config.ProfileName != new Config().ProfileName ? Config.ProfileName : _steam.OwnName() ?? Config.ProfileName;
+
     public IEnumerable<Game> Visible => Games.Where(g => !g.Hidden);
 
     public async Task Scan()

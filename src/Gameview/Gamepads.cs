@@ -59,6 +59,17 @@ public sealed unsafe class Gamepads : IDisposable
         foreach (var pad in _pads.Values.ToArray()) { Dress(pad, now); Read(pad, accept, now); }
     }
 
+    /// <summary>Wird die Taste gerade auf irgendeinem Controller gehalten?</summary>
+    public bool IsHeld(PadAction action) => _pads.Values.Any(p => p.Held.Contains(action));
+
+    /// <summary>Linker Stick des zuletzt benutzten Controllers, je Achse -1 bis 1.</summary>
+    public (double X, double Y) Stick()
+    {
+        if (_recent is not { } pad || !_pads.ContainsValue(pad)) return default;
+        double x = SDL_GetGamepadAxis(pad.Handle, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX) / 32767.0, y = SDL_GetGamepadAxis(pad.Handle, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY) / 32767.0;
+        return Math.Sqrt(x * x + y * y) < 0.12 ? default : (x, y);
+    }
+
     private void Dress(Pad pad, long now)
     {
         if (pad.Light != Light && !HoldTriggers) { pad.Light = Light; SDL_SetGamepadLED(pad.Handle, Light.R, Light.G, Light.B); }

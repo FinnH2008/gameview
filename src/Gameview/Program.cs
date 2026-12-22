@@ -55,7 +55,7 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var args = desktop.Args ?? [];
-            var window = new MainWindow(new AppModel(args.Contains("--demo")), args.Contains("--windowed"), args.Contains("--background"));
+            var window = new MainWindow(new AppModel(args.Contains("--demo")), args.Contains("--windowed"), args.Contains("--background"), args.Contains("--intro"));
             desktop.MainWindow = window;
             // Auch beim Abmelden von Windows den Energieplan zurückstellen
             desktop.ShutdownRequested += (_, _) => window.Model.Optimizer.Stop();
@@ -69,6 +69,7 @@ public sealed class App : Application
 
 public sealed partial class MainWindow : Window
 {
+    private bool _enter, _introLater;
     private const int HotkeyId = 0x4756;
     private readonly MainView _view;
     private readonly Gamepads _pads = new();
@@ -77,7 +78,7 @@ public sealed partial class MainWindow : Window
     private static readonly Cursor Hidden = new(StandardCursorType.None);
     public AppModel Model { get; }
 
-    public MainWindow(AppModel model, bool windowed, bool background)
+    public MainWindow(AppModel model, bool windowed, bool background, bool intro)
     {
         Model = model;
         Title = "Gameview";
@@ -96,6 +97,12 @@ public sealed partial class MainWindow : Window
             Activated += (_, _) => { _view.Music.WindowActive = true; _view.Music.Update(); };
             Deactivated += (_, _) => { _view.Music.WindowActive = false; _view.Music.Update(); };
         }
+        Activated += (_, _) =>
+        {
+            if (_introLater && Model.Session.Phase == Core.Host.SessionPhase.Idle) { _introLater = false; _view.PlayIntro(); }
+            else if (_view.Introduction is { } i) i.Score.Silent = !Model.Config.Sound;
+        };
+        Deactivated += (_, _) => { _enter = false; if (_view.Introduction is { } i) i.Score.Silent = true; };
         _view.Quit += Close;
         _view.Minimize += () => WindowState = WindowState.Minimized;
         _view.Restore += BringToFront;
@@ -124,9 +131,16 @@ public sealed partial class MainWindow : Window
             var light = _view.Light;
             _pads.Light = (light.R, light.G, light.B);
             _pads.Poll(IsActive);
+            if (_view.Introduction is { } i)
+            {
+                i.Hold(IsActive && (_enter || _pads.IsHeld(PadAction.Confirm)));
+                var (x, y) = _pads.Stick();
+                i.Stick(x, y);
+            }
         };
 
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => { if (e.Key is Key.Enter or Key.Space) _enter = false; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         TextInput += (_, e) => { if (e.Text is { Length: > 0 } t && !char.IsControl(t[0]) && _view.TypeText(t)) e.Handled = true; };
         PointerMoved += (_, _) => { Cursor = Cursor.Default; _cursor.Stop(); _cursor.Start(); };
         _cursor.Tick += (_, _) => { _cursor.Stop(); Cursor = Hidden; };
@@ -134,7 +148,9 @@ public sealed partial class MainWindow : Window
         Opened += async (_, _) =>
         {
             _poll.Start();
-            if (Model.Config.BootAnimation && !background) _view.PlayBoot();
+            if (background) _introLater = !Model.Config.Introduced;
+            else if (intro || !Model.Config.Introduced && !Model.Demo) _view.PlayIntro();
+            else if (Model.Config.BootAnimation) _view.PlayBoot();
             RegisterHotkey();
             await Task.Run(Model.Optimizer.Recover);
             await Model.Scan();
@@ -154,6 +170,12 @@ public sealed partial class MainWindow : Window
             if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Escape)) return;
         }
         if (MainView.FromKey(e) is not { } action) return;
+        if (action == PadAction.Confirm)
+        {
+            var repeat = _enter;
+            _enter = true;
+            if (repeat && _view.Introduction is not null) { e.Handled = true; return; } // gehaltene Taste
+        }
         _view.SetController(null); // ab jetzt Tastaturzeichen, bis wieder ein Controller benutzt wird
         _view.Handle(action);
         e.Handled = true;

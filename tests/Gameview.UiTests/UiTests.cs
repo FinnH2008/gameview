@@ -511,4 +511,194 @@ public sealed class UiTests
         v.SetController(null);
         Assert.Contains(v.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Enter");
     });
+
+    // Die Einführung läuft in den Tests nach dieser Uhr, damit sie auf langsamen Rechnern gleich abläuft
+    private static double _time;
+
+    private static async Task Step() { _time += 0.1; await Settle(1); }
+    private static async Task Until(Func<bool> done, int ms = 9000)
+    {
+        for (var i = 0; i < ms / 100 && !done(); i++) await Step();
+        Assert.True(done());
+    }
+
+    private static async Task Wait(int ms) { for (var i = 0; i < ms / 100; i++) await Step(); }
+
+    /// <summary>Das Ausblenden am Ende ist eine normale Animation in echter Zeit.</summary>
+    private static async Task Gone(MainView v)
+    {
+        for (var i = 0; i < 300 && v.Introduction is not null; i++) { _time += 0.02; await Settle(20); }
+        Assert.Null(v.Introduction);
+    }
+
+    private static async Task Snap(Window w, string name)
+    {
+        if (Shots is null) return;
+        for (var i = 0; i < 4; i++) await Settle(350); // Schrift zu Ende einblenden, die Welt steht solange
+        Directory.CreateDirectory(Shots);
+        w.CaptureRenderedFrame()!.Save(Path.Combine(Shots, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+    }
+
+    [Theory, InlineData(GlyphSet.PlayStation, 1), InlineData(GlyphSet.Xbox, 4)]
+    public Task Einfuehrung_vom_Funken_bis_zur_Startseite(GlyphSet pad, int moves) => Run(async (v, w) =>
+    {
+        double strongest = 0;
+        v.Rumble += (s, _) => strongest = Math.Max(strongest, s);
+        v.SetController(pad);
+        v.PlayIntro(() => _time);
+        var intro = v.Introduction!;
+        await Wait(1000);
+        await Snap(w, $"intro-{pad}-1-funke");
+        intro.Hold(true);
+        await Wait(500);
+        intro.Hold(false);
+        await Wait(600);
+        Assert.Equal(Chapter.Spark, intro.Chapter); // losgelassen: nichts passiert
+        intro.Hold(true);
+        await Wait(2100);
+        await Snap(w, $"intro-{pad}-2-laden");
+        await Until(() => intro.Chapter == Chapter.Bang);
+        Assert.Equal(1, strongest);
+        intro.Hold(false);
+        await Wait(300);
+        await Snap(w, $"intro-{pad}-3-knall");
+        await Wait(1300);
+        await Snap(w, $"intro-{pad}-4-galaxie");
+        Press(v, PadAction.Confirm);
+        Assert.Equal(Chapter.Bang, intro.Chapter); // zu früh
+        await Wait(2700);
+        await Snap(w, $"intro-{pad}-5-name");
+        Press(v, PadAction.Confirm);
+        Assert.Equal(Chapter.Device, intro.Chapter);
+        intro.Stick(0.8, 0.3);
+        await Wait(2600);
+        Press(v, PadAction.Menu);
+        await Wait(250);
+        await Snap(w, $"intro-{pad}-6-controller");
+        Assert.Equal(Chapter.Device, intro.Chapter);
+        intro.Stick(0, 0);
+        Press(v, PadAction.Confirm);
+        await Until(() => intro.Chapter == Chapter.Games);
+        await Wait(4200);
+        Assert.Contains("Spiele", intro.TitleText);
+        await Snap(w, $"intro-{pad}-7-spiele");
+        Press(v, PadAction.Confirm);
+        Assert.Equal(Chapter.Skins, intro.Chapter);
+        for (var i = 0; i < moves; i++)
+        {
+            await Wait(2300);
+            await Snap(w, $"intro-{pad}-8-{intro.Chosen.Id}");
+            Press(v, PadAction.Right);
+        }
+        await Wait(2300);
+        await Snap(w, $"intro-{pad}-8-{intro.Chosen.Id}");
+        Press(v, PadAction.Confirm);
+        Assert.Equal(Chapter.Name, intro.Chapter);
+        await Wait(600);
+        Press(v, PadAction.Menu);
+        Assert.True(v.HasOverlay);
+        foreach (var c in "Mia") v.TypeText(c.ToString());
+        Press(v, PadAction.Confirm);
+        Assert.False(v.HasOverlay);
+        Assert.Equal("Mia", intro.PlayerName);
+        await Wait(2600);
+        await Snap(w, $"intro-{pad}-9-du");
+        Press(v, PadAction.Confirm);
+        await Wait(1500);
+        await Snap(w, $"intro-{pad}-10-sprung");
+        await Gone(v);
+        Assert.Equal(Skin.All[moves], v.Skin);
+        Assert.Equal("Mia", v.Model.Config.ProfileName);
+        Assert.True(v.Model.Config.Introduced);
+        Assert.IsType<HomePage>(v.Page);
+        Assert.NotNull(v.Nav.Current);
+        Assert.Equal(1, v.Backdrop.Opacity);
+        await Snap(w, $"intro-{pad}-11-start");
+    }, w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
+
+    [Fact]
+    public Task Einfuehrung_ueberspringen_aendert_nichts() => Run(async (v, w) =>
+    {
+        v.PlayIntro(() => _time);
+        await Settle();
+        Press(v, PadAction.System, PadAction.Confirm);
+        await Gone(v);
+        Assert.True(v.Model.Config.Introduced);
+        Assert.Equal("ps4", v.Skin.Id);
+        Assert.Equal(new Config().ProfileName, v.Model.Config.ProfileName);
+        Press(v, PadAction.NextTab);
+        Assert.IsType<LibraryPage>(v.Page);
+    }, "ps4");
+
+    [Fact]
+    public Task Einfuehrung_wechselt_die_Figur_mit_dem_Geraet() => Run(async (v, w) =>
+    {
+        v.PlayIntro(() => _time);
+        for (var i = 0; i < 12; i++) Press(v, PadAction.Confirm); // antippen statt halten
+        await Until(() => v.Introduction!.Chapter == Chapter.Bang);
+        await Wait(3700);
+        Press(v, PadAction.Confirm);
+        Assert.Contains("Tastatur", v.Introduction!.TitleText);
+        await Wait(2200);
+        await Snap(w, "intro-tastatur");
+        v.SetController(GlyphSet.Switch);
+        Assert.Contains("Switch", v.Introduction!.TitleText);
+        await Wait(2200);
+        await Snap(w, "intro-switch");
+    }, w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
+
+    [Fact]
+    public void Einfuehrungsmusik_klingt_sauber_und_ist_schnell()
+    {
+        var score = new IntroScore();
+        var buffer = new float[44100 * 2];
+        double Loud(int seconds)
+        {
+            double sum = 0;
+            for (var s = 0; s < seconds; s++)
+            {
+                score.Read(buffer, 0, buffer.Length);
+                Assert.All(buffer, x => Assert.True(float.IsFinite(x) && Math.Abs(x) <= 0.71f));
+                sum += buffer.Sum(x => (double)x * x);
+            }
+            return Math.Sqrt(sum / (seconds * buffer.Length));
+        }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var quiet = Loud(3);
+        score.Charge = 1;
+        var charging = Loud(2);
+        (score.Charge, score.Heartbeat, score.Pad, score.Brightness, score.Pulse) = (0, false, 0.8, 0.8, true);
+        score.Impact();
+        for (var i = 0; i < 30; i++) score.Ring(i);
+        var bang = Loud(1);
+        var after = Loud(4);
+        score.Silent = true;
+        Loud(2);
+        Assert.True(quiet > 0.005 && charging > quiet && bang > charging && after > 0.02, $"{quiet} {charging} {bang} {after}");
+        Assert.True(Loud(1) < 0.001);
+        Assert.True(watch.Elapsed.TotalSeconds < 8, $"{watch.Elapsed}");
+        if (Shots is not null) File.WriteAllText(Path.Combine(Directory.CreateDirectory(Shots).FullName, "musik.txt"), $"{quiet:0.000} {charging:0.000} {bang:0.000} {after:0.000} in {watch.Elapsed.TotalSeconds:0.0}s für 13s");
+    }
+
+    [Fact]
+    public void Einfuehrung_sieht_mit_und_ohne_Grafikkarte_gleich_aus()
+    {
+        using var world = new IntroWorld(() => _time);
+        world.Tint(Avalonia.Media.Colors.Blue, Avalonia.Media.Colors.Black);
+        double Light(bool gpu, SkiaSharp.SKRectI area)
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(960, 540);
+            using var canvas = new SkiaSharp.SKCanvas(bitmap);
+            for (var i = 0; i < 12; i++) { _time += 0.1; world.Draw(canvas, 960, 540, gpu); }
+            double sum = 0;
+            for (var y = area.Top; y < area.Bottom; y += 2) for (var x = area.Left; x < area.Right; x += 2) sum += bitmap.GetPixel(x, y).Green;
+            return sum;
+        }
+        world.Form(IntroFigure.Text("MMMM", SkiaSharp.SKColors.White, SkiaSharp.SKColors.White), 0.1);
+        SkiaSharp.SKRectI middle = new(250, 150, 710, 300), corner = new(0, 390, 460, 540);
+        foreach (var gpu in new[] { true, false }) Light(gpu, middle);
+        double a = Light(true, middle), b = Light(false, middle);
+        Assert.InRange(a / b, 0.5, 2);
+        Assert.True(a > 3 * Light(true, corner) && b > 3 * Light(false, corner));
+    }
 }

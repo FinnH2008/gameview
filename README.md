@@ -8,6 +8,12 @@ Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installi
 |---|---|---|
 | ![PS5-Stil](docs/ps5.png) | ![PS4-Stil](docs/ps4.png) | ![Switch-Stil](docs/switch.png) |
 
+## Der erste Start
+
+![Einführung: Funke, Controller, Spiele und Skins aus Lichtpunkten](docs/intro.png)
+
+Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein Funke explodiert. Aus bis zu 15.000 Lichtpunkten entstehen in Echtzeit dein Controller, deine Spiele und jeder Skin als eigene Welt. Die Musik dazu wird live berechnet. Noch einmal ansehen: Einstellungen › „Einführung ansehen“.
+
 ## Was es kann
 
 - **Findet Spiele** aus Steam, Epic Games, Xbox/Game Pass, GOG, Ubisoft Connect, EA App und Battle.net. Andere fügst du als `.exe` hinzu.
@@ -68,6 +74,6 @@ dotnet test
 
 GitHub baut die `.exe` bei jedem Push: Actions › Windows-Build › Artifacts.
 
-Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--software` (bei Problemen mit dem Grafiktreiber).
+Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--intro` (Einführung zeigen), `--software` (bei Problemen mit dem Grafiktreiber).
 
 Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern verbunden.

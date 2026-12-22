@@ -491,6 +491,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             Ui.Setting(Skin, "Mit Windows starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
                 () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
             Ui.Setting(Skin, "Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
+            Ui.Setting(Skin, "Einführung ansehen", "Noch einmal vom ersten Funken an.", () => "", () => View.PlayIntro()),
             Ui.Setting(Skin, "Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen)),
             Heading("Updates"),
             Ui.Setting(Skin, "Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),

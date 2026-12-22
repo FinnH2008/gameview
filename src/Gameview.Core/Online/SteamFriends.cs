@@ -30,14 +30,17 @@ public sealed partial class SteamFriends(string? steamRoot, Fetch? fetch = null)
     public DateTime Updated { get; private set; }
 
     /// <summary>Konto, das zuletzt in Steam angemeldet war.</summary>
-    public ulong? OwnId()
+    public ulong? OwnId() => Own() is { } own && ulong.TryParse(own.Key, out var id) && id > IdBase ? id : null;
+    /// <summary>Dein Name bei Steam.</summary>
+    public string? OwnName() => Own()?.Value.Text("PersonaName") is { Length: > 0 } name ? name : null;
+
+    private KeyValuePair<string, Vdf>? Own()
     {
         if (steamRoot is null) return null;
         var file = Path.Combine(steamRoot, "config", "loginusers.vdf");
         if (!File.Exists(file)) return null;
         var users = Safe.Try(() => Vdf.Parse(File.ReadAllText(file)))?["users"]?.Children;
-        var key = users?.OrderByDescending(u => u.Value.Text("MostRecent") == "1").ThenByDescending(u => u.Value.Text("Timestamp")).Select(u => u.Key).FirstOrDefault();
-        return ulong.TryParse(key, out var id) && id > IdBase ? id : null;
+        return users?.OrderByDescending(u => u.Value.Text("MostRecent") == "1").ThenByDescending(u => u.Value.Text("Timestamp")).Select(u => (KeyValuePair<string, Vdf>?)u).FirstOrDefault();
     }
 
     public async Task<FriendsResult> Refresh()

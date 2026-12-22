@@ -98,7 +98,9 @@ public sealed partial class MainView : Panel
         _base = new Panel { Children = { grid } };
         _layers = new Panel();
         _surface.Children.Clear();
-        _surface.Children.AddRange([Backdrop, _base, _layers, _toasts.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 40, 0, 0))]);
+        _surface.Children.AddRange([Backdrop, _base]);
+        if (_intro is not null) _surface.Children.Add(_intro);
+        _surface.Children.AddRange([_layers, _toasts.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 40, 0, 0))]);
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
@@ -198,6 +200,7 @@ public sealed partial class MainView : Panel
         if (Controller == kind) return;
         Controller = kind;
         RefreshHints();
+        _intro?.DeviceChanged();
     }
 
     public void RefreshHints()
@@ -223,6 +226,8 @@ public sealed partial class MainView : Panel
     public void Handle(PadAction action)
     {
         if (SkipBoot()) return;
+        // Auch beim Ausblenden noch schlucken, sonst startet ein Druck zu viel gleich ein Spiel
+        if (_intro is { } intro && !HasOverlay) { intro.Handle(action); return; }
         switch (action)
         {
             case PadAction.Up or PadAction.Down or PadAction.Left or PadAction.Right:
@@ -274,6 +279,7 @@ public sealed partial class MainView : Panel
 
     private void OnClick(object? sender, PointerReleasedEventArgs e)
     {
+        if (_intro is not null && !HasOverlay) return;
         if (e.InitialPressMouseButton is not (MouseButton.Left or MouseButton.Right) || e.Source is not Visual v) return;
         if ((v as NavItem ?? v.FindAncestorOfType<NavItem>()) is not { } item || !Nav.Items().Contains(item)) return;
         Nav.Focus(item);

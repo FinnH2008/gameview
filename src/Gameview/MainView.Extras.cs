@@ -310,7 +310,7 @@ public sealed partial class MainView
 
     public void OnHome()
     {
-        if (SkipBoot()) return;
+        if (SkipBoot() || _intro is not null) return;
         if (Model.Session.Game is not null) ShowSessionIfHidden();
         else if (!HasOverlay) Open(0);
     }
@@ -370,4 +370,39 @@ public sealed partial class MainView
         DispatcherTimer.RunOnce(() => _surface.Children.Remove(boot), TimeSpan.FromMilliseconds(500));
         return true;
     }
+
+    // ---------- Einführung ----------
+
+    private Intro? _intro;
+    public Intro? Introduction => _intro;
+
+    /// <param name="clock">Eigene Uhr für Tests.</param>
+    public void PlayIntro(Func<double>? clock = null)
+    {
+        if (_intro is not null) return;
+        var intro = _intro = new Intro(this, () => Glyphs, clock);
+        if (Music is { } music) { music.Muted = true; music.Update(); }
+        intro.Score.Silent = !Model.Config.Sound;
+        intro.Score.Start();
+        intro.Apply += () =>
+        {
+            Model.Store.Update(c => c.ProfileName = intro.PlayerName);
+            _tab = 0;
+            if (Skin == intro.Chosen) BuildAll(); else SetSkin(intro.Chosen);
+            Curtain(false);
+        };
+        intro.Closed += () =>
+        {
+            _intro = null;
+            _surface.Children.Remove(intro);
+            Model.Store.Update(c => c.Introduced = true);
+            if (Music is { } m) { m.Muted = false; m.Update(); }
+        };
+        intro.PropertyChanged += (_, e) => { if (e.Property == OpacityProperty && intro.Leaving) Curtain(false); };
+        _surface.Children.Insert(_surface.Children.IndexOf(_layers), intro);
+        Curtain(true);
+    }
+
+    /// <summary>Die Oberfläche dahinter nicht mitzeichnen, solange die Einführung alles verdeckt.</summary>
+    private void Curtain(bool down) => _base.Opacity = Backdrop.Opacity = down ? 0 : 1;
 }
