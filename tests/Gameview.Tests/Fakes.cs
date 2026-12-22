@@ -43,7 +43,7 @@ sealed class TempDir : IDisposable
     public string Root { get; } = Directory.CreateTempSubdirectory("gvtest").FullName;
     public string File(string relative, string content = "x")
     {
-        var p = Path.Combine(Root, relative);
+        var p = Path.GetFullPath(Path.Combine(Root, relative)); // einheitliche Trennzeichen unter Windows
         Directory.CreateDirectory(Path.GetDirectoryName(p)!);
         System.IO.File.WriteAllText(p, content);
         return p;
