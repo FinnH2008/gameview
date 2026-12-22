@@ -124,6 +124,7 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
                 var s = Stats(c, game);
                 s.Seconds = Math.Max(s.Seconds, game.PlaySeconds) + Math.Max(0, seconds);
                 s.LastPlayed = DateTime.UtcNow;
+                PlayDiary.Add(c, game.Id, DateTime.Now, seconds);
             });
         }
     }

@@ -17,6 +17,10 @@ public sealed class Game
     public string? Cover { get; init; }
     public string? Hero { get; init; }
     public string? IconExe { get; init; }
+    /// <summary>Name des Emulators bei alten Konsolenspielen. <see cref="Store"/> ist dann die Konsole.</summary>
+    public string? Emulator { get; init; }
+    /// <summary>Womit das Spiel startet, für Texte.</summary>
+    public string Launcher => Emulator ?? Store;
     /// <summary>false = gehört dir bei Steam, liegt aber nicht auf der Platte.</summary>
     public bool Installed { get; init; } = true;
 
@@ -34,6 +38,9 @@ public sealed class Game
     /// <summary>Neue Bilder sind da. Kommt auf dem UI-Thread.</summary>
     public event Action? ArtChanged;
     public void NotifyArt() => ArtChanged?.Invoke();
+
+    /// <summary>Was der Launcher selbst gezählt hat, bevor die eigenen Zeiten dazukommen.</summary>
+    internal (DateTime? Last, long Seconds)? Recorded { get; set; }
 
     public DateTime? LastPlayed { get; set; }
     public long PlaySeconds { get; set; }

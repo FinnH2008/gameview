@@ -5,6 +5,9 @@ namespace Gameview.Core.Library;
 /// <summary>Valves Textformat (libraryfolders.vdf, appmanifest_*.acf).</summary>
 public sealed class Vdf
 {
+    public Vdf() { }
+    internal Vdf(string value) => Value = value;
+
     public string? Value { get; private init; }
     public Dictionary<string, Vdf> Children { get; } = new(StringComparer.OrdinalIgnoreCase);
 

@@ -20,6 +20,8 @@
     <PackageReference Include="Avalonia.Themes.Simple" Version="12.2.2" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
     <ProjectReference Include="../Gameview.Core/Gameview.Core.csproj" />
     <AvaloniaResource Include="Assets/**" />

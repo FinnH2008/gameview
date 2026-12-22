@@ -57,7 +57,7 @@ public sealed class AppModel
         Scanning = true;
         try
         {
-            var result = await Task.Run(() => GameLibrary.Scan(GameLibrary.DefaultScanners(), Config));
+            var result = await Task.Run(() => GameLibrary.Scan(GameLibrary.DefaultScanners(Config), Config));
             Games = result.Games;
             ScanErrors = result.Errors;
             foreach (var g in Games) Info.Apply(g);

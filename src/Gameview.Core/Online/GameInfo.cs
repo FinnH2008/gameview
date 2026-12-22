@@ -62,7 +62,7 @@ public sealed partial class GameInfoService
         }
     }
 
-    public bool NeedsArt(Game g) => Get(g) is not { } i || DateTime.UtcNow - i.Checked > (i.AppId is null ? KeepMissing : KeepFound);
+    public bool NeedsArt(Game g) => g.Emulator is null && (Get(g) is not { } i || DateTime.UtcNow - i.Checked > (i.AppId is null ? KeepMissing : KeepFound));
 
     public void Apply(Game g)
     {

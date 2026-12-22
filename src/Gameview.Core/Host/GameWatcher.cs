@@ -24,7 +24,7 @@ public sealed class GameWatcher(ISystem system, ConfigStore store)
             var name = path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
             if (Helpers.Any(h => name.Contains(h, StringComparison.OrdinalIgnoreCase))) continue;
             // Bei verschachtelten Ordnern zählt der genauere
-            var hit = games.Where(g => g.Installed && !NotGames.Contains(g.Id) && !store.Data.NoDetect.Contains(g.Id))
+            var hit = games.Where(g => g is { Installed: true, Emulator: null } && !NotGames.Contains(g.Id) && !store.Data.NoDetect.Contains(g.Id))
                 .SelectMany(g => g.Folders.Select(f => (Game: g, Folder: f))).Where(x => !IsShared(x.Folder) && GameSession.IsInside(path, x.Folder))
                 .OrderByDescending(x => x.Folder.Length).Select(x => x.Game).FirstOrDefault();
             if (hit is not null) return hit;

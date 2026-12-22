@@ -54,8 +54,50 @@ public sealed class ChangedProcess
     public bool Throttled { get; set; }
 }
 
+/// <summary>Alles, was jeder Spieler für sich hat. Beim aktiven Profil stehen die Werte direkt in <see cref="Config"/>.</summary>
+public sealed class ProfileData
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Picture { get; set; }
+    public int Color { get; set; }
+    public string Skin { get; set; } = "xbox";
+    public bool OwnTimesOnly { get; set; }
+    public HashSet<string> Favorites { get; set; } = [];
+    public HashSet<string> Hidden { get; set; } = [];
+    public List<GameFolder> Folders { get; set; } = [];
+    public Dictionary<string, GameStats> Stats { get; set; } = [];
+    public Dictionary<string, Dictionary<string, long>> Days { get; set; } = [];
+}
+
+/// <summary>Leistungswerte über dem laufenden Spiel.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<HudMode>))]
+public enum HudMode { Off, Fps, Full }
+
 public sealed class Config
 {
+    public const int MaxProfiles = 6;
+    /// <summary>Kennung des aktiven Profils.</summary>
+    public string ProfileId { get; set; } = "1";
+    /// <summary>Die gerade nicht aktiven Profile.</summary>
+    public List<ProfileData> Profiles { get; set; } = [];
+    /// <summary>Weitere Profile zählen nur, was sie selbst in Gameview gespielt haben, nicht die Stunden aus dem Steam-Konto.</summary>
+    public bool OwnTimesOnly { get; set; }
+    /// <summary>Gespielte Sekunden je Tag (2026-12-31) und Spiel. Grundlage für den Jahresrückblick.</summary>
+    public Dictionary<string, Dictionary<string, long>> Days { get; set; } = [];
+    /// <summary>Jahr, zu dem der Rückblick schon angekündigt wurde.</summary>
+    public int ReviewShown { get; set; }
+
+    /// <summary>Ruhemodus nach so vielen Minuten ohne Eingabe, 0 = aus.</summary>
+    public int IdleMinutes { get; set; } = 5;
+    public HudMode Hud { get; set; }
+    /// <summary>Share-Taste des Controllers macht Screenshots und Clips.</summary>
+    public bool ShareButton { get; set; } = true;
+    /// <summary>Clips mit Ton des PCs.</summary>
+    public bool ClipSound { get; set; } = true;
+    public bool Retro { get; set; } = true;
+    public List<string> RomFolders { get; set; } = [];
+
     public string Skin { get; set; } = "xbox";
     public string Glyphs { get; set; } = "auto";
     public bool Sound { get; set; } = true;

@@ -21,14 +21,15 @@ public sealed record ScanResult(IReadOnlyList<Game> Games, IReadOnlyList<string>
 
 public static class GameLibrary
 {
-    public static IStoreScanner[] DefaultScanners()
+    public static IStoreScanner[] DefaultScanners(Config? config = null)
     {
         IRegistry registry = OperatingSystem.IsWindows() ? new WindowsRegistry() : new EmptyRegistry();
         var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        var retro = config is { Retro: true } && OperatingSystem.IsWindows() ? new IStoreScanner[] { new RetroScanner(RetroPlaces.Default(registry), config.RomFolders, config.OnlineInfo) } : [];
         return
         [
             new SteamScanner(registry), new EpicScanner(Path.Combine(programData, "Epic")), new XboxScanner(registry),
-            new GogScanner(registry), new UbisoftScanner(registry), new EaScanner(registry), new BattleNetScanner(registry)
+            new GogScanner(registry), new UbisoftScanner(registry), new EaScanner(registry), new BattleNetScanner(registry), .. retro
         ];
     }
 
@@ -38,7 +39,11 @@ public static class GameLibrary
         var errors = new List<string>();
         foreach (var scanner in scanners)
         {
-            try { games.AddRange(scanner.Scan()); }
+            try
+            {
+                games.AddRange(scanner.Scan());
+                if (scanner is RetroScanner { Note: { } note }) errors.Add(note);
+            }
             catch (Exception e) { errors.Add($"{scanner.Store}: {e.Message}"); }
         }
         games.AddRange(config.ManualGames.Where(m => File.Exists(m.Exe)).Select(m => new Game
@@ -51,7 +56,7 @@ public static class GameLibrary
         var ids = new HashSet<string>();
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var unique = games.Where(g => ids.Add(g.Id)
-            && (g.Store == "Eigene" || g.Folders.Count == 0 || folders.Add(Normalize(g.Folders[0])))).ToList();
+            && (g.Store == "Eigene" || g.Emulator is not null || g.Folders.Count == 0 || folders.Add(Normalize(g.Folders[0])))).ToList();
         foreach (var g in unique) Apply(g, config);
         return new ScanResult(unique.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), errors);
     }
@@ -63,6 +68,9 @@ public static class GameLibrary
         var art = config.Art.GetValueOrDefault(g.Id);
         g.CustomCover = art?.Cover is { } c && File.Exists(c) ? c : null;
         g.CustomHero = art?.Hero is { } h && File.Exists(h) ? h : null;
+        // Immer von den Werten des Launchers ausgehen, sonst bliebe nach einem Profilwechsel die Zeit des vorigen stehen
+        var (last, seconds) = g.Recorded ??= (g.LastPlayed, g.PlaySeconds);
+        (g.LastPlayed, g.PlaySeconds) = config.OwnTimesOnly ? (null, 0) : (last, seconds);
         if (!config.Stats.TryGetValue(g.Id, out var s)) return;
         if (s.LastPlayed > (g.LastPlayed ?? DateTime.MinValue)) g.LastPlayed = s.LastPlayed;
         g.PlaySeconds = Math.Max(g.PlaySeconds, s.Seconds);

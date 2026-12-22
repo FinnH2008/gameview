@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Gameview.Capture;
 using Gameview.Core;
 using Gameview.Core.Host;
 using Gameview.Core.Library;
@@ -30,6 +31,80 @@ internal static class SelfTest
                 var read = new MusicPlayer.Loop(reader).Read(samples, 0, samples.Length);
                 check("Musik " + Path.GetExtension(file), read == samples.Length && samples.Skip(samples.Length * 3 / 5).Any(s => Math.Abs(s) > 0.02f), $"{read} Werte in Schleife");
             }
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    /// <summary>Schreibt Clips mit bekannten Farben, liest sie wieder und nimmt danach den echten Bildschirm auf.</summary>
+    private static void CheckCapture(Action<string, bool, object?> check, List<string> log)
+    {
+        var dir = Directory.CreateTempSubdirectory("gameview").FullName;
+        const int w = 640, h = 360;
+        // Oben rot, unten blau: so fallen vertauschte Farben und ein Bild auf dem Kopf auf
+        var pixels = new byte[w * h * 4];
+        for (var i = 0; i < w * h; i++) { pixels[i * 4 + (i < w * h / 2 ? 2 : 0)] = 230; pixels[i * 4 + 3] = 255; }
+        string Look(string file)
+        {
+            using var player = new ClipPlayer(file, false);
+            var image = new byte[player.Width * player.Height * 4];
+            var frames = 0;
+            var good = true;
+            while (player.Read(image) is not null)
+            {
+                frames++;
+                int top = (player.Width * (player.Height / 4) + player.Width / 2) * 4, low = (player.Width * (player.Height * 3 / 4) + player.Width / 2) * 4;
+                good &= image[top + 2] > 180 && image[top] < 60 && image[low] > 180 && image[low + 2] < 60;
+            }
+            return $"{player.Width}x{player.Height}, {frames} Bilder, {player.Length.TotalSeconds:N1}s, Farben {(good && frames > 0 ? "richtig" : "falsch")}";
+        }
+        try
+        {
+            var step = TimeSpan.FromSeconds(1 / 30.0);
+            var file = Path.Combine(dir, "a.mp4");
+            using (var writer = new ClipWriter(file, w, h, 30, true, null))
+                for (var i = 0; i < 60; i++) { writer.Frame(pixels, w, step * i, step); writer.Sound(new short[ClipWriter.Rate / 30 * 2]); }
+            var seen = Look(file);
+            check("Clip über den Arbeitsspeicher", seen.Contains("richtig") && seen.Contains("2,0") | seen.Contains("2.0"), seen);
+
+            try
+            {
+                using var device = ScreenGrab.NewDevice(null);
+                file = Path.Combine(dir, "b.mp4");
+                using (var writer = new ClipWriter(file, w, h, 30, false, device))
+                    for (var i = 0; i < 30; i++)
+                        unsafe
+                        {
+                            fixed (byte* p = pixels)
+                            {
+                                using var texture = device.CreateTexture2D(new Vortice.Direct3D11.Texture2DDescription
+                                {
+                                    Width = w, Height = h, MipLevels = 1, ArraySize = 1, Format = Vortice.DXGI.Format.B8G8R8A8_UNorm, SampleDescription = new(1, 0),
+                                    BindFlags = Vortice.Direct3D11.BindFlags.RenderTarget | Vortice.Direct3D11.BindFlags.ShaderResource
+                                }, new Vortice.Direct3D11.SubresourceData((nint)p, w * 4));
+                                writer.Frame(texture, step * i, step);
+                            }
+                        }
+                log.Add("INFO   Clip über die Grafikkarte: " + Look(file));
+            }
+            catch (Exception e) when (e is SharpGen.Runtime.SharpGenException or InvalidOperationException) { log.Add("INFO   Clip über die Grafikkarte geht hier nicht: " + e.Message); }
+
+            using var recorder = new Recorder(() => 0);
+            using (var direct = ScreenGrab.Open(0)) log.Add($"INFO   Bildschirm mitlesen: {(direct is null ? "nicht möglich" : $"{direct.Width}x{direct.Height}")}");
+            var shot = recorder.Shot();
+            check("Screenshot", shot.Wait(8000) && shot.Result is { Width: > 100 }, shot.IsCompletedSuccessfully ? $"{shot.Result?.Width}x{shot.Result?.Height}" : "keine Antwort");
+            string? error = "keine Antwort";
+            using var done = new ManualResetEventSlim();
+            recorder.ClipDone += (_, e) => { error = e; done.Set(); };
+            recorder.Measure = true;
+            file = Path.Combine(dir, "c.mp4");
+            recorder.Start(file, true);
+            Thread.Sleep(2500);
+            recorder.Stop();
+            done.Wait(8000);
+            log.Add($"INFO   Aufnahme: {error ?? Look(file)}, {recorder.Fps:N0} FPS");
+            log.Add($"INFO   Tonausgänge: {string.Join(", ", AudioOutputs.List().Select(o => o.Name))}; Grafikkarte: {(ScreenGrab.MainGpu() is { } gpu ? Hardware.GpuTemperature(gpu)?.ToString("N0") ?? "ohne Temperatur" : "keine")}");
+            Hardware.GpuUsage();
+            log.Add($"INFO   Auslastung der Grafikkarte: {Hardware.GpuUsage()?.ToString("N0") ?? "unbekannt"}");
         }
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
@@ -72,7 +147,7 @@ internal static class SelfTest
         {
             var system = new RealSystem();
             var store = new ConfigStore(null);
-            var scan = GameLibrary.Scan(GameLibrary.DefaultScanners(), store.Data);
+            var scan = GameLibrary.Scan(GameLibrary.DefaultScanners(store.Data), store.Data);
             Check("Suche ohne Fehler", scan.Errors.Count == 0, string.Join("; ", scan.Errors));
             foreach (var g in scan.Games) log.Add($"SPIEL  {g.Id} | {g.Title} | {g.LaunchTarget} {g.LaunchArgs}");
 
@@ -105,6 +180,7 @@ internal static class SelfTest
             using (var pads = new Gamepads()) { pads.Poll(true); Check("SDL geladen", pads.Ready); }
 
             CheckMusic(Check);
+            if (OperatingSystem.IsWindows() && !args.Contains("--ohne-aufnahme")) CheckCapture(Check, log);
             if (args.Contains("--online")) CheckOnline(log).Wait(TimeSpan.FromSeconds(60));
 
             if (files.Length > 1)
