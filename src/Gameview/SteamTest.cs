@@ -46,7 +46,7 @@ internal static class SteamTest
             var system = new RealSystem();
             var patched = false;
             // Steam aktualisiert sich beim ersten Start selbst, erst danach kommt sein Browser
-            for (var minute = 1; minute <= 7; minute++)
+            for (var minute = 1; minute <= 10; minute++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(60));
                 var programs = system.Pids().Select(system.PathOf).OfType<string>().Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
@@ -55,8 +55,9 @@ internal static class SteamTest
                     patched |= (await ps.StandardOutput.ReadToEndAsync()).Split('\n').Any(l => l.Contains("steamwebhelper") && l.Contains("--in-process-gpu"));
                 Process.Start("screencapture", ["-x", Path.Combine(folder, $"bild{minute}.png")]).WaitForExit();
                 Say($"INFO   Minute {minute}: {string.Join(", ", programs)}; Browser angepasst: {patched}");
-                if (patched && minute >= 4) break;
-                if (process.HasExited && !programs.Contains("steam.exe") && restarts < 3)
+                if (patched && minute >= 5) break;
+                // Ende 42 heißt: Steam startet sich nach einem Update selbst neu, da darf kein zweites dazukommen
+                if (process.HasExited && process.ExitCode != 42 && !programs.Contains("steam.exe") && restarts < 3)
                 {
                     Say($"INFO   Steam hat sich beendet (Ende {process.ExitCode}), neuer Start {++restarts}");
                     process.Dispose();
