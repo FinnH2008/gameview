@@ -47,12 +47,13 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 | | Linux | macOS |
 |---|---|---|
 | Bibliothek | Steam, Epic, eigene Spiele | Steam, Epic, Windows-Steam in Wine, eigene Spiele |
-| Steam-Spiele installieren | über Steam, das selbst das passende Proton nimmt | über Steam, nur Spiele mit Mac-Version |
+| Steam-Spiele installieren | über Steam, das selbst das passende Proton nimmt | Mac-Version über Mac-Steam, Windows-Version über Windows-Steam in Wine |
 | Epic-Spiele installieren | direkt in Gameview | direkt in Gameview |
 | Windows-Spiele starten | GE-Proton über [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) | Apple-Chip: [Game Porting Toolkit](https://github.com/Gcenx/game-porting-toolkit), Intel: [Wine](https://github.com/Gcenx/macOS_Wine_builds) |
 | Setup-Dateien (GOG, Battle.net und andere) | Menü › Spiele installieren | Menü › Spiele installieren |
 | Optimierung | Energieprofil „performance“, GameMode falls installiert | Ruhezustand aufschieben |
 
+- **Steam-Windows-Spiele auf dem Mac:** Menü › Spiele installieren › „Steam für Windows einrichten“. Gameview lädt [Wine](https://github.com/Gcenx/macOS_Wine_builds) 11.23 und [DXMT](https://github.com/3Shain/dxmt) (DirectX 10 und 11 auf Metal), installiert Steam von Valve und zeigt die Spiele daraus in der Bibliothek. DirectX-12-Spiele laufen damit nicht. Ohne eine kleine Änderung an Wine bliebe Steams Fenster schwarz; sie steht in [steam-browser.patch](packaging/wine/steam-browser.patch) und wird beim Bauen aus dem Wine-Quelltext übersetzt. Steams Browser läuft dadurch ohne seine Sandbox. Steams eigene Dateien bleiben unverändert.
 - Die Werkzeuge lädt Gameview erst, wenn du sie brauchst, in fester Version und geprüft per SHA-256. Epic läuft über [legendary](https://github.com/legendary-gl/legendary).
 - Jedes Windows-Programm bekommt eine eigene Umgebung.
 - **Linux** braucht Python 3 für Proton und für Titelmusik `ffplay` oder `mpv`. Start: `tar -xzf Gameview-linux-x64.tar.gz && ./Gameview`.

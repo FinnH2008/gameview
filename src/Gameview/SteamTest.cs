@@ -40,7 +40,7 @@ internal static class SteamTest
             var system = new RealSystem();
             var patched = false;
             // Steam aktualisiert sich beim ersten Start selbst, erst danach kommt sein Browser
-            for (var minute = 1; minute <= 8; minute++)
+            for (var minute = 1; minute <= 6; minute++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(60));
                 var programs = system.Pids().Select(system.PathOf).OfType<string>().Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
@@ -49,8 +49,22 @@ internal static class SteamTest
                     patched |= (await ps.StandardOutput.ReadToEndAsync()).Split('\n').Any(l => l.Contains("steamwebhelper") && l.Contains("--in-process-gpu"));
                 Process.Start("screencapture", ["-x", Path.Combine(folder, $"bild{minute}.png")]).WaitForExit();
                 Say($"INFO   Minute {minute}: {string.Join(", ", programs)}; Browser angepasst: {patched}");
-                if (patched && minute >= 5) break;
+                if (patched && minute >= 4) break;
             }
+            // Zum Nachsehen: was läuft, was Wine gemeldet hat, was Steam selbst aufschreibt, und wie der Schirm aussieht
+            Say($"INFO   steam.exe beendet: {(process.HasExited ? "ja, Ende " + process.ExitCode : "nein")}");
+            using (var ps = Process.Start(new ProcessStartInfo("ps", "-axww -o pid=,command=") { RedirectStandardOutput = true })!)
+                foreach (var line in (await ps.StandardOutput.ReadToEndAsync()).Split('\n'))
+                    if (line.Contains("wine", StringComparison.OrdinalIgnoreCase) || line.Contains(".exe", StringComparison.OrdinalIgnoreCase))
+                        Say($"PS     {line.Trim()} => {(int.TryParse(line.Trim().Split(' ')[0], out var pid) ? system.PathOf(pid) : null)}");
+            void Tail(string label, string file, int count)
+            {
+                if (!File.Exists(file)) { Say($"{label} fehlt: {file}"); return; }
+                lock (gate) foreach (var line in File.ReadLines(file).TakeLast(count)) Say($"{label} {line}");
+            }
+            Tail("WINE  ", output, 60);
+            foreach (var name in new[] { "bootstrap_log.txt", "webhelper.txt", "cef_log.txt" })
+                Tail("STEAM ", Path.Combine(steam.Root, "logs", name), 30);
             Say($"{(patched ? "OK    " : "FEHLER")} Steams Browser läuft mit der Anpassung");
             return patched ? 0 : 1;
         }

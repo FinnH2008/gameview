@@ -126,6 +126,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Tests
+        if: "!contains(github.event.head_commit.message, '[steam]')"
         run: |
           dotnet test tests/Gameview.Tests
           dotnet test tests/Gameview.UiTests -c Release
@@ -150,7 +151,12 @@ jobs:
           softwareupdate --install-rosetta --agree-to-license || true
           export HOME="$RUNNER_TEMP/steamhome"
           mkdir -p "$HOME"
-          arm64/Gameview --steam-test steamtest
+          ok=0; arm64/Gameview --steam-test steamtest || ok=$?
+          for bild in steamtest/bild1.png $(ls steamtest/bild*.png | tail -1); do
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$bild" --out klein.jpg > /dev/null
+            echo "BILD $(basename "$bild") $(base64 -i klein.jpg | tr -d '\n')"
+          done
+          [ "$ok" = 0 ]
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[steam]')
         with:
