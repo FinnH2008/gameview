@@ -2,6 +2,7 @@
 
 ### Highlights
 - **Neu: Linux und macOS**, mit Proton beziehungsweise Wine für Windows-Spiele und Epic-Spielen ohne Epic-Launcher
+- **Neu: Windows-Steam auf dem Mac**, von Gameview eingerichtet (DirectX 10 und 11, kein DirectX 12)
 - **Spiele aus allen Launchern** (Steam, Epic, GOG, Xbox und mehr) mit Covern, Hintergrundbildern und Titelmusik
 - **Neu: Trophäen** mit Fortschritt und Seltenheit (Steam)
 - **Neu: Schnellmenü** mit Tonausgabe, Akkustand, FPS und Temperatur
