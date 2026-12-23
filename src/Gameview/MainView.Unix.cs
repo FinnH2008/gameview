@@ -14,7 +14,7 @@ public sealed partial class MainView
     private static string RunnerName => OperatingSystem.IsMacOS() ? "Wine" : "Proton";
 
     private static string SteamInstallText => OperatingSystem.IsMacOS()
-        ? "Steam öffnet sich. Auf dem Mac installiert es nur Spiele mit Mac-Version. Für reine Windows-Spiele installierst du Windows-Steam über Menü › Spiele installieren."
+        ? "Steam öffnet sich. Das Mac-Steam installiert nur Spiele mit Mac-Version."
         : OperatingSystem.IsLinux()
             ? "Steam öffnet sich und fragt nach dem Speicherort. Für Windows-Spiele nimmt Steam selbst das passende Proton."
             : "Steam öffnet sich und fragt nach dem Speicherort. Sobald es fertig ist, erscheint das Spiel in deiner Bibliothek.";
@@ -23,6 +23,8 @@ public sealed partial class MainView
     {
         if (Model.Unix is not { } unix) return;
         var options = new List<(string, string?, Action)> { ("Windows-Programm installieren", "download", InstallProgram) };
+        if (unix.WindowsSteam is { Available: true } windows)
+            options.Insert(0, windows.Ready ? ("Windows-Steam öffnen", "play", () => OpenWindowsSteam(windows)) : ("Steam für Windows einrichten", "download", () => SetUpSteam(windows)));
         if (unix.Epic.SignedIn) options.Add(($"Epic-Konto: {unix.Epic.Account}", "friends", () => Ask("Epic-Konto", "Deine Epic-Spiele stehen in der Bibliothek.",
             ("Liste neu laden", () => EpicWork(() => unix.Epic.Refresh(), "Epic-Spiele geladen")),
             ("Abmelden", () => EpicWork(unix.Epic.SignOut, "Abgemeldet")), ("Schließen", () => { }))));
@@ -30,6 +32,63 @@ public sealed partial class MainView
         options.Add(("Schließen", null, () => { }));
         Menu("Spiele installieren", "Steam-Spiele installierst du direkt aus der Bibliothek.", options);
     }
+
+    // ---------- Windows-Steam auf dem Mac ----------
+
+    private bool MacSteamInstalled => Model.Unix is { } u && u.Steam.Read(@"HKCU\Software\Valve\Steam", "SteamPath") is not null;
+
+    private void InstallOnMac(Game g, WindowsSteam windows)
+    {
+        var options = new List<(string, Action)>();
+        if (windows.Ready) options.Add(("Windows-Version installieren", () => { Model.WaitFor(g); OpenWindowsSteam(windows, "steam://install/" + g.Id["steam:".Length..]); }));
+        else options.Add(("Windows-Steam einrichten", () => SetUpSteam(windows)));
+        if (MacSteamInstalled) options.Add(("Mac-Version über Mac-Steam", () => InstallWithSteam(g)));
+        options.Add(("Abbrechen", () => { }));
+        Ask($"{g.Title} installieren?", windows.Ready
+            ? "Windows-Steam öffnet sich und installiert das Spiel."
+            : "Für die Windows-Version braucht es einmal Steam für Windows. Gameview richtet es ein.", options.ToArray());
+    }
+
+    private void OpenWindowsSteam(WindowsSteam windows, params string[] args)
+    {
+        try
+        {
+            windows.CopyIntoPrefix();
+            System.Diagnostics.Process.Start(windows.Command([windows.Exe, .. args]))?.Dispose();
+            Minimize?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { Toast("Steam ließ sich nicht starten: " + e.Message); }
+    }
+
+    private bool _settingUp;
+
+    private void SetUpSteam(WindowsSteam windows) => Ask("Steam für Windows einrichten",
+        "Gameview lädt Wine und DXMT (rund 260 MB) und installiert dann Steam von Valve. Danach meldest du dich im Steam-Fenster an, dafür brauchst du Maus und Tastatur.\nDamit das Fenster auf dem Mac etwas zeigt, läuft Steams eingebauter Browser ohne seine Sandbox.",
+        ("Einrichten", async () =>
+        {
+            if (_settingUp) { Toast("Steam wird schon eingerichtet"); return; }
+            _settingUp = true;
+            var shown = "";
+            var progress = new Progress<(string Step, int Percent)>(p =>
+            {
+                var text = p.Percent / 25 > 0 ? $"{p.Step}, {p.Percent} %" : p.Step;
+                if (p.Step + p.Percent / 25 == shown) return;
+                shown = p.Step + p.Percent / 25;
+                Toast(text);
+            });
+            try
+            {
+                await windows.Install(progress);
+                Toast("Steam ist eingerichtet. Beim ersten Start aktualisiert es sich, das dauert etwas.");
+                OpenWindowsSteam(windows);
+                await Model.Scan();
+            }
+            catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or OperationCanceledException)
+            {
+                Toast("Einrichten fehlgeschlagen: " + e.Message);
+            }
+            finally { _settingUp = false; }
+        }), ("Abbrechen", () => { }));
 
     private async void EpicWork(Func<Task> work, string done)
     {

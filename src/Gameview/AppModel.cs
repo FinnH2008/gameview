@@ -45,6 +45,8 @@ public sealed class AppModel
         Session = new GameSession(System, Optimizer, Store);
         Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);
         _registry = OperatingSystem.IsWindows() ? new WindowsRegistry() : Unix?.Steam ?? (IRegistry)new EmptyRegistry();
+        // Mac ohne eigenes Steam: dann ist das Windows-Steam in Wine die Quelle
+        if (Unix?.WindowsSteam is { Ready: true } windows && SteamScanner.FindRoot(_registry) is null) _registry = new SteamAt(windows.Root);
         _steamRoot = demo ? null : SteamScanner.FindRoot(_registry);
         _steam = new SteamFriends(_steamRoot);
         _trophies = new SteamTrophies(_steamRoot, _steam.OwnId);
@@ -101,15 +103,17 @@ public sealed class AppModel
     /// <summary>Fortschritt der Downloads nachsehen. Liefert die Namen frisch installierter Spiele.</summary>
     public async Task<IReadOnlyList<string>> CheckDownloads()
     {
-        if (_steamRoot is not { } root) return [];
-        try { Downloads = await Task.Run(() => SteamScanner.Downloads(root)); }
+        // Auf dem Mac kann auch das Windows-Steam gerade laden
+        var roots = new[] { _steamRoot, Unix?.WindowsSteam is { Ready: true } w ? w.Root : null }.OfType<string>().Distinct().ToList();
+        if (roots.Count == 0) return [];
+        try { Downloads = await Task.Run(() => roots.SelectMany(SteamScanner.Downloads).GroupBy(d => d.Key).ToDictionary(d => d.Key, d => d.Max(x => x.Value))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         var now = DateTime.UtcNow;
         foreach (var id in Downloads.Keys) _waiting[id] = now;
         if (_waiting.Keys.All(Downloads.ContainsKey)) return []; // nichts fertig geworden
         var before = Games.Select(g => g.Id).ToHashSet();
-        var scanner = new SteamScanner(_registry);
-        var here = (await Task.Run(() => GameLibrary.Scan([scanner], new Config()))).Games;
+        IStoreScanner[] scanners = Unix is { WindowsSteam: not null } u ? [new SteamScanner(_registry), new WineSteamScanner(u.Prefixes)] : [new SteamScanner(_registry)];
+        var here = (await Task.Run(() => GameLibrary.Scan(scanners, new Config()))).Games;
         var done = here.Where(g => _waiting.Remove(AppId(g)) && !before.Contains(g.Id)).Select(g => g.Title).ToList();
         foreach (var (id, _) in _waiting.Where(w => now - w.Value > TimeSpan.FromMinutes(10)).ToArray()) _waiting.Remove(id);
         if (done.Count > 0) await Scan();
@@ -130,8 +134,9 @@ public sealed class AppModel
             await unix.Tools.Ensure(tool, progress is null ? null : new Progress<int>(p => progress.Report((tool.Name, p))), cancel);
     }
 
-    /// <summary>Fehlt für dieses Spiel noch Proton oder Wine?</summary>
-    public bool NeedsRunner(Game g) => Unix is { } u && g.WindowsProgram && u.Runner.Wanted is { } t && !u.Tools.Has(t);
+    /// <summary>Fehlt für dieses Spiel noch Proton oder Wine? Das Windows-Steam bringt sein eigenes mit.</summary>
+    public bool NeedsRunner(Game g) => Unix is { } u && g.WindowsProgram && !(u.WindowsSteam is { Ready: true } s && g.Prefix == s.Prefix)
+        && u.Runner.Wanted is { } t && !u.Tools.Has(t);
 
     public void AddProgram(string title, string exe, string prefix) => Store.Update(c =>
         c.ManualGames.Add(new ManualGame { Id = "manual:" + Guid.NewGuid().ToString("N"), Title = title, Exe = exe, Prefix = prefix }));

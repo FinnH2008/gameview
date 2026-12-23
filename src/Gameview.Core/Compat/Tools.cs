@@ -55,7 +55,7 @@ public sealed class ToolStore(string root, Func<string, CancellationToken, Task<
         var work = Folder(t) + ".neu";
         if (Directory.Exists(work)) Directory.Delete(work, true);
         Directory.CreateDirectory(work);
-        var archive = t.Url.EndsWith(".tar") || t.Url.EndsWith(".tar.xz");
+        var archive = t.Url.EndsWith(".tar") || t.Url.EndsWith(".tar.xz") || t.Url.EndsWith(".tar.gz");
         var download = Path.Combine(work, archive ? "download.tar" : t.File);
         try
         {

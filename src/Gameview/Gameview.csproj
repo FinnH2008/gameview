@@ -27,4 +27,10 @@
     <AvaloniaResource Include="Assets/**" />
     <InternalsVisibleTo Include="Gameview.UiTests" />
   </ItemGroup>
+  <!-- Die für Steam geänderte Wine-Datei baut GitHub aus dem Quelltext (packaging/wine/build.sh), nur für den Mac -->
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('osx'))">
+    <EmbeddedResource Include="..\..\packaging\wine\out\x86_64-windows\kernelbase.dll" LogicalName="wine.x86_64-windows" Condition="Exists('..\..\packaging\wine\out\x86_64-windows\kernelbase.dll')" />
+    <EmbeddedResource Include="..\..\packaging\wine\out\i386-windows\kernelbase.dll" LogicalName="wine.i386-windows" Condition="Exists('..\..\packaging\wine\out\i386-windows\kernelbase.dll')" />
+  </ItemGroup>
+
 </Project>

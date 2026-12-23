@@ -50,14 +50,16 @@ public sealed partial class MainView
     public void Install(Game g)
     {
         if (g.Id.StartsWith("epic:")) { InstallEpic(g); return; }
-        Ask($"{g.Title} installieren?", SteamInstallText,
-        ("Installieren", () =>
-        {
-            if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
-            Model.WaitFor(g);
-            Minimize?.Invoke();
-            WindowsTools.OpenUrl(g.LaunchTarget);
-        }), ("Abbrechen", () => { }));
+        if (Model.Unix?.WindowsSteam is { Available: true } windows) { InstallOnMac(g, windows); return; }
+        Ask($"{g.Title} installieren?", SteamInstallText, ("Installieren", () => InstallWithSteam(g)), ("Abbrechen", () => { }));
+    }
+
+    private void InstallWithSteam(Game g)
+    {
+        if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
+        Model.WaitFor(g);
+        Minimize?.Invoke();
+        WindowsTools.OpenUrl(g.LaunchTarget);
     }
 
     // ---------- Updates ----------

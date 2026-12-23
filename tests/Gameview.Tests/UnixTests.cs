@@ -187,4 +187,39 @@ public sealed class UnixTests : IDisposable
         const string stat = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 65536.\nPages active: 5.\nPages inactive: 65536.\n";
         Assert.Equal(14, UnixTools.MacUsedGb(stat, 16));
     }
+
+    [Fact]
+    public void Windows_Steam_wird_zusammengesetzt_und_hat_sein_eigenes_Wine()
+    {
+        var tools = new ToolStore(_t.Dir("tools"));
+        var prefixes = _t.Dir("prefixes");
+        var steam = new WindowsSteam(tools, prefixes, arch => new MemoryStream(Encoding.UTF8.GetBytes("geändert " + arch)));
+        const string wine = "tools/wine-für-steam-11.23/Wine Devel.app/Contents/Resources/wine";
+        _t.File(wine + "/bin/wine", "");
+        foreach (var arch in new[] { "x86_64-windows", "i386-windows", "x86_64-unix" })
+        {
+            _t.Dir(wine + "/lib/wine/" + arch);
+            _t.File($"tools/dxmt-0.81/v0.81/{arch}/{(arch.EndsWith("unix") ? "winemetal.so" : "winemetal.dll")}", "dxmt");
+        }
+        Assert.True(steam.Available);
+        Assert.False(steam.Ready);
+        steam.Combine();
+        _t.Dir("prefixes/steam/drive_c/Program Files (x86)/Steam");
+        _t.File("prefixes/steam/drive_c/Program Files (x86)/Steam/steam.exe", "");
+        _t.Dir("prefixes/steam/drive_c/windows/system32");
+        steam.CopyIntoPrefix();
+
+        Assert.True(steam.Ready);
+        Assert.Equal("geändert i386-windows", File.ReadAllText(Path.Combine(_t.Root, wine, "lib/wine/i386-windows/kernelbase.dll")));
+        Assert.True(File.Exists(Path.Combine(steam.Prefix, "drive_c/windows/system32/winemetal.dll")));
+        var runner = new WindowsRunner(tools, prefixes, _ => null) { Wanted = ToolCatalog.Gptk, Steam = steam };
+        var info = runner.Command(steam.Exe, ["-applaunch", "10"], steam.Prefix)!;
+        Assert.Equal(steam.Program, info.FileName);
+        Assert.Equal([steam.Exe, "-applaunch", "10"], info.ArgumentList);
+        Assert.Null(runner.Command("/g/a.exe", [], Path.Combine(prefixes, "anderes")));
+    }
+
+    [Fact]
+    public void Ohne_die_Anpassung_wird_Windows_Steam_nicht_angeboten() =>
+        Assert.False(new WindowsSteam(new ToolStore(_t.Dir("tools")), _t.Dir("p"), _ => null).Available);
 }

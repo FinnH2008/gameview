@@ -1,0 +1,42 @@
+--- a/dlls/kernelbase/process.c
++++ b/dlls/kernelbase/process.c
+@@ -520,6 +520,26 @@
+     return ret;
+ }
+ 
++/* Gameview: Steam draws its windows with Chromium in a separate GPU process. Wine's macOS driver
++ * cannot show a picture drawn by another process, so the window stays black. Keep the drawing
++ * inside the browser process. Only Steam's browser is affected, and none of Steam's files change. */
++static WCHAR *steam_browser_cmdline( const WCHAR *app_name, const WCHAR *cmd_line )
++{
++    static const WCHAR options[] = L" --no-sandbox --in-process-gpu --disable-gpu";
++    const WCHAR *name = wcsrchr( app_name, '\\' );
++    WCHAR *ret;
++
++    name = name ? name + 1 : app_name;
++    if (wcsicmp( name, L"steamwebhelper.exe" )) return NULL;
++    /* its own child processes carry --type= and must stay as they are */
++    if (wcsstr( cmd_line, L"--type=" ) || wcsstr( cmd_line, L"--in-process-gpu" )) return NULL;
++    if (!(ret = RtlAllocateHeap( GetProcessHeap(), 0, (lstrlenW(cmd_line) + ARRAY_SIZE(options)) * sizeof(WCHAR) )))
++        return NULL;
++    lstrcpyW( ret, cmd_line );
++    lstrcatW( ret, options );
++    return ret;
++}
++
+ /**********************************************************************
+  *           CreateProcessInternalW   (kernelbase.@)
+  */
+@@ -560,6 +580,12 @@
+         app_name = name;
+     }
+ 
++    if ((p = steam_browser_cmdline( app_name, tidy_cmdline )))
++    {
++        if (tidy_cmdline != cmd_line) RtlFreeHeap( GetProcessHeap(), 0, tidy_cmdline );
++        tidy_cmdline = p;
++    }
++
+     /* Warn if unsupported features are used */
+ 
+     if (flags & (IDLE_PRIORITY_CLASS | HIGH_PRIORITY_CLASS | REALTIME_PRIORITY_CLASS |

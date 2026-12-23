@@ -22,7 +22,9 @@ internal static class Program
             try { using var p = System.Diagnostics.Process.GetProcessById(old); p.WaitForExit(20_000); }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException) { } // schon weg
         }
+        Core.Compat.UnixGames.Patched = arch => typeof(Program).Assembly.GetManifestResourceStream("wine." + arch);
         if (args.Contains("--selftest")) return SelfTest.Run(args);
+        if (args.Contains("--steam-test")) return SteamTest.Run(args).GetAwaiter().GetResult();
         var demo = args.Contains("--demo");
         EventWaitHandle? show = null;
         if (OperatingSystem.IsWindows() && !demo)
