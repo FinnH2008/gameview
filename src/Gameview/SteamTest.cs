@@ -26,21 +26,27 @@ internal static class SteamTest
             await steam.Install(new Progress<(string Step, int Percent)>(p => { if (p.Step != last) Say("INFO   " + (last = p.Step)); }));
             Say("OK     Steam ist installiert");
             var output = Path.Combine(folder, "steam.log");
-            var info = steam.Command(steam.Exe);
-            info.Environment["WINEDEBUG"] = "err+all";
-            info.RedirectStandardError = info.RedirectStandardOutput = true;
-            using var process = Process.Start(info)!;
             var gate = new Lock();
             void Keep(object _, DataReceivedEventArgs e) { if (e.Data is { } line) lock (gate) File.AppendAllText(output, line + "\n"); }
-            process.ErrorDataReceived += Keep;
-            process.OutputDataReceived += Keep;
-            process.BeginErrorReadLine();
-            process.BeginOutputReadLine();
+            Process Start()
+            {
+                var info = steam.Command(steam.Exe);
+                info.Environment["WINEDEBUG"] = "err+all";
+                info.RedirectStandardError = info.RedirectStandardOutput = true;
+                var started = Process.Start(info)!;
+                started.ErrorDataReceived += Keep;
+                started.OutputDataReceived += Keep;
+                started.BeginErrorReadLine();
+                started.BeginOutputReadLine();
+                return started;
+            }
+            var process = Start();
+            var restarts = 0;
 
             var system = new RealSystem();
             var patched = false;
             // Steam aktualisiert sich beim ersten Start selbst, erst danach kommt sein Browser
-            for (var minute = 1; minute <= 6; minute++)
+            for (var minute = 1; minute <= 7; minute++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(60));
                 var programs = system.Pids().Select(system.PathOf).OfType<string>().Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
@@ -50,6 +56,12 @@ internal static class SteamTest
                 Process.Start("screencapture", ["-x", Path.Combine(folder, $"bild{minute}.png")]).WaitForExit();
                 Say($"INFO   Minute {minute}: {string.Join(", ", programs)}; Browser angepasst: {patched}");
                 if (patched && minute >= 4) break;
+                if (process.HasExited && !programs.Contains("steam.exe") && restarts < 3)
+                {
+                    Say($"INFO   Steam hat sich beendet (Ende {process.ExitCode}), neuer Start {++restarts}");
+                    process.Dispose();
+                    process = Start();
+                }
             }
             // Zum Nachsehen: was läuft, was Wine gemeldet hat, was Steam selbst aufschreibt, und wie der Schirm aussieht
             Say($"INFO   steam.exe beendet: {(process.HasExited ? "ja, Ende " + process.ExitCode : "nein")}");
@@ -66,6 +78,7 @@ internal static class SteamTest
                 lock (gate)
                 {
                     var all = File.ReadAllLines(output);
+                    foreach (var line in all.Where(l => !l.Contains("fixme:") && !l.Contains("[mvk")).TakeLast(20)) Say("CRASH  zuletzt: " + line);
                     var crashes = all.Count(l => l.Contains("Unhandled "));
                     Say($"INFO   Abstürze laut Wine: {crashes}");
                     var first = Array.FindIndex(all, l => l.Contains("Unhandled "));
