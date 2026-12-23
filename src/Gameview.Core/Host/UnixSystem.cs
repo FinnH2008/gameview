@@ -95,7 +95,11 @@ public sealed partial class RealSystem
         nint size = buffer.Length;
         fixed (byte* data = buffer)
             if (sysctl(name, 3, data, &size, 0, 0) != 0) return (null, [], []);
-        return ParseProcArgs(buffer.AsSpan(0, (int)size));
+        var (executable, command, environment) = ParseProcArgs(buffer.AsSpan(0, (int)size));
+        // Der Pfad in den Argumenten ist der, mit dem gestartet wurde, also vielleicht relativ
+        var path = stackalloc byte[4096];
+        var length = proc_pidpath(pid, path, 4096);
+        return (length > 0 ? Encoding.UTF8.GetString(path, length) : executable, command, environment);
     }
 
     /// <summary>Aufbau bei macOS: Anzahl der Argumente, Programmpfad, Füllnullen, Argumente, Umgebung.</summary>
@@ -145,6 +149,9 @@ public sealed partial class RealSystem
         }
         Process.Start(info)?.Dispose();
     }
+
+    [LibraryImport("libproc")]
+    private static unsafe partial int proc_pidpath(int pid, byte* buffer, uint size);
 
     [LibraryImport("libc", SetLastError = true)]
     private static unsafe partial int sysctl(int* name, uint count, byte* old, nint* oldSize, nint @new, nint newSize);

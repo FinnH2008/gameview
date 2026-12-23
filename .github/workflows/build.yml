@@ -73,8 +73,8 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           mkdir -p "$HOME/.local/share/Steam/steamapps/common/Testspiel" "$RUNNER_TEMP/spiel"
           echo '"AppState" { "appid" "42" "name" "Steam Eins" "StateFlags" "4" "installdir" "Testspiel" }' > "$HOME/.local/share/Steam/steamapps/appmanifest_42.acf"
-          cp /bin/sleep "$RUNNER_TEMP/spiel/Testspiel"
-          ok=0; xvfb-run -a publish/Gameview --selftest ergebnis.txt "$RUNNER_TEMP/spiel/Testspiel" 4 || ok=$?
+          printf '#include <unistd.h>\nint main(void){sleep(4);return 0;}\n' > spiel.c && gcc spiel.c -o "$RUNNER_TEMP/spiel/Testspiel"
+          ok=0; xvfb-run -a publish/Gameview --selftest ergebnis.txt "$RUNNER_TEMP/spiel/Testspiel" || ok=$?
           cat ergebnis.txt
           [ "$ok" = 0 ]
           grep -q steam:42 ergebnis.txt

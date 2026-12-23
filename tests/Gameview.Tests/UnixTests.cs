@@ -179,4 +179,12 @@ public sealed class UnixTests : IDisposable
     [Fact]
     public void Autostart_Eintrag_setzt_den_Pfad_in_Anfuehrungszeichen() =>
         Assert.Contains("Exec=\"/a b/Gameview\" --background", UnixTools.DesktopEntry("/a b/Gameview", "--background"));
+
+    [Fact]
+    public void Mac_Auslastung_und_Speicher()
+    {
+        Assert.Equal(30, UnixTools.MacCpu("  100.0\n 20.0\n", 4));
+        const string stat = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 65536.\nPages active: 5.\nPages inactive: 65536.\n";
+        Assert.Equal(14, UnixTools.MacUsedGb(stat, 16));
+    }
 }

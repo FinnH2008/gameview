@@ -24,9 +24,40 @@ internal static class UnixTools
 
     private static long _idle, _total;
 
+    private static string? Output(string program, params string[] args)
+    {
+        if (WindowsRunner.Which(program) is not { } path) return null;
+        var info = new ProcessStartInfo(path) { RedirectStandardOutput = true };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        info.Environment["LC_ALL"] = "C";
+        try
+        {
+            using var p = Process.Start(info)!;
+            var text = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            return text;
+        }
+        catch (Win32Exception) { return null; }
+    }
+
+    /// <summary>ps nennt je Prozess den Anteil an einem Kern, zusammen geteilt durch alle Kerne.</summary>
+    public static double MacCpu(string ps, int cores) => Math.Clamp(ps.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Sum(l => double.TryParse(l.Trim(), CultureInfo.InvariantCulture, out var v) ? v : 0) / cores, 0, 100);
+
+    /// <summary>Frei ist, was vm_stat als frei, inaktiv oder auf Vorrat geladen führt.</summary>
+    public static double MacUsedGb(string vmStat, double totalGb)
+    {
+        var lines = vmStat.Split('\n');
+        var page = long.Parse(new string(lines[0].SkipWhile(c => !char.IsDigit(c)).TakeWhile(char.IsDigit).ToArray()));
+        var free = lines.Where(l => l.StartsWith("Pages free:") || l.StartsWith("Pages inactive:") || l.StartsWith("Pages speculative:"))
+            .Sum(l => long.Parse(l[(l.IndexOf(':') + 1)..].Trim().TrimEnd('.')));
+        return totalGb - free * page / (1024.0 * 1024 * 1024);
+    }
+
     public static double? CpuUsage()
     {
-        if (Mac || !File.Exists("/proc/stat")) return null;
+        if (Mac) return Output("ps", "-A", "-o", "%cpu=") is { } ps ? MacCpu(ps, Environment.ProcessorCount) : null;
+        if (!File.Exists("/proc/stat")) return null;
         var parts = File.ReadLines("/proc/stat").First().Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Take(8).Select(long.Parse).ToArray();
         var (idle, total) = (parts[3] + parts[4], parts.Sum());
         var (di, dt) = (idle - _idle, total - _total);
@@ -36,7 +67,12 @@ internal static class UnixTools
 
     public static (double UsedGb, double TotalGb)? Memory()
     {
-        if (Mac || !File.Exists("/proc/meminfo")) return null;
+        if (Mac)
+        {
+            var all = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024.0 * 1024 * 1024);
+            return Output("vm_stat") is { Length: > 0 } stat ? (MacUsedGb(stat, all), all) : null;
+        }
+        if (!File.Exists("/proc/meminfo")) return null;
         double Gb(string key) => File.ReadLines("/proc/meminfo").Where(l => l.StartsWith(key + ":"))
             .Select(l => double.Parse(l.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1], CultureInfo.InvariantCulture) / (1024 * 1024)).FirstOrDefault();
         var total = Gb("MemTotal");
