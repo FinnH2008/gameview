@@ -1,13 +1,13 @@
 namespace Gameview.Core.Library;
 
 /// <summary>Auf dem Mac: Spiele aus einem Windows-Steam, das du in eine Wine-Umgebung installiert hast.</summary>
-public sealed class WineSteamScanner(string prefixes) : IStoreScanner
+public sealed class WineSteamScanner(string prefixes, params string[] more) : IStoreScanner
 {
     public string Store => "Steam";
 
     public IEnumerable<Game> Scan()
     {
-        foreach (var prefix in Directory.Exists(prefixes) ? Directory.EnumerateDirectories(prefixes) : [])
+        foreach (var prefix in (Directory.Exists(prefixes) ? Directory.EnumerateDirectories(prefixes) : []).Concat(more))
         {
             var root = Path.Combine(prefix, "drive_c", "Program Files (x86)", "Steam");
             var exe = Path.Combine(root, "steam.exe");

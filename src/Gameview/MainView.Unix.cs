@@ -23,8 +23,8 @@ public sealed partial class MainView
     {
         if (Model.Unix is not { } unix) return;
         var options = new List<(string, string?, Action)> { ("Windows-Programm installieren", "download", InstallProgram) };
-        if (unix.WindowsSteam is { Available: true } windows)
-            options.Insert(0, windows.Ready ? ("Windows-Steam öffnen", "play", () => OpenWindowsSteam(windows)) : ("Steam für Windows einrichten", "download", () => SetUpSteam(windows)));
+        if (unix.WindowsSteam12 is not null || unix.WindowsSteam is { Available: true })
+            options.Insert(0, ("Steam für Windows", "play", () => ShowWindowsSteam(unix)));
         if (unix.Epic.SignedIn) options.Add(($"Epic-Konto: {unix.Epic.Account}", "friends", () => Ask("Epic-Konto", "Deine Epic-Spiele stehen in der Bibliothek.",
             ("Liste neu laden", () => EpicWork(() => unix.Epic.Refresh(), "Epic-Spiele geladen")),
             ("Abmelden", () => EpicWork(unix.Epic.SignOut, "Abgemeldet")), ("Schließen", () => { }))));
@@ -37,17 +37,76 @@ public sealed partial class MainView
 
     private bool MacSteamInstalled => Model.Unix is { } u && u.Steam.Read(@"HKCU\Software\Valve\Steam", "SteamPath") is not null;
 
-    private void InstallOnMac(Game g, WindowsSteam windows)
+    private void ShowWindowsSteam(UnixGames unix)
     {
+        var options = new List<(string, string?, Action)>();
+        if (unix.WindowsSteam12 is { } twelve)
+        {
+            if (!twelve.Ready) options.Add(("Mit DirectX 12 einrichten (Beta)", "download", () => SetUpSteam12(twelve)));
+            else
+            {
+                options.Add(("Öffnen (DirectX 12)", "play", () => OpenSteam12(twelve)));
+                options.Add((twelve.UsesD3DMetal ? "Übersetzer: D3DMetal" : "Übersetzer: DXMT", "settings", () => SwitchTranslator(twelve)));
+                options.Add(("Beenden", "stop", () => StopSteam12(twelve)));
+            }
+        }
+        if (unix.WindowsSteam is { Available: true } eleven)
+            options.Add(eleven.Ready ? ("Öffnen (bis DirectX 11)", "play", () => OpenWindowsSteam(eleven)) : ("Ohne DirectX 12 einrichten", "download", () => SetUpSteam(eleven)));
+        options.Add(("Schließen", null, () => { }));
+        Menu("Steam für Windows", "", options);
+    }
+
+    private void InstallOnMac(Game g)
+    {
+        if (Model.Unix is not { } unix) return;
+        var url = "steam://install/" + g.Id["steam:".Length..];
         var options = new List<(string, Action)>();
-        if (windows.Ready) options.Add(("Windows-Version installieren", () => { Model.WaitFor(g); OpenWindowsSteam(windows, "steam://install/" + g.Id["steam:".Length..]); }));
-        else options.Add(("Windows-Steam einrichten", () => SetUpSteam(windows)));
+        if (unix.WindowsSteam12 is { Ready: true } twelve)
+            options.Add(("Windows-Version installieren", () => { Model.WaitFor(g); OpenSteam12(twelve, url); }));
+        else if (unix.WindowsSteam is { Ready: true } eleven)
+            options.Add(("Windows-Version installieren", () => { Model.WaitFor(g); OpenWindowsSteam(eleven, url); }));
+        else options.Add(("Windows-Steam einrichten", () => ShowWindowsSteam(unix)));
         if (MacSteamInstalled) options.Add(("Mac-Version über Mac-Steam", () => InstallWithSteam(g)));
         options.Add(("Abbrechen", () => { }));
-        Ask($"{g.Title} installieren?", windows.Ready
+        Ask($"{g.Title} installieren?", unix.WindowsSteams().Any()
             ? "Windows-Steam öffnet sich und installiert das Spiel."
             : "Für die Windows-Version braucht es einmal Steam für Windows. Gameview richtet es ein.", options.ToArray());
     }
+
+    private async void OpenSteam12(WindowsSteam12 steam, params string[] args)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(await steam.Command(args))?.Dispose();
+            Minimize?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { Toast("Steam ließ sich nicht starten: " + e.Message); }
+    }
+
+    private async void StopSteam12(WindowsSteam12 steam)
+    {
+        try { await steam.Stop(); Toast("Steam ist beendet"); }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { Toast("Das hat nicht geklappt: " + e.Message); }
+    }
+
+    private void SwitchTranslator(WindowsSteam12 steam) => Ask("Übersetzer wechseln",
+        steam.UsesD3DMetal
+            ? "D3DMetal von Apple kann DirectX 12, aber nur 64-Bit-Spiele. DXMT nimmst du für ältere Spiele oder wenn eines Fehler zeigt.\nSteam wird dabei beendet."
+            : "DXMT kann bis DirectX 11. D3DMetal von Apple brauchst du für DirectX-12-Spiele.\nSteam wird dabei beendet.",
+        (steam.UsesD3DMetal ? "Zu DXMT wechseln" : "Zu D3DMetal wechseln", async () =>
+        {
+            try
+            {
+                await steam.Stop();
+                await steam.UseD3DMetal(!steam.UsesD3DMetal);
+                Toast(steam.UsesD3DMetal ? "Ab jetzt D3DMetal" : "Ab jetzt DXMT");
+            }
+            catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception) { Toast("Das hat nicht geklappt: " + e.Message); }
+        }), ("Abbrechen", () => { }));
+
+    private void SetUpSteam12(WindowsSteam12 steam) => Ask("Steam mit DirectX 12 einrichten",
+        "Gameview lädt Wine samt Apples D3DMetal vom Projekt Sikarugir (rund 260 MB) und installiert Steam von Valve. Beides braucht Rosetta und macOS 14.6 oder neuer.\nWichtig: Das Startprogramm von Sikarugir ist nicht quelloffen, und du meldest dich darin mit deinem Steam-Konto an. Für D3DMetal gilt Apples Lizenz, nur für private Nutzung.",
+        ("Einrichten", () => RunSetup(steam.Install, () => OpenSteam12(steam))), ("Abbrechen", () => { }));
 
     private void OpenWindowsSteam(WindowsSteam windows, params string[] args)
     {
@@ -64,31 +123,32 @@ public sealed partial class MainView
 
     private void SetUpSteam(WindowsSteam windows) => Ask("Steam für Windows einrichten",
         "Gameview lädt Wine und DXMT (rund 260 MB) und installiert dann Steam von Valve. Danach meldest du dich im Steam-Fenster an, dafür brauchst du Maus und Tastatur.\nDamit das Fenster auf dem Mac etwas zeigt, läuft Steams eingebauter Browser ohne seine Sandbox.",
-        ("Einrichten", async () =>
+        ("Einrichten", () => RunSetup(windows.Install, () => OpenWindowsSteam(windows))), ("Abbrechen", () => { }));
+
+    private async void RunSetup(Func<IProgress<(string Step, int Percent)>, CancellationToken, Task> install, Action open)
+    {
+        if (_settingUp) { Toast("Steam wird schon eingerichtet"); return; }
+        _settingUp = true;
+        var shown = "";
+        var progress = new Progress<(string Step, int Percent)>(p =>
         {
-            if (_settingUp) { Toast("Steam wird schon eingerichtet"); return; }
-            _settingUp = true;
-            var shown = "";
-            var progress = new Progress<(string Step, int Percent)>(p =>
-            {
-                var text = p.Percent / 25 > 0 ? $"{p.Step}, {p.Percent} %" : p.Step;
-                if (p.Step + p.Percent / 25 == shown) return;
-                shown = p.Step + p.Percent / 25;
-                Toast(text);
-            });
-            try
-            {
-                await windows.Install(progress);
-                Toast("Steam ist eingerichtet. Beim ersten Start aktualisiert es sich, das dauert etwas.");
-                OpenWindowsSteam(windows);
-                await Model.Scan();
-            }
-            catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or OperationCanceledException)
-            {
-                Toast("Einrichten fehlgeschlagen: " + e.Message);
-            }
-            finally { _settingUp = false; }
-        }), ("Abbrechen", () => { }));
+            if (p.Step + p.Percent / 25 == shown) return;
+            shown = p.Step + p.Percent / 25;
+            Toast(p.Percent / 25 > 0 ? $"{p.Step}, {p.Percent} %" : p.Step);
+        });
+        try
+        {
+            await install(progress, CancellationToken.None);
+            Toast("Steam ist eingerichtet. Beim ersten Start aktualisiert es sich, das dauert etwas.");
+            open();
+            await Model.Scan();
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Toast("Einrichten fehlgeschlagen: " + e.Message);
+        }
+        finally { _settingUp = false; }
+    }
 
     private async void EpicWork(Func<Task> work, string done)
     {

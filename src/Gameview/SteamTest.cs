@@ -10,6 +10,45 @@ namespace Gameview;
 /// </summary>
 internal static class SteamTest
 {
+    /// <summary>Dasselbe für die Variante mit DirectX 12: Gameview --steam12-test ordner</summary>
+    public static async Task<int> Run12(string[] args)
+    {
+        var folder = Directory.CreateDirectory(args.FirstOrDefault(a => !a.StartsWith("--")) ?? "steamtest").FullName;
+        void Say(string line)
+        {
+            Console.WriteLine(line);
+            File.AppendAllText(Path.Combine(folder, "ergebnis.txt"), line + "\n");
+        }
+        try
+        {
+            if (UnixGames.Default().WindowsSteam12 is not { } steam) { Say("FEHLER Kein Mac mit Apple-Chip"); return 1; }
+            var last = "";
+            await steam.Install(new Progress<(string Step, int Percent)>(p => { if (p.Step != last) Say("INFO   " + (last = p.Step)); }));
+            Say("OK     Steam ist installiert");
+            using var process = Process.Start(await steam.Command([]))!;
+            var system = new RealSystem();
+            var seen = 0;
+            var found = false;
+            for (var minute = 1; minute <= 10 && seen < 3; minute++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(60));
+                using var ps = Process.Start(new ProcessStartInfo("ps", "-axww -o pid=,command=") { RedirectStandardOutput = true })!;
+                var lines = (await ps.StandardOutput.ReadToEndAsync()).Split('\n').Where(l => l.Contains(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (lines.Any(l => l.Contains("steamwebhelper"))) seen++;
+                // So erkennt Gameview laufende Spiele
+                found |= system.Pids().Select(system.PathOf).Any(path => path?.EndsWith("steam.exe", StringComparison.OrdinalIgnoreCase) == true && GameSession.IsInside(path, steam.Root));
+                Process.Start("screencapture", ["-x", Path.Combine(folder, $"bild{minute}.png")]).WaitForExit();
+                Say($"INFO   Minute {minute}: {lines.Count} Windows-Prozesse, Steams Browser {seen}x gesehen, steam.exe zugeordnet: {found}");
+                if (minute is 5 or 10) foreach (var line in lines) Say("PS     " + line.Trim());
+            }
+            Say($"{(seen > 0 ? "OK    " : "FEHLER")} Steams Browser läuft");
+            Say($"{(found ? "OK    " : "FEHLER")} Gameview erkennt Prozesse aus der App");
+            await steam.Stop();
+            return seen > 0 && found ? 0 : 1;
+        }
+        catch (Exception e) { Say("FEHLER " + e); return 1; }
+    }
+
     public static async Task<int> Run(string[] args)
     {
         var folder = Directory.CreateDirectory(args.FirstOrDefault(a => !a.StartsWith("--")) ?? "steamtest").FullName;

@@ -24,6 +24,7 @@ internal static class Program
         }
         Core.Compat.UnixGames.Patched = arch => typeof(Program).Assembly.GetManifestResourceStream("wine." + arch);
         if (args.Contains("--selftest")) return SelfTest.Run(args);
+        if (args.Contains("--steam12-test")) return SteamTest.Run12(args).GetAwaiter().GetResult();
         if (args.Contains("--steam-test")) return SteamTest.Run(args).GetAwaiter().GetResult();
         var demo = args.Contains("--demo");
         EventWaitHandle? show = null;
