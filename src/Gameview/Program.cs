@@ -93,9 +93,9 @@ public sealed partial class MainWindow : Window
         if (background) { WindowState = WindowState.Minimized; ShowActivated = false; }
         Content = _view = new MainView(model);
 
-        if (OperatingSystem.IsWindows() && !model.Demo)
+        if (!model.Demo)
         {
-            _view.Music = new ThemeMusic(model, new MusicPlayer()) { WindowActive = false };
+            _view.Music = new ThemeMusic(model, OperatingSystem.IsWindows() ? new MusicPlayer() : new ProcessMusic()) { WindowActive = false };
             Activated += (_, _) => { _view.Music.WindowActive = true; _view.Music.Update(); };
             Deactivated += (_, _) => { _view.Music.WindowActive = false; _view.Music.Update(); };
         }

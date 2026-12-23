@@ -42,11 +42,15 @@ public sealed partial class MainView
 
     public string InstallState(Game g)
     {
+        if (Model.Installing.TryGetValue(g.Id, out var running)) return $"Wird installiert, {running.Percent} %";
         if (uint.TryParse(g.Id[(g.Id.IndexOf(':') + 1)..], out var id) && Model.Downloads.TryGetValue(id, out var percent)) return $"Steam lädt es gerade, {percent} %";
         return g.PlaySeconds >= 60 ? $"Nicht installiert, {Ui.PlayTime(g.PlaySeconds)}" : "Nicht installiert";
     }
 
-    public void Install(Game g) => Ask($"{g.Title} installieren?", "Steam öffnet sich und fragt nach dem Speicherort. Sobald es fertig ist, erscheint das Spiel in deiner Bibliothek.",
+    public void Install(Game g)
+    {
+        if (g.Id.StartsWith("epic:")) { InstallEpic(g); return; }
+        Ask($"{g.Title} installieren?", SteamInstallText,
         ("Installieren", () =>
         {
             if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
@@ -54,6 +58,7 @@ public sealed partial class MainView
             Minimize?.Invoke();
             WindowsTools.OpenUrl(g.LaunchTarget);
         }), ("Abbrechen", () => { }));
+    }
 
     // ---------- Updates ----------
 

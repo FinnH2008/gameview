@@ -53,9 +53,89 @@ jobs:
           path: publish/Gameview.exe
           if-no-files-found: error
 
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Tests
+        run: |
+          dotnet test tests/Gameview.Tests
+          dotnet test tests/Gameview.UiTests -c Release
+      - name: Gameview für Linux bauen
+        run: dotnet publish src/Gameview -c Release -r linux-x64 -o publish
+      - name: Selbsttest auf echtem Linux
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          export HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME/.local/share/Steam/steamapps/common/Testspiel" "$RUNNER_TEMP/spiel"
+          echo '"AppState" { "appid" "42" "name" "Steam Eins" "StateFlags" "4" "installdir" "Testspiel" }' > "$HOME/.local/share/Steam/steamapps/appmanifest_42.acf"
+          cp /bin/sleep "$RUNNER_TEMP/spiel/Testspiel"
+          ok=0; xvfb-run -a publish/Gameview --selftest ergebnis.txt "$RUNNER_TEMP/spiel/Testspiel" 4 || ok=$?
+          cat ergebnis.txt
+          [ "$ok" = 0 ]
+          grep -q steam:42 ergebnis.txt
+      - name: Paket
+        run: tar -czf Gameview-linux-x64.tar.gz -C publish Gameview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gameview-Linux
+          path: Gameview-linux-x64.tar.gz
+          if-no-files-found: error
+
+  # macOS-Minuten kosten in privaten Repositorys das Zehnfache, deshalb nicht bei jedem Push:
+  # nur beim Release, beim Start per Knopf oder mit [mac] in der Commit-Nachricht
+  mac:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[mac]')
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Tests
+        run: |
+          dotnet test tests/Gameview.Tests
+          dotnet test tests/Gameview.UiTests -c Release
+      - name: Gameview für den Mac bauen
+        run: |
+          dotnet publish src/Gameview -c Release -r osx-arm64 -o arm64
+          dotnet publish src/Gameview -c Release -r osx-x64 -o x64
+      - name: Selbsttest auf echtem macOS
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          steam="$HOME/Library/Application Support/Steam/steamapps"
+          mkdir -p "$steam/common/Testspiel" "$RUNNER_TEMP/spiel"
+          echo '"AppState" { "appid" "42" "name" "Steam Eins" "StateFlags" "4" "installdir" "Testspiel" }' > "$steam/appmanifest_42.acf"
+          printf '#include <unistd.h>\nint main(void){sleep(4);return 0;}\n' > spiel.c && clang spiel.c -o "$RUNNER_TEMP/spiel/Testspiel"
+          ok=0; arm64/Gameview --selftest ergebnis.txt "$RUNNER_TEMP/spiel/Testspiel" || ok=$?
+          cat ergebnis.txt
+          [ "$ok" = 0 ]
+          grep -q steam:42 ergebnis.txt
+      - name: Programmpakete
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          for arch in arm64 x64; do
+            app="paket-$arch/Gameview.app"
+            mkdir -p "$app/Contents/MacOS"
+            cp "$arch/Gameview" "$app/Contents/MacOS/"
+            sed "s/VERSION/$version/" packaging/Info.plist > "$app/Contents/Info.plist"
+            codesign --force --deep --sign - "$app"
+            ditto -c -k --keepParent "$app" "Gameview-mac-$arch.zip"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gameview-Mac
+          path: Gameview-mac-*.zip
+          if-no-files-found: error
+
   # Nur bei einer Markierung wie v1.2.3 oder auf Knopfdruck, und nur wenn alle Tests grün sind
   release:
-    needs: build
+    needs: [build, linux, mac]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' && inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -70,6 +150,14 @@ jobs:
         with:
           name: Gameview
           path: publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gameview-Linux
+          path: publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gameview-Mac
+          path: publish
       - name: Release veröffentlichen
         run: .github/scripts/release.sh
         env:
@@ -78,4 +166,5 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           COMMIT: ${{ github.sha }}
           EXE: publish/Gameview.exe
+          EXTRA: publish/Gameview-linux-x64.tar.gz publish/Gameview-mac-arm64.zip publish/Gameview-mac-x64.zip
           NOTES: docs/release.md

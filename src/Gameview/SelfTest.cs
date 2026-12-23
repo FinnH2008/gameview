@@ -9,8 +9,8 @@ using Gameview.Core.Online;
 namespace Gameview;
 
 /// <summary>
-/// Prüft auf einem echten Windows die Teile, die sich nicht nachstellen lassen:
-/// Gameview.exe --selftest ergebnis.txt [spiel.exe]
+/// Prüft auf dem echten System die Teile, die sich nicht nachstellen lassen:
+/// Gameview --selftest ergebnis.txt [spiel] [argumente]
 /// </summary>
 internal static class SelfTest
 {
@@ -157,7 +157,7 @@ internal static class SelfTest
             Check("CPU", WindowsTools.CpuUsage() is >= 0 and <= 100, WindowsTools.CpuUsage());
             Check("RAM", WindowsTools.Memory() is { TotalGb: > 0.5 }, WindowsTools.Memory());
             Check("Eigener Pfad", string.Equals(system.PathOf(Environment.ProcessId), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase), system.PathOf(Environment.ProcessId));
-            Check("Symbol", WindowsTools.ExtractIcon(Environment.ProcessPath!) is { Pixels: var px } && px.Any(b => b != 0));
+            if (OperatingSystem.IsWindows()) Check("Symbol", WindowsTools.ExtractIcon(Environment.ProcessPath!) is { Pixels: var px } && px.Any(b => b != 0));
 
             var plan = system.GetPowerPlan();
             log.Add($"INFO   Energieplan {plan}");
@@ -180,13 +180,14 @@ internal static class SelfTest
             }
             using (var pads = new Gamepads()) { pads.Poll(true); Check("SDL geladen", pads.Ready); }
 
-            CheckMusic(Check);
+            if (OperatingSystem.IsWindows()) CheckMusic(Check);
+            else log.Add($"INFO   Musik über {ProcessMusic.Player("x.m4a", 1, OperatingSystem.IsMacOS(), Core.Compat.WindowsRunner.Which)?.FileName ?? "nichts (ffplay oder mpv fehlt)"}");
             if (OperatingSystem.IsWindows() && !args.Contains("--ohne-aufnahme")) CheckCapture(Check, log);
             if (args.Contains("--online")) CheckOnline(log).Wait(TimeSpan.FromSeconds(60));
 
             if (files.Length > 1)
             {
-                var game = new Game { Id = "test", Store = "Eigene", Title = "Test", Launch = LaunchKind.Exe, LaunchTarget = files[1], Folders = [Path.GetDirectoryName(files[1])!] };
+                var game = new Game { Id = "test", Store = "Eigene", Title = "Test", Launch = LaunchKind.Exe, LaunchTarget = files[1], LaunchArgs = files.Length > 2 ? files[2] : "", Folders = [Path.GetDirectoryName(files[1])!] };
                 var session = new GameSession(system, optimizer, store) { Interval = TimeSpan.FromMilliseconds(300), DetectTimeout = TimeSpan.FromSeconds(15) };
                 SessionEnd? end = null;
                 var ran = false;

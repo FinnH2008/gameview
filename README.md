@@ -1,6 +1,6 @@
 # Gameview
 
-Macht aus einem Windows-PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native `Gameview.exe` (C#/.NET, Avalonia), ohne Browser und ohne Installation.
+Macht aus einem PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native Programmdatei für Windows, Linux und macOS (C#/.NET, Avalonia), ohne Browser und ohne Installation.
 
 ![Startseite im Xbox-Stil](docs/xbox.png)
 
@@ -41,6 +41,25 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Erkennt Spiele, die du woanders startest**, etwa direkt in Steam, solange Gameview läuft: mit Optimierung, Spielzeit und Schnellmenü.
 - **Updates** über GitHub-Releases, geprüft per SHA-256 und nur nach Rückfrage. Dafür muss das Repository öffentlich sein.
 - **Optimiert beim Spielen** und stellt danach alles zurück, auch nach einem Absturz.
+
+## Linux und macOS
+
+| | Linux | macOS |
+|---|---|---|
+| Bibliothek | Steam, Epic, eigene Spiele | Steam, Epic, Windows-Steam in Wine, eigene Spiele |
+| Steam-Spiele installieren | über Steam, das selbst das passende Proton nimmt | über Steam, nur Spiele mit Mac-Version |
+| Epic-Spiele installieren | direkt in Gameview | direkt in Gameview |
+| Windows-Spiele starten | GE-Proton über [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) | Apple-Chip: [Game Porting Toolkit](https://github.com/Gcenx/game-porting-toolkit), Intel: [Wine](https://github.com/Gcenx/macOS_Wine_builds) |
+| Setup-Dateien (GOG, Battle.net und andere) | Menü › Spiele installieren | Menü › Spiele installieren |
+| Optimierung | Energieprofil „performance“, GameMode falls installiert | Ruhezustand aufschieben |
+
+- Die Werkzeuge lädt Gameview erst, wenn du sie brauchst, in fester Version und geprüft per SHA-256. Epic läuft über [legendary](https://github.com/legendary-gl/legendary).
+- Jedes Windows-Programm bekommt eine eigene Umgebung.
+- **Linux** braucht Python 3 für Proton und für Titelmusik `ffplay` oder `mpv`. Start: `tar -xzf Gameview-linux-x64.tar.gz && ./Gameview`.
+- **Mac mit Apple-Chip** braucht Rosetta (`softwareupdate --install-rosetta`). Die App ist nicht beglaubigt: beim ersten Mal unter Systemeinstellungen › Datenschutz & Sicherheit „Dennoch öffnen“ wählen.
+- **Was dort fehlt:** Screenshots und Clips, Anzeige im Spiel, Wechsel der Tonausgabe, Tastenkürzel, Retro-Spiele, Musik in der Einführung und automatische Updates. Hintergrundprogramme werden nicht gedrosselt, weil man das ohne Administratorrechte nicht zurücknehmen kann.
+- **Nicht alles läuft.** Spiele mit Anti-Cheat verweigern oft den Start, und auf dem Mac ist die Auswahl deutlich kleiner als unter Linux. Ob ein Spiel läuft, steht bei [ProtonDB](https://www.protondb.com) (Linux).
+- **Noch nicht erprobt** mit echten Spielen, einem echten Epic-Konto, Proton selbst und dem Game Porting Toolkit.
 
 ## Was die Optimierung macht
 
@@ -93,7 +112,7 @@ dotnet publish src/Gameview -c Release -r win-x64 -o publish
 dotnet test
 ```
 
-GitHub baut die `.exe` bei jedem Push: Actions › Windows-Build › Artifacts.
+Für Linux `-r linux-x64`, für den Mac `-r osx-arm64` oder `-r osx-x64`. GitHub baut Windows und Linux bei jedem Push, den Mac beim Release, beim Start per Knopf oder mit `[mac]` in der Commit-Nachricht: Actions › Windows-Build › Artifacts.
 
 Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--intro` (Einführung zeigen), `--software` (bei Problemen mit dem Grafiktreiber).
 
@@ -103,6 +122,6 @@ Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern ver
 
 1. Version in `Directory.Build.props` erhöhen und den Text in `docs/release.md` anpassen.
 2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.5.0`, und veröffentlichen. Alternativ `git tag v0.5.0 && git push origin v0.5.0`.
-3. GitHub baut und testet die App und hängt `Gameview.exe` an. Das dauert etwa fünf Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
+3. GitHub baut und testet die App und hängt die Programme für Windows, Linux und Mac an. Das dauert etwa zehn Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
 
 Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build › Run workflow* mit dem Haken bei „Danach als Release veröffentlichen“.

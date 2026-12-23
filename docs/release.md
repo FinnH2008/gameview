@@ -1,6 +1,7 @@
-**Gameview macht aus deinem Windows-PC eine Konsole.** Lade `Gameview.exe` herunter und starte sie, eine Installation ist nicht nötig.
+**Gameview macht aus deinem PC eine Konsole.** Lade die Datei für dein System herunter und starte sie, eine Installation ist nicht nötig: `Gameview.exe` (Windows), `Gameview-linux-x64.tar.gz` (Linux), `Gameview-mac-arm64.zip` (Mac mit Apple-Chip) oder `Gameview-mac-x64.zip` (Intel-Mac).
 
 ### Highlights
+- **Neu: Linux und macOS**, mit Proton beziehungsweise Wine für Windows-Spiele und Epic-Spielen ohne Epic-Launcher
 - **Spiele aus allen Launchern** (Steam, Epic, GOG, Xbox und mehr) mit Covern, Hintergrundbildern und Titelmusik
 - **Neu: Trophäen** mit Fortschritt und Seltenheit (Steam)
 - **Neu: Schnellmenü** mit Tonausgabe, Akkustand, FPS und Temperatur
@@ -15,7 +16,9 @@
 - **DualSense:** adaptive Trigger, Bewegung, Touchfeld und Lichtleiste
 
 ### Gut zu wissen
-- Benötigt Windows 10 oder 11 (64 Bit).
+- Benötigt Windows 10 oder 11 (64 Bit), ein aktuelles Linux (64 Bit) oder macOS.
+- Linux und Mac sind neu und noch nicht mit echten Spielen erprobt. Spiele mit Anti-Cheat laufen dort oft nicht.
+- Die Mac-App ist nicht beglaubigt: beim ersten Mal unter Systemeinstellungen › Datenschutz & Sicherheit „Dennoch öffnen“ wählen.
 - Die Datei ist nicht signiert. Zeigt Windows SmartScreen eine Warnung, wähle „Weitere Informationen“ › „Trotzdem ausführen“.
 - FPS werden bis zur Bildwiederholrate des Monitors gemessen. Die Anzeige im Spiel braucht ein randloses Fenster statt exklusivem Vollbild.
 - Eine Temperatur der CPU gibt es nicht, dafür wäre ein Treiber mit Administratorrechten nötig.

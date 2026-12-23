@@ -11,6 +11,14 @@ public sealed class Game
     public required LaunchKind Launch { get; init; }
     public required string LaunchTarget { get; init; }
     public string LaunchArgs { get; init; } = "";
+    /// <summary>Fertige Argumentliste, wenn eine Zeichenkette zum Zerlegen zu heikel wäre.</summary>
+    public IReadOnlyList<string>? Arguments { get; init; }
+    /// <summary>Zusätzliche Umgebungsvariablen beim Start.</summary>
+    public IReadOnlyDictionary<string, string>? Environment { get; init; }
+    /// <summary>Braucht unter Linux und macOS Proton oder Wine.</summary>
+    public bool WindowsProgram { get; init; }
+    /// <summary>Windows-Umgebung von Wine oder Proton. Null = eine eigene je Spiel.</summary>
+    public string? Prefix { get; init; }
     /// <summary>Ordner, in denen die Prozesse des Spiels liegen. Leer = Laufzeit nicht überwachbar.</summary>
     public IReadOnlyList<string> Folders { get; init; } = [];
     /// <summary>Lokaler Pfad oder https-Adresse.</summary>

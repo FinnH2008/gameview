@@ -70,6 +70,12 @@ public sealed partial class MainView
         NavItem Sound(string label, string icon, WindowsTools.Volume key) => Option(label, icon, () => { if (!Model.Demo) WindowsTools.PressVolume(key); });
         NavItem[] volume = [Sound("Leiser", "quieter", WindowsTools.Volume.Down), Sound("Lauter", "volume", WindowsTools.Volume.Up), Sound("Ton aus", "mute", WindowsTools.Volume.Mute)];
 
+        // Aufnahme, Tonausgabe und Anzeige im Spiel gibt es nur unter Windows
+        var full = Model.Unix is null;
+        NavItem[] capture = full ? [shot, clip] : [];
+        NavItem[] devices = full ? [output] : [];
+        NavItem[] overlayInfo = full ? [hud] : [];
+
         var art = new GameArt(g, 120, 120, 300);
         var cover = new Border { Width = 120, Height = 120, CornerRadius = new CornerRadius(Math.Min(Skin.Radius, 20)), ClipToBounds = true, Child = art };
         var solid = Skin.Light ? Color.Parse("#F7F7F7") : Color.FromRgb(Skin.Panel.R, Skin.Panel.G, Skin.Panel.B);
@@ -82,7 +88,7 @@ public sealed partial class MainView
             {
                 VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(100, 40, 100, 50),
                 Child = Ui.Column(14, new Panel { Margin = new Thickness(0, 0, 0, 14), Children = { Ui.Row(30, cover, head).At(HorizontalAlignment.Left, VerticalAlignment.Center), stats.At(HorizontalAlignment.Right, VerticalAlignment.Center) } },
-                    Ui.Row(14, resume, shot, clip, output, hud), Ui.Row(14, [stay, friends, .. volume, quit]))
+                    Ui.Row(14, [resume, .. capture, .. devices, .. overlayInfo]), Ui.Row(14, [stay, friends, .. volume, quit]))
             };
         }
         else
@@ -102,7 +108,7 @@ public sealed partial class MainView
             panel = new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Left, Width = 640, Padding = new Thickness(46, 56, 46, 40),
-                Child = Ui.Column(12, Ui.Row(24, cover, head), stats, resume, Line(shot, clip), output, Line(volume), hud, friends, stay, quit)
+                Child = Ui.Column(12, [Ui.Row(24, cover, head), stats, resume, .. capture.Length > 0 ? new Control[] { Line(capture) } : [], .. devices, Line(volume), .. overlayInfo, friends, stay, quit])
             };
         }
         panel.Background = Ui.Brush(solid);

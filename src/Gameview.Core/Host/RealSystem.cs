@@ -34,11 +34,7 @@ public sealed partial class RealSystem : ISystem
 
     public string? PathOf(int pid)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            try { return File.ResolveLinkTarget($"/proc/{pid}/exe", false)?.FullName; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
-        }
+        if (!OperatingSystem.IsWindows()) return UnixPathOf(pid);
         // Mit "limited information" klappt das auch bei Spielen mit Anti-Cheat oder Adminrechten,
         // bei denen Process.MainModule den Zugriff verweigert.
         var handle = OpenProcess(0x1000, false, pid);
@@ -65,19 +61,22 @@ public sealed partial class RealSystem : ISystem
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException or NotSupportedException) { return default; }
     }
 
-    public ProcessPriorityClass? GetPriority(int pid) => With<ProcessPriorityClass?>(pid, p => p.PriorityClass);
-    public bool SetPriority(int pid, ProcessPriorityClass priority) => With(pid, p => { p.PriorityClass = priority; return true; });
-    public bool RequestClose(int pid) => With(pid, p => p.CloseMainWindow());
+    // Unter Linux und macOS darf man eine gesenkte Priorität ohne Adminrechte nicht wieder anheben.
+    // Was sich nicht zurücknehmen lässt, wird gar nicht erst geändert.
+    public ProcessPriorityClass? GetPriority(int pid) => OperatingSystem.IsWindows() ? With<ProcessPriorityClass?>(pid, p => p.PriorityClass) : null;
+    public bool SetPriority(int pid, ProcessPriorityClass priority) => OperatingSystem.IsWindows() && With(pid, p => { p.PriorityClass = priority; return true; });
+    public bool RequestClose(int pid) => OperatingSystem.IsWindows() ? With(pid, p => p.CloseMainWindow()) : SysKill(pid, 15) == 0;
     public void Kill(int pid) => With(pid, p => { p.Kill(); return true; });
 
     public Guid? GetPowerPlan()
     {
+        if (OperatingSystem.IsLinux()) return LinuxPlan();
         if (!OperatingSystem.IsWindows() || PowerGetActiveScheme(0, out var ptr) != 0) return null;
         try { return Marshal.PtrToStructure<Guid>(ptr); }
         finally { Marshal.FreeHGlobal(ptr); }
     }
 
-    public bool SetPowerPlan(Guid plan) => OperatingSystem.IsWindows() && PowerSetActiveScheme(0, in plan) == 0;
+    public bool SetPowerPlan(Guid plan) => OperatingSystem.IsLinux() ? LinuxPlan(plan) : OperatingSystem.IsWindows() && PowerSetActiveScheme(0, in plan) == 0;
 
     // Beide Funktionen sind nicht offiziell dokumentiert. Fehlen sie, bleibt der Energiemodus, wie er ist.
     public Guid? GetPowerMode()
@@ -114,10 +113,15 @@ public sealed partial class RealSystem : ISystem
         finally { CloseHandle(handle); }
     }
 
-    public void StayAwake() { if (OperatingSystem.IsWindows()) SetThreadExecutionState(1 | 2); }
+    public void StayAwake()
+    {
+        if (OperatingSystem.IsWindows()) SetThreadExecutionState(1 | 2);
+        else StayAwakeUnix();
+    }
 
     public void Launch(Game game)
     {
+        if (!OperatingSystem.IsWindows()) { LaunchUnix(game); return; }
         var info = game.Launch == LaunchKind.StoreApp
             ? new ProcessStartInfo("explorer.exe", $@"shell:AppsFolder\{game.LaunchTarget}")
             : new ProcessStartInfo(game.LaunchTarget, game.LaunchArgs);
@@ -143,6 +147,9 @@ public sealed partial class RealSystem : ISystem
 
     [LibraryImport("kernel32.dll")]
     private static partial uint SetThreadExecutionState(uint flags);
+
+    [LibraryImport("libc", EntryPoint = "kill")]
+    private static partial int SysKill(int pid, int signal);
 
     [LibraryImport("powrprof.dll")]
     private static partial uint PowerGetActualOverlayScheme(out Guid mode);

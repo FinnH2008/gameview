@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Gameview.Core;
+using Gameview.Core.Compat;
 using Gameview.Core.Host;
 using Gameview.Core.Library;
 using Gameview.Core.Online;
@@ -21,6 +22,9 @@ public sealed class AppModel
     private readonly SteamFriends _steam;
     private readonly SteamLibrary _library;
     private readonly string? _steamRoot;
+    private readonly IRegistry _registry;
+    /// <summary>Proton, Wine und Epic unter Linux und macOS. Null unter Windows und in der Demo.</summary>
+    public UnixGames? Unix { get; }
     private readonly SteamTrophies _trophies;
     public GameWatcher Watcher { get; }
     public Updater? Updater { get; }
@@ -35,16 +39,18 @@ public sealed class AppModel
     {
         Demo = demo;
         Store = new ConfigStore(demo ? null : ConfigStore.DefaultPath);
-        System = demo ? new DemoSystem() : new RealSystem();
+        Unix = demo || OperatingSystem.IsWindows() ? null : UnixGames.Default();
+        System = demo ? new DemoSystem() : new RealSystem { Runner = Unix?.Runner };
         Optimizer = new Optimizer(System, Store);
         Session = new GameSession(System, Optimizer, Store);
         Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);
-        _steamRoot = !demo && OperatingSystem.IsWindows() ? SteamScanner.FindRoot(new WindowsRegistry()) : null;
+        _registry = OperatingSystem.IsWindows() ? new WindowsRegistry() : Unix?.Steam ?? (IRegistry)new EmptyRegistry();
+        _steamRoot = demo ? null : SteamScanner.FindRoot(_registry);
         _steam = new SteamFriends(_steamRoot);
         _trophies = new SteamTrophies(_steamRoot, _steam.OwnId);
         _library = new SteamLibrary(_steamRoot, Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "steambibliothek.json"));
         Watcher = new GameWatcher(System, Store);
-        if (!demo && Environment.ProcessPath is { } exe) Updater = new Updater(exe, typeof(AppModel).Assembly.GetName().Version!);
+        if (!demo && OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe) Updater = new Updater(exe, typeof(AppModel).Assembly.GetName().Version!);
         if (demo) (Games, NotInstalled) = (DemoData.Games(Config), DemoData.NotInstalled);
     }
 
@@ -59,7 +65,7 @@ public sealed class AppModel
         Scanning = true;
         try
         {
-            var result = await Task.Run(() => GameLibrary.Scan(GameLibrary.DefaultScanners(Config), Config));
+            var result = await Task.Run(() => GameLibrary.Scan(GameLibrary.DefaultScanners(Config, Unix), Config));
             Games = result.Games;
             ScanErrors = result.Errors;
             foreach (var g in Games) Info.Apply(g);
@@ -78,7 +84,7 @@ public sealed class AppModel
         var games = Games;
         try
         {
-            var list = await Task.Run(() => _library.NotInstalled(games, Config.OnlineInfo));
+            var list = await Task.Run(async () => (await _library.NotInstalled(games, Config.OnlineInfo)).Concat(Unix?.Epic.NotInstalled() ?? []).ToList());
             if (games != Games || list.Count == 0 && NotInstalled.Count == 0) return;
             NotInstalled = list.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
             GamesChanged?.Invoke();
@@ -95,20 +101,40 @@ public sealed class AppModel
     /// <summary>Fortschritt der Downloads nachsehen. Liefert die Namen frisch installierter Spiele.</summary>
     public async Task<IReadOnlyList<string>> CheckDownloads()
     {
-        if (_steamRoot is not { } root || !OperatingSystem.IsWindows()) return [];
+        if (_steamRoot is not { } root) return [];
         try { Downloads = await Task.Run(() => SteamScanner.Downloads(root)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
         var now = DateTime.UtcNow;
         foreach (var id in Downloads.Keys) _waiting[id] = now;
         if (_waiting.Keys.All(Downloads.ContainsKey)) return []; // nichts fertig geworden
         var before = Games.Select(g => g.Id).ToHashSet();
-        var scanner = new SteamScanner(new WindowsRegistry());
+        var scanner = new SteamScanner(_registry);
         var here = (await Task.Run(() => GameLibrary.Scan([scanner], new Config()))).Games;
         var done = here.Where(g => _waiting.Remove(AppId(g)) && !before.Contains(g.Id)).Select(g => g.Title).ToList();
         foreach (var (id, _) in _waiting.Where(w => now - w.Value > TimeSpan.FromMinutes(10)).ToArray()) _waiting.Remove(id);
         if (done.Count > 0) await Scan();
         return done;
     }
+
+    // ---- Linux und macOS: Proton, Wine und Epic ----
+
+    /// <summary>Laufende Installationen über Gameview: Spiel und Prozent.</summary>
+    public Dictionary<string, (int Percent, CancellationTokenSource Cancel)> Installing { get; } = [];
+
+    /// <summary>Lädt fehlende Werkzeuge. Braucht Windows-Programme eins, das noch fehlt, ist es das Laufzeitwerkzeug.</summary>
+    public async Task Prepare(bool windows, IProgress<(string Name, int Percent)>? progress = null, CancellationToken cancel = default)
+    {
+        if (Unix is not { } unix) return;
+        var wanted = new[] { ToolCatalog.LegendaryHere, windows ? unix.Runner.Wanted : null };
+        foreach (var tool in wanted.OfType<Tool>())
+            await unix.Tools.Ensure(tool, progress is null ? null : new Progress<int>(p => progress.Report((tool.Name, p))), cancel);
+    }
+
+    /// <summary>Fehlt für dieses Spiel noch Proton oder Wine?</summary>
+    public bool NeedsRunner(Game g) => Unix is { } u && g.WindowsProgram && u.Runner.Wanted is { } t && !u.Tools.Has(t);
+
+    public void AddProgram(string title, string exe, string prefix) => Store.Update(c =>
+        c.ManualGames.Add(new ManualGame { Id = "manual:" + Guid.NewGuid().ToString("N"), Title = title, Exe = exe, Prefix = prefix }));
 
     // ---- Bilder und Beschreibungen aus dem Netz ----
 

@@ -21,6 +21,8 @@ public sealed class ManualGame
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
     public string Exe { get; set; } = "";
+    /// <summary>Unter Linux und macOS: Windows-Umgebung, in die das Spiel installiert wurde.</summary>
+    public string? Prefix { get; set; }
 }
 
 public sealed class CustomArt

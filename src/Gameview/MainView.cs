@@ -391,7 +391,13 @@ public sealed partial class MainView : Panel
     {
         if (!g.Installed)
         {
-            Menu(g.Title, InstallState(g), [("Installieren", "download", () => Install(g)), ("Im Steam-Shop ansehen", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("steam://store/" + g.Id[6..]); }), ("Schließen", null, () => { })]);
+            (string, string?, Action) shop = g.Id.StartsWith("steam:")
+                ? ("Im Steam-Shop ansehen", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("steam://store/" + g.Id[6..]); })
+                : ("Zum Epic Games Store", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("https://store.epicgames.com/de/"); });
+            (string, string?, Action) install = Model.Installing.TryGetValue(g.Id, out var running)
+                ? ("Installation abbrechen", "stop", running.Cancel.Cancel)
+                : ("Installieren", "download", () => Install(g));
+            Menu(g.Title, InstallState(g), [install, shop, ("Schließen", null, () => { })]);
             return;
         }
         var watched = !Model.Config.NoDetect.Contains(g.Id);
@@ -444,7 +450,8 @@ public sealed partial class MainView : Panel
             ("Skin wechseln", "image", ChooseSkin),
             ("Einführung und Controller-Test", "pad", ShowWizard),
             ("Profil wechseln", "friends", ShowProfiles),
-            ("Galerie", "camera", () => ShowGallery()),
+            // Aufnahmen gibt es nur unter Windows, dort steht stattdessen das Installieren
+            Model.Unix is null ? ("Galerie", "camera", () => ShowGallery()) : ("Spiele installieren", "download", ShowInstallMenu),
             ($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear),
             ("Ruhemodus", "moon", StartDream),
             ("Gameview beenden", "home", () => Quit?.Invoke()),
@@ -481,6 +488,7 @@ public sealed partial class MainView : Panel
             Toast($"{Model.Session.Game?.Title} läuft noch");
             return;
         }
+        if (Model.NeedsRunner(g)) { OfferRunner(g); return; }
         Sound(Sfx.Launch);
         Vibrate(0.6, 250);
         _ = Model.Session.Start(g);
@@ -556,7 +564,7 @@ public sealed partial class MainView : Panel
         if (Model.Demo || TopLevel.GetTopLevel(this) is not { } top) return;
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Spiel auswählen", FileTypeFilter = [new FilePickerFileType("Programme") { Patterns = ["*.exe"] }]
+            Title = "Spiel auswählen", FileTypeFilter = [new FilePickerFileType("Programme") { Patterns = OperatingSystem.IsWindows() ? ["*.exe"] : ["*.exe", "*.sh", "*.AppImage", "*.x86_64", "*.app"] }]
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not { } exe) return;
         await Model.AddManual(exe);

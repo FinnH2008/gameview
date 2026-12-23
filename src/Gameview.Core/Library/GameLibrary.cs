@@ -21,11 +21,12 @@ public sealed record ScanResult(IReadOnlyList<Game> Games, IReadOnlyList<string>
 
 public static class GameLibrary
 {
-    public static IStoreScanner[] DefaultScanners(Config? config = null)
+    public static IStoreScanner[] DefaultScanners(Config? config = null, Compat.UnixGames? unix = null)
     {
-        IRegistry registry = OperatingSystem.IsWindows() ? new WindowsRegistry() : new EmptyRegistry();
+        if (!OperatingSystem.IsWindows()) return [.. (unix ?? Compat.UnixGames.Default()).Scanners()];
+        IRegistry registry = new WindowsRegistry();
         var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        var retro = config is { Retro: true } && OperatingSystem.IsWindows() ? new IStoreScanner[] { new RetroScanner(RetroPlaces.Default(registry), config.RomFolders, config.OnlineInfo) } : [];
+        var retro = config is { Retro: true } ? new IStoreScanner[] { new RetroScanner(RetroPlaces.Default(registry), config.RomFolders, config.OnlineInfo) } : [];
         return
         [
             new SteamScanner(registry), new EpicScanner(Path.Combine(programData, "Epic")), new XboxScanner(registry),
@@ -46,9 +47,10 @@ public static class GameLibrary
             }
             catch (Exception e) { errors.Add($"{scanner.Store}: {e.Message}"); }
         }
-        games.AddRange(config.ManualGames.Where(m => File.Exists(m.Exe)).Select(m => new Game
+        games.AddRange(config.ManualGames.Where(m => File.Exists(m.Exe) || Directory.Exists(m.Exe)).Select(m => new Game
         {
             Id = m.Id, Store = "Eigene", Title = m.Title, Launch = LaunchKind.Exe, LaunchTarget = m.Exe,
+            Prefix = m.Prefix, WindowsProgram = IsWindowsProgram(m.Exe),
             Folders = [Path.GetDirectoryName(m.Exe)!], IconExe = m.Exe
         }));
 
@@ -60,6 +62,9 @@ public static class GameLibrary
         foreach (var g in unique) Apply(g, config);
         return new ScanResult(unique.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList(), errors);
     }
+
+    public static bool IsWindowsProgram(string file) => !OperatingSystem.IsWindows()
+        && new[] { ".exe", ".msi", ".bat" }.Any(e => file.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 
     public static void Apply(Game g, Config config)
     {

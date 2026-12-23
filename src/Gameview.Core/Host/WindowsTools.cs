@@ -13,7 +13,8 @@ public static partial class WindowsTools
     /// <summary>CPU-Auslastung in Prozent seit dem letzten Aufruf.</summary>
     public static double? CpuUsage()
     {
-        if (!OperatingSystem.IsWindows() || !GetSystemTimes(out var idle, out var kernel, out var user)) return null;
+        if (!OperatingSystem.IsWindows()) return UnixTools.CpuUsage();
+        if (!GetSystemTimes(out var idle, out var kernel, out var user)) return null;
         var total = kernel + user; // kernel enthält die Leerlaufzeit
         var (di, dt) = (idle - _idle, total - _total);
         (_idle, _total) = (idle, total);
@@ -22,7 +23,7 @@ public static partial class WindowsTools
 
     public static (double UsedGb, double TotalGb)? Memory()
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindows()) return UnixTools.Memory();
         var m = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref m)) return null;
         const double gb = 1024 * 1024 * 1024;
@@ -37,13 +38,13 @@ public static partial class WindowsTools
     {
         get
         {
-            if (!OperatingSystem.IsWindows()) return null;
+            if (!OperatingSystem.IsWindows()) return UnixTools.Autostart;
             using var k = Registry.CurrentUser.OpenSubKey(RunKey);
             return k?.GetValue("Gameview") is string s ? s[(s.LastIndexOf('"') + 1)..].Trim() : null;
         }
         set
         {
-            if (!OperatingSystem.IsWindows()) return;
+            if (!OperatingSystem.IsWindows()) { UnixTools.Autostart = value; return; }
             using var k = Registry.CurrentUser.CreateSubKey(RunKey);
             if (value is not null) k.SetValue("Gameview", $"\"{Environment.ProcessPath}\" {value}".TrimEnd());
             else k.DeleteValue("Gameview", false);
@@ -51,19 +52,17 @@ public static partial class WindowsTools
     }
 
     // ---- Energie ----
-    public static void Sleep() { if (OperatingSystem.IsWindows()) SetSuspendState(false, false, false); }
-    public static void Shutdown() => RunShutdown("/s /t 0");
-    public static void Restart() => RunShutdown("/r /t 0");
-    private static void RunShutdown(string args)
-    {
-        if (OperatingSystem.IsWindows())
-            Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false })?.Dispose();
-    }
+    public static void Sleep() { if (OperatingSystem.IsWindows()) SetSuspendState(false, false, false); else UnixTools.Sleep(); }
+    public static void Shutdown() { if (OperatingSystem.IsWindows()) RunShutdown("/s /t 0"); else UnixTools.Shutdown(); }
+    public static void Restart() { if (OperatingSystem.IsWindows()) RunShutdown("/r /t 0"); else UnixTools.Restart(); }
+    private static void RunShutdown(string args) =>
+        Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false })?.Dispose();
 
     /// <summary>Öffnet steam://- und https://-Adressen im zuständigen Programm.</summary>
     public static void OpenUrl(string url)
     {
-        if (!OperatingSystem.IsWindows() || !(url.StartsWith("steam://") || url.StartsWith("https://"))) return;
+        if (!(url.StartsWith("steam://") || url.StartsWith("https://"))) return;
+        if (!OperatingSystem.IsWindows()) { UnixTools.Open(url); return; }
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { } // kein passendes Programm installiert
     }
@@ -103,7 +102,7 @@ public static partial class WindowsTools
     /// <summary>In den Papierkorb legen, damit sich ein Versehen rückgängig machen lässt.</summary>
     public static bool Recycle(string file)
     {
-        if (!OperatingSystem.IsWindows()) { File.Delete(file); return true; }
+        if (!OperatingSystem.IsWindows()) return UnixTools.Trash(file);
         var from = Marshal.StringToHGlobalUni(Path.GetFullPath(file) + "\0"); // die Liste endet mit zwei Nullen
         try
         {
@@ -117,6 +116,7 @@ public static partial class WindowsTools
     public static void Reveal(string file)
     {
         if (OperatingSystem.IsWindows()) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true })?.Dispose();
+        else UnixTools.Open(Path.GetDirectoryName(Path.GetFullPath(file))!);
     }
 
     // ---- Lautstärke ----
@@ -125,7 +125,7 @@ public static partial class WindowsTools
     /// <summary>Wie ein Druck auf die Lautstärketaste der Tastatur, samt Anzeige von Windows.</summary>
     public static void PressVolume(Volume key)
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) { UnixTools.Volume(key); return; }
         KeybdEvent((byte)key, 0, 1, 0);
         KeybdEvent((byte)key, 0, 1 | 2, 0);
     }
@@ -136,7 +136,7 @@ public static partial class WindowsTools
     /// <summary>Spielt eine WAV aus dem Speicher ab, ohne zu warten.</summary>
     public static void Play(byte[] wav)
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows()) { UnixTools.Play(wav); return; }
         PlaySound(0, 0, 0); // stoppt den vorigen Ton, erst dann darf sein Speicher weg
         if (_sound != 0) Marshal.FreeHGlobal(_sound);
         _sound = Marshal.AllocHGlobal(wav.Length);

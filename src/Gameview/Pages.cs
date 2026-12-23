@@ -497,8 +497,8 @@ public sealed class SettingsPage(MainView view) : Page(view)
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
             Row("Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
             Row("Adaptive Trigger im Menü", "Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein.", () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
-            Row("Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne. Mit der Tastatur geht das über Strg+Alt+G.", () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
-            Row("Share-Taste für Screenshots und Clips", "Kurz drücken: Screenshot. Lange drücken: Clip starten und beenden. Auf der DualSense ist es die Stummtaste. Tastatur: Strg+Alt+S und Strg+Alt+R.", () => Model.Config.ShareButton, Change(c => c.ShareButton ^= true)),
+            Row("Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne." + (Model.Unix is null ? " Mit der Tastatur geht das über Strg+Alt+G." : ""), () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
+            .. Model.Unix is null ? new[] { Row("Share-Taste für Screenshots und Clips", "Kurz drücken: Screenshot. Lange drücken: Clip starten und beenden. Auf der DualSense ist es die Stummtaste. Tastatur: Strg+Alt+S und Strg+Alt+R.", () => Model.Config.ShareButton, Change(c => c.ShareButton ^= true)) } : [],
             Row("Controller-Demo", "Bewegung, Vibration und Trigger ausprobieren.", () => "", () => View.PlayIntro(start: Chapter.Device))
             ],
             3 => // Ton
@@ -508,6 +508,10 @@ public sealed class SettingsPage(MainView view) : Page(view)
                 Change(c => c.Music = (c.Music + 1) % 4, () => View.Music?.Refresh()))
             ],
             4 => // Im Spiel
+            Model.Unix is not null ?
+            [
+            Row("Anzeige im Spiel", "Bilder pro Sekunde, Screenshots und Clips gibt es bisher nur unter Windows.", () => "", () => { })
+            ] :
             [
             Row("Anzeige im Spiel", "Bilder pro Sekunde und Temperatur in der Ecke. Bei Spielen im exklusiven Vollbild bleibt sie unsichtbar.", () => HudText(Model.Config.Hud),
                 Change(c => c.Hud = (HudMode)(((int)c.Hud + 1) % 3))),
@@ -528,7 +532,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             ],
             _ => // System
             [
-            Row("Mit Windows starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
+            Row(Model.Unix is null ? "Mit Windows starten" : "Beim Anmelden starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
                 () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
             Row("Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
             Row("Jetzt nach Updates suchen", $"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}", () => "", () => View.CheckUpdate(true)),
