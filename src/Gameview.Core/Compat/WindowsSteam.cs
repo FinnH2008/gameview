@@ -82,6 +82,8 @@ public sealed class WindowsSteam(ToolStore tools, string prefixes, Func<string, 
         Directory.CreateDirectory(Prefix);
         await Run(Command("wineboot", "--init"), cancel);
         CopyIntoPrefix();
+        // Stürzt ein Teil von Steams Browser ab, startet Steam ihn neu. Wines Absturzfenster läge nur davor.
+        await Run(Command("reg", "add", @"HKCU\Software\Wine\WineDbg", "/v", "ShowCrashDialog", "/t", "REG_DWORD", "/d", "0", "/f"), cancel);
         if (File.Exists(Exe)) return;
 
         progress?.Report(("Steam wird installiert", 0));

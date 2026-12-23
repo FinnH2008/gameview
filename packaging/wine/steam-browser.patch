@@ -9,7 +9,7 @@
 + * inside the browser process. Only Steam's browser is affected, and none of Steam's files change. */
 +static WCHAR *steam_browser_cmdline( const WCHAR *app_name, const WCHAR *cmd_line )
 +{
-+    static const WCHAR options[] = L" --no-sandbox --in-process-gpu --disable-gpu";
++    static const WCHAR options[] = L" --no-sandbox --in-process-gpu --disable-gpu --disable-stack-profiler";
 +    const WCHAR *name = wcsrchr( app_name, '\\' );
 +    WCHAR *ret;
 +

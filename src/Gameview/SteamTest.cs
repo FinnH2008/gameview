@@ -62,7 +62,15 @@ internal static class SteamTest
                 if (!File.Exists(file)) { Say($"{label} fehlt: {file}"); return; }
                 lock (gate) foreach (var line in File.ReadLines(file).TakeLast(count)) Say($"{label} {line}");
             }
-            Tail("WINE  ", output, 60);
+            if (File.Exists(output))
+                lock (gate)
+                {
+                    var all = File.ReadAllLines(output);
+                    var crashes = all.Count(l => l.Contains("Unhandled "));
+                    Say($"INFO   Abstürze laut Wine: {crashes}");
+                    var first = Array.FindIndex(all, l => l.Contains("Unhandled "));
+                    if (first >= 0) foreach (var line in all.Skip(first).Where(l => !l.Contains("fixme:")).Take(45)) Say("CRASH  " + line);
+                }
             foreach (var name in new[] { "bootstrap_log.txt", "webhelper.txt", "cef_log.txt" })
                 Tail("STEAM ", Path.Combine(steam.Root, "logs", name), 30);
             Say($"{(patched ? "OK    " : "FEHLER")} Steams Browser läuft mit der Anpassung");
