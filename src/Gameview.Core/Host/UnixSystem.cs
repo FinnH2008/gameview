@@ -147,8 +147,14 @@ public sealed partial class RealSystem
             if (info.Environment.TryGetValue("WINEPREFIX", out var prefix) && prefix is not null) Directory.CreateDirectory(prefix);
             if (Path.GetDirectoryName(game.LaunchTarget) is { Length: > 0 } dir && Directory.Exists(dir)) info.WorkingDirectory = dir;
         }
+        // Adressen wie steam:// öffnet ein schon laufendes Programm, dort kämen Variablen nie an
+        if (!info.UseShellExecute)
+            foreach (var (key, value) in Tuned?.Invoke(game) ?? new Dictionary<string, string>()) info.Environment[key] = value;
         Process.Start(info)?.Dispose();
     }
+
+    /// <summary>Leistungseinstellungen des Spiels als Umgebungsvariablen.</summary>
+    public Func<Game, IReadOnlyDictionary<string, string>>? Tuned { get; init; }
 
     [LibraryImport("libproc")]
     private static unsafe partial int proc_pidpath(int pid, byte* buffer, uint size);

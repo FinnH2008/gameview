@@ -150,6 +150,8 @@ public sealed partial class MainView
         if (g.Folders.Count > 0) Fact("Installiert in", g.Folders[0]);
 
         first.Children.Add(Ui.Button(Skin, "Galerie", () => ShowGallery(g), "camera", key: "gallery", group: "overlay"));
+        if (Model.TuneKindOf(g) != Core.Compat.TuneKind.None)
+            first.Children.Add(Ui.Button(Skin, "Leistung", () => ShowTuning(g, () => Reopen("tune")), "bolt", key: "tune", group: "overlay"));
         AddTrophies(g, first, facts);
 
         var title = Ui.Text(g.Title, 68, Skin.Text, Skin.TitleWeight, 1300);

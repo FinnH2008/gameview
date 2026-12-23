@@ -141,6 +141,8 @@ public sealed class Config
     /// <summary>Adaptive Trigger der DualSense in den Menüs.</summary>
     public bool MenuTriggers { get; set; } = true;
     public Dictionary<string, TriggerMode> GameTriggers { get; set; } = [];
+    /// <summary>Leistungseinstellungen und Messungen je Spiel (Linux und macOS).</summary>
+    public Dictionary<string, Compat.GameTuning> Tuning { get; set; } = [];
     public Dictionary<string, GameStats> Stats { get; set; } = [];
     public List<ManualGame> ManualGames { get; set; } = [];
     public Dictionary<string, CustomArt> Art { get; set; } = [];

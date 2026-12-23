@@ -532,6 +532,7 @@ public sealed partial class MainView : Panel
             case SessionEnd.Failed: Ask($"{g.Title} ließ sich nicht starten", $"{error}\n\nPrüfe, ob {g.Launcher} noch installiert ist, und suche in den Einstellungen neu.", ("OK", () => { })); break;
             case SessionEnd.NotDetected when !Model.Session.External: Toast($"{g.Title} wurde nicht erkannt. Die Optimierung ist wieder aus."); break;
         }
+        if (!Model.Session.External) AfterPlaying(g, end);
     }
 
     // ---------- Sonstiges ----------

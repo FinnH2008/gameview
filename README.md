@@ -60,6 +60,8 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Mac mit Apple-Chip** braucht Rosetta (`softwareupdate --install-rosetta`). Die App ist nicht beglaubigt: beim ersten Mal unter Systemeinstellungen › Datenschutz & Sicherheit „Dennoch öffnen“ wählen.
 - **Was dort fehlt:** Screenshots und Clips, Anzeige im Spiel, Wechsel der Tonausgabe, Tastenkürzel, Retro-Spiele, Musik in der Einführung und automatische Updates. Hintergrundprogramme werden nicht gedrosselt, weil man das ohne Administratorrechte nicht zurücknehmen kann.
 - **Nicht alles läuft.** Spiele mit Anti-Cheat verweigern oft den Start, und auf dem Mac ist die Auswahl deutlich kleiner als unter Linux. Ob ein Spiel läuft, steht bei [ProtonDB](https://www.protondb.com) (Linux).
+- **Leistung** (Spielseite, Linux und Mac): Unter Linux Bildraten-Limit, FSR-Hochskalieren und Leistungsanzeige. Mit dem Paket `mangohud` misst Gameview beim Spielen mit und vergleicht die Einstellungen. Bei Steam-Spielen kopiert Gameview dafür die Startoptionen, die du in Steam einfügst.
+- **Start-Doktor:** War ein Windows-Spiel, das Gameview selbst startet, gleich wieder zu, bietet Gameview für den nächsten Start eine andere Einstellung an.
 - **Windows-Steam auf dem Mac** ist auf einem Test-Mac bei GitHub bis zum Anmeldefenster geprüft. Anmeldung, Herunterladen und Spielen noch nicht. Beim ersten Start aktualisiert sich Steam selbst; bleibt das hängen, Steam schließen und über Menü › Spiele installieren neu öffnen.
 - **Noch nicht erprobt** mit echten Spielen, einem echten Epic-Konto, Proton selbst und dem Game Porting Toolkit.
 

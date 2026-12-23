@@ -8,7 +8,7 @@ using Gameview.Core.Online;
 namespace Gameview;
 
 /// <summary>Zustand der App ohne Oberfläche.</summary>
-public sealed class AppModel
+public sealed partial class AppModel
 {
     public bool Demo { get; }
     public ConfigStore Store { get; }
@@ -40,7 +40,7 @@ public sealed class AppModel
         Demo = demo;
         Store = new ConfigStore(demo ? null : ConfigStore.DefaultPath);
         Unix = demo || OperatingSystem.IsWindows() ? null : UnixGames.Default();
-        System = demo ? new DemoSystem() : new RealSystem { Runner = Unix?.Runner };
+        System = demo ? new DemoSystem() : new RealSystem { Runner = Unix?.Runner, Tuned = TuneEnvironment };
         Optimizer = new Optimizer(System, Store);
         Session = new GameSession(System, Optimizer, Store);
         Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);

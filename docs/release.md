@@ -1,6 +1,8 @@
 **Gameview macht aus deinem PC eine Konsole.** Lade die Datei für dein System herunter und starte sie, eine Installation ist nicht nötig: `Gameview.exe` (Windows), `Gameview-linux-x64.tar.gz` (Linux), `Gameview-mac-arm64.zip` (Mac mit Apple-Chip) oder `Gameview-mac-x64.zip` (Intel-Mac).
 
 ### Highlights
+- **Neu: Bildraten-Gedächtnis** (Linux): misst beim Spielen mit und zeigt, welche Einstellung wirklich besser lief
+- **Neu: Start-Doktor:** war ein Spiel gleich wieder zu, probiert Gameview beim nächsten Mal eine andere Start-Einstellung
 - **Neu: Linux und macOS**, mit Proton beziehungsweise Wine für Windows-Spiele und Epic-Spielen ohne Epic-Launcher
 - **Neu: Windows-Steam auf dem Mac**, von Gameview eingerichtet (DirectX 10 und 11, kein DirectX 12)
 - **Spiele aus allen Launchern** (Steam, Epic, GOG, Xbox und mehr) mit Covern, Hintergrundbildern und Titelmusik

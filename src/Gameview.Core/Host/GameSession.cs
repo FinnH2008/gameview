@@ -22,6 +22,8 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
     /// <summary>Beginn der laufenden Runde.</summary>
     public DateTime? RunningSince { get; private set; }
     public Game? Game { get; private set; }
+    /// <summary>So lange lief das zuletzt beendete Spiel, 0 wenn es nie auftauchte.</summary>
+    public long LastRunSeconds { get; private set; }
     public SessionPhase Phase { get; private set; }
     public IReadOnlyList<int> Pids => _pids;
 
@@ -43,6 +45,7 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
         External = external;
         Phase = SessionPhase.Starting;
         _pids = [];
+        LastRunSeconds = 0;
         using var cancel = _cancel = new CancellationTokenSource();
         if (!external) Changed?.Invoke();
 
@@ -119,6 +122,7 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
         finally
         {
             var seconds = (long)(clock.Elapsed - Interval * empty).TotalSeconds;
+            LastRunSeconds = Math.Max(0, seconds);
             store.Update(c =>
             {
                 var s = Stats(c, game);
