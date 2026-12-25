@@ -18,7 +18,7 @@ public sealed partial class AppModel
         if (g.Id.StartsWith("steam:"))
             // Auf dem Mac läuft Steam weiter und reicht nichts an das Spiel durch
             return OperatingSystem.IsLinux() ? TuneKind.LinuxSteam : TuneKind.None;
-        if (unix.IsWindowsSteam(g.Prefix)) return TuneKind.None;
+        if (unix.WindowsSteam is { } steam && g.Prefix == steam.Prefix) return TuneKind.None;
         if (!g.WindowsProgram) return OperatingSystem.IsLinux() && g.Launch == LaunchKind.Exe ? TuneKind.LinuxNative : TuneKind.None;
         if (OperatingSystem.IsMacOS()) return TuneKind.MacWine;
         return unix.Runner.Current?.StartsWith("Proton") == true ? TuneKind.Proton : TuneKind.LinuxWine;

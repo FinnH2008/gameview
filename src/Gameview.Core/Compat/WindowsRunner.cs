@@ -11,7 +11,6 @@ public sealed class WindowsRunner(ToolStore tools, string prefixes, Func<string,
     public Tool? Wanted { get; init; } = ToolCatalog.RunnerHere;
     /// <summary>Das Windows-Steam läuft mit seinem eigenen Wine, egal was sonst benutzt wird.</summary>
     public WindowsSteam? Steam { get; init; }
-    public WindowsSteam12? Steam12 { get; init; }
 
     public static string? Which(string name) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
         .Select(d => Path.Combine(d, name)).FirstOrDefault(File.Exists);
@@ -29,8 +28,6 @@ public sealed class WindowsRunner(ToolStore tools, string prefixes, Func<string,
     {
         // Alles in der Umgebung von Steam muss genau wie Steam selbst laufen, sonst verweigert Wine den Start
         if (Steam is { Ready: true } s && prefix == s.Prefix) return s.Command([exe, .. args]);
-        // Hier startet die App selbst ihr Steam, ihr reichen die Argumente für steam.exe
-        if (Steam12 is { Ready: true } t && prefix == t.Prefix) return t.Command(args).GetAwaiter().GetResult();
         var command = Base();
         if (command is null) return null;
         var info = new ProcessStartInfo(command.Value.File) { UseShellExecute = false };

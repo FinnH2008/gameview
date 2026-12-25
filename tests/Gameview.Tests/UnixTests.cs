@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Formats.Tar;
 using System.Security.Cryptography;
 using System.Text;
@@ -223,49 +222,4 @@ public sealed class UnixTests : IDisposable
     [Fact]
     public void Ohne_die_Anpassung_wird_Windows_Steam_nicht_angeboten() =>
         Assert.False(new WindowsSteam(new ToolStore(_t.Dir("tools")), _t.Dir("p"), _ => null).Available);
-}
-
-public sealed class WindowsSteam12Tests : IDisposable
-{
-    private readonly TempDir _t = new();
-    public void Dispose() => _t.Dispose();
-
-    [Fact]
-    public async Task Die_DirectX12_App_wird_eingerichtet_und_bekommt_Spiele_uebergeben()
-    {
-        var tools = new ToolStore(_t.Dir("tools"));
-        _t.File("tools/sikarugir-hülle-1.0.24/Template-1.0.24.app/Contents/Info.plist", "plist");
-        _t.File("tools/sikarugir-hülle-1.0.24/Template-1.0.24.app/Contents/MacOS/wineskinlauncher", "");
-        _t.File("tools/sikarugir-wine-11.0_1/wswine.bundle/bin/wine", "");
-        var ran = new List<string>();
-        WindowsSteam12 steam = null!;
-        async Task Fake(ProcessStartInfo info, CancellationToken cancel)
-        {
-            var args = string.Join(' ', info.ArgumentList);
-            ran.Add(Path.GetFileName(info.FileName) + " " + args);
-            if (info.FileName is "cp" or "mkdir" or "chmod")
-            {
-                using var p = Process.Start(info)!;
-                await p.WaitForExitAsync(cancel);
-            }
-            else if (args == "WSS-wineprefixcreate") { Directory.CreateDirectory(steam.Prefix); File.WriteAllText(Path.Combine(steam.Prefix, "system.reg"), ""); }
-            else if (args == "" && File.Exists(Path.Combine(steam.Prefix, "drive_c", "SteamSetup.exe"))) { Directory.CreateDirectory(steam.Root); File.WriteAllText(steam.Exe, ""); }
-        }
-        steam = new WindowsSteam12(tools, _t.Dir("dx12"), Fake, (_, _) => Task.FromResult<Stream>(new MemoryStream("MZ-Setup"u8.ToArray())), () => false);
-
-        Assert.False(steam.Ready);
-        await steam.Install();
-        Assert.True(steam.Ready);
-        Assert.True(File.Exists(Path.Combine(steam.App, "Contents/SharedSupport/wine/bin/wine")));
-        Assert.Contains(ran, r => r.StartsWith("plutil -replace D3DMETAL -integer 1 "));
-        Assert.Contains(ran, r => r.StartsWith("plutil -replace Program Name and Path -string /Program Files (x86)/Steam/steam.exe "));
-
-        await steam.UseD3DMetal(false);
-        Assert.False(steam.UsesD3DMetal);
-        var runner = new WindowsRunner(tools, _t.Dir("prefixes"), _ => null) { Wanted = ToolCatalog.Gptk, Steam12 = steam };
-        ran.Clear();
-        var info = runner.Command(steam.Exe, ["-applaunch", "10"], steam.Prefix)!;
-        Assert.Equal(steam.Launcher, info.FileName);
-        Assert.StartsWith("plutil -replace Program Flags -string -applaunch 10 ", Assert.Single(ran));
-    }
 }

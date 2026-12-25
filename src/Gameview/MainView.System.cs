@@ -50,7 +50,7 @@ public sealed partial class MainView
     public void Install(Game g)
     {
         if (g.Id.StartsWith("epic:")) { InstallEpic(g); return; }
-        if (Model.Unix is { } u && (u.WindowsSteam12 is not null || u.WindowsSteam is { Available: true })) { InstallOnMac(g); return; }
+        if (Model.Unix?.WindowsSteam is { Available: true } windows) { InstallOnMac(g, windows); return; }
         Ask($"{g.Title} installieren?", SteamInstallText, ("Installieren", () => InstallWithSteam(g)), ("Abbrechen", () => { }));
     }
 
