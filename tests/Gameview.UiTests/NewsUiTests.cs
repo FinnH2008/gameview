@@ -37,27 +37,34 @@ public sealed partial class UiTests
     {
         v.Open(3);
         await Settle();
+        // Bei Gameview stehen die Kategorien als Bücher nebeneinander, sonst untereinander
+        var books = skin == "gameview";
+        var (next, back, enter, leave) = books ? (PadAction.Right, PadAction.Left, PadAction.Down, PadAction.Up) : (PadAction.Down, PadAction.Up, PadAction.Right, PadAction.Left);
         for (var i = 0; i < SettingsPage.Categories.Length; i++)
         {
             Assert.Equal("cat:" + i, v.Nav.Current!.Key);
             if (skin is "xbox" || i == 2) await Shot(w, $"{skin}-neu-einstellungen-{i}");
-            Press(v, PadAction.Down);
+            Press(v, next);
+            await Settle(10);
         }
         v.Nav.FocusKey("cat:7"); // im Switch-Stil liegt darunter noch die Navigation
-        Press(v, [.. Enumerable.Repeat(PadAction.Up, 5)]);
+        for (var i = 0; i < 5; i++) { Press(v, back); await Settle(10); }
         Assert.Equal("cat:2", v.Nav.Current!.Key);
         await Settle();
-        Press(v, PadAction.Right);
+        Press(v, enter);
         Assert.Equal("Tastensymbole", v.Nav.Current!.Key);
-        Press(v, PadAction.Down, PadAction.Confirm); // Vibration umschalten
+        Press(v, skin is "xbox" or "gameview" ? PadAction.Right : PadAction.Down); // dort liegen die Einstellungen in zwei Spalten
         Assert.Equal("Vibration", v.Nav.Current!.Key);
+        var vibration = v.Model.Config.Vibration;
+        Press(v, PadAction.Confirm);
+        Assert.NotEqual(vibration, v.Model.Config.Vibration);
         await Shot(w, $"{skin}-neu-einstellungen-rechts");
         for (var i = 0; i < 9; i++) { Press(v, PadAction.Down); await Settle(10); } // rutscht nie in die Kategorien
         Assert.NotEqual("page", v.Nav.Current!.Group);
         if (v.Nav.Current!.Group == "nav") { Press(v, PadAction.Up); Assert.Equal("settings", v.Nav.Current!.Group); }
-        Press(v, PadAction.Left);
-        Assert.Equal("cat:2", v.Nav.Current!.Key);
-        Press(v, PadAction.Right, PadAction.Back);
+        for (var i = 0; i < 9 && v.Nav.Current!.Group == "settings"; i++) { Press(v, leave); await Settle(10); }
+        Assert.Equal("cat:2", v.Nav.Current!.Key); // landet beim offenen Buch, nicht beim nächstgelegenen
+        Press(v, enter, PadAction.Back);
         Assert.Equal("cat:2", v.Nav.Current!.Key);
         Press(v, PadAction.Back);
         Assert.IsType<HomePage>(v.Page);

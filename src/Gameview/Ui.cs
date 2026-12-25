@@ -125,47 +125,14 @@ public static class Ui
         return item;
     }
 
-    /// <summary>Zeile mit Beschreibung links und Wert oder Schalter rechts.</summary>
+    /// <summary>Zeile mit Beschreibung und Wert oder Schalter. Im Xbox-Stil eine Kachel.</summary>
     public static NavItem Setting(Skin skin, string label, string description, Func<object> value, Action confirm, string group = "page")
     {
-        var item = new NavItem
-        {
-            Key = label, Group = group, CornerRadius = new CornerRadius(Math.Min(skin.Radius, 16)), BorderThickness = new Thickness(3), Padding = new Thickness(24, 14)
-        };
-        item.Look = on =>
-        {
-            item.Background = skin.Flat ? on ? Brush(skin.Light ? Colors.White : skin.Text, skin.Light ? 1 : 0.10) : Brushes.Transparent : Brush(skin.Panel);
-            item.BorderBrush = on ? Brush(skin.Ring) : Brushes.Transparent;
-            // Trennlinie nach unten, wie in den Listen der Vorbilder
-            item.BoxShadow = skin.Flat && !on ? new BoxShadows(new BoxShadow { OffsetY = 1.5, Color = Color.FromArgb(70, skin.Muted.R, skin.Muted.G, skin.Muted.B) }) : default;
-            var left = Column(3, Text(label, 24, skin.Text, FontWeight.Medium));
-            if (description.Length > 0)
-            {
-                var d = Text(description, 18.5, skin.Muted);
-                d.TextWrapping = TextWrapping.Wrap;
-                left.Children.Add(d);
-            }
-            left.VerticalAlignment = VerticalAlignment.Center;
-            Control right = value() is bool b ? Switch(skin, b) : Text(value().ToString()!, 22, skin.Text, FontWeight.SemiBold);
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24, Children = { left, right } };
-            Grid.SetColumn(right, 1);
-            item.Child = grid;
-        };
+        var item = new NavItem { Key = label, Group = group };
+        item.Look = on => Style.Setting(skin, item, label, description, value(), on);
         item.Confirm = () => { confirm(); item.Look(item.Focused); };
         item.Look(false);
         return item;
-    }
-
-    private static Border Switch(Skin skin, bool on)
-    {
-        // Im PS5-Stil ist die Akzentfarbe weiß, der Knopf muss sich davon abheben.
-        var knob = on ? skin.OnAccent : skin.Light ? Colors.White : skin.Text;
-        return new Border
-        {
-            Width = 66, Height = 36, CornerRadius = new CornerRadius(18), VerticalAlignment = VerticalAlignment.Center,
-            Background = on ? Brush(skin.Accent) : Brush(skin.Muted, 0.45),
-            Child = new Ellipse { Width = 26, Height = 26, Fill = Brush(knob), Margin = new Thickness(5), HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left }
-        };
     }
 
     /// <summary>Aufdruck der kleinen Tasten in der Mitte: Create und Options, Ansicht und Menü.</summary>

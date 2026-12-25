@@ -412,7 +412,10 @@ public sealed partial class UiTests
         await Settle();
         Assert.Equal("friend:2", v.Nav.Current!.Key); // Jonas spielt, alphabetisch vorne
         await Shot(w, skin + "-8-freunde");
-        Press(v, PadAction.Down, PadAction.Confirm);
+        // Je nach Skin liegt der nächste Freund darunter oder daneben
+        Press(v, skin is "xbox" or "ps4" ? PadAction.Down : PadAction.Right);
+        Assert.Equal("friend:1", v.Nav.Current!.Key);
+        Press(v, PadAction.Confirm);
         await Shot(w, skin + "-9-freund");
         Choose(v, "Sternenfracht auch spielen");
         Assert.Equal("Sternenfracht", v.Model.Session.Game?.Title);
@@ -494,7 +497,7 @@ public sealed partial class UiTests
             Press(v, PadAction.Right);
             Assert.NotEqual(PerformancePage.TempKey, v.Nav.Current!.Key);
         }
-    });
+    }, "ps5");
 
     [Fact]
     public Task Update_fragt_erst_und_startet_nur_auf_Wunsch() => Run(async (v, w) =>

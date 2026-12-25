@@ -104,78 +104,7 @@ public sealed partial class MainView
         return me;
     }
 
-    // ---------- Spielseite ----------
-
-    public void ShowDetails(Game g, string? focus = null)
-    {
-        Overlay? me = null;
-        void Reopen(string key) { Remove(me!); Rebuild(); ShowDetails(g, key); }
-
-        var cover = new GameArt(g, 300, 450, 420);
-        var hero = new Panel { VerticalAlignment = VerticalAlignment.Stretch, Opacity = 0.85 };
-        var (a, b, _) = GameArt.Colors(g);
-        hero.Background = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(1, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(a, 0), new GradientStop(b, 0.7) }
-        };
-        if (g.HeroImage is { } image) LoadInto(hero, image, 1920);
-        var bg = Skin.BgBottom;
-        var shade = new Panel
-        {
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.FromArgb(40, bg.R, bg.G, bg.B), 0), new GradientStop(Color.FromArgb(225, bg.R, bg.G, bg.B), 0.5), new GradientStop(bg, 0.75) }
-            }
-        };
-
-        var first = Ui.Row(14,
-            Ui.Button(Skin, "Spielen", () => { Remove(me!); Launch(g); }, "play", true, group: "overlay"),
-            Ui.Button(Skin, g.Favorite ? "Kein Favorit mehr" : "Favorit", () => { Model.ToggleFavorite(g); Reopen("fav"); }, "heart", key: "fav", group: "overlay"),
-            Ui.Button(Skin, "Ordner", () => ShowFolders(g, () => Reopen("folder")), "folder", key: "folder", group: "overlay"));
-        var second = Ui.Row(14,
-            Ui.Button(Skin, "Cover ändern", () => ChangeArt(g, false, () => Reopen("cover")), "image", key: "cover", group: "overlay"),
-            Ui.Button(Skin, "Hintergrund ändern", () => ChangeArt(g, true, () => Reopen("hero")), "image", key: "hero", group: "overlay"),
-            Ui.Button(Skin, "Musik", () => ChooseMusic(g, () => Reopen("music")), "music", key: "music", group: "overlay"),
-            Ui.Button(Skin, "Trigger", () => ChooseTriggers(g, () => Reopen("trigger")), "pad", key: "trigger", group: "overlay"));
-
-        var facts = new WrapPanel { ItemSpacing = 50, LineSpacing = 18 };
-        void Fact(string label, string value) => facts.Children.Add(Ui.Column(2, Ui.Text(label, 19, Skin.Muted), Ui.Text(value, 24, Skin.Text, FontWeight.Medium, 620)));
-        Fact("Spielzeit", Ui.PlayTime(g.PlaySeconds));
-        Fact("Zuletzt gespielt", g.LastPlayed is { } last ? Ui.Ago(last) : "noch nie");
-        Fact(g.Emulator is null ? "Launcher" : "Konsole", g.Emulator is null ? g.Store : $"{g.Store}, läuft mit {g.Emulator}");
-        var folders = Model.Config.Folders.Where(f => f.Games.Contains(g.Id)).Select(f => f.Name).ToList();
-        if (folders.Count > 0) Fact("Ordner", string.Join(", ", folders));
-        if (g.Folders.Count > 0) Fact("Installiert in", g.Folders[0]);
-
-        first.Children.Add(Ui.Button(Skin, "Galerie", () => ShowGallery(g), "camera", key: "gallery", group: "overlay"));
-        if (Model.TuneKindOf(g) != Core.Compat.TuneKind.None)
-            first.Children.Add(Ui.Button(Skin, "Leistung", () => ShowTuning(g, () => Reopen("tune")), "bolt", key: "tune", group: "overlay"));
-        AddTrophies(g, first, facts);
-
-        var title = Ui.Text(g.Title, 68, Skin.Text, Skin.TitleWeight, 1300);
-        title.TextWrapping = TextWrapping.Wrap;
-        title.MaxLines = 2;
-        var about = Ui.Text(Model.Info.Get(g)?.Description ?? "", 23, Skin.Text, maxWidth: 1150);
-        about.TextWrapping = TextWrapping.Wrap;
-        about.LineHeight = 32;
-        about.MaxLines = 4;
-        about.IsVisible = about.Text!.Length > 0;
-        var right = Ui.Column(26, title, about, facts, Ui.Column(14, first, second)).At(HorizontalAlignment.Left, VerticalAlignment.Bottom);
-        Grid.SetColumn(right, 1);
-        var layout = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 60, Margin = new Thickness(100, 0, 100, 130), VerticalAlignment = VerticalAlignment.Bottom,
-            Children = { new Border { Width = 300, Height = 450, CornerRadius = new CornerRadius(Skin.Radius), ClipToBounds = true, Child = cover, VerticalAlignment = VerticalAlignment.Bottom, BoxShadow = BoxShadows.Parse("0 20 60 0 #80000000") }, right }
-        };
-        var hints = Ui.Row(12, Ui.Glyph(PadAction.Confirm, Glyphs, Skin), Ui.Text("Auswählen", 21, Skin.Text), Ui.Glyph(PadAction.Back, Glyphs, Skin), Ui.Text("Zurück", 21, Skin.Text))
-            .At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 100, 20));
-        me = Push(new Panel { Background = Ui.Brush(bg), Children = { hero, shade, new Ambient(Skin), layout, hints } });
-        cover.Show(true);
-        Music?.Want(g);
-        if (focus is not null) Nav.FocusKey(focus);
-    }
+    // ---------- Eigene Bilder ----------
 
     private void ChangeArt(Game g, bool hero, Action done)
     {
