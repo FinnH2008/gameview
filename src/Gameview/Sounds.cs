@@ -21,7 +21,7 @@ public static class Sounds
     /// <summary>Alle Töne eines Skins vorab rechnen, damit der erste Druck nicht wartet.</summary>
     public static void Warm(string skin) => Task.Run(() => { foreach (var sfx in Enum.GetValues<Sfx>()) Get(skin, sfx); });
 
-    private enum Voice { Energy, Glass, Keys, Wood, Pluck }
+    private enum Voice { Energy, Glass, Keys, Wood, Felt }
 
     private static byte[] Render(string skin, Sfx sfx)
     {
@@ -30,7 +30,7 @@ public static class Sounds
             "ps5" => (Voice.Glass, 72, 0.42, 0.86),
             "ps4" => (Voice.Keys, 69, 0.34, 0.80),
             "switch" => (Voice.Wood, 76, 0.12, 0.55),
-            "gameview" => (Voice.Pluck, 64, 0.28, 0.76),
+            "gameview" => (Voice.Felt, 62, 0.36, 0.84),
             _ => (Voice.Energy, 67, 0.22, 0.72)
         };
         var seconds = sfx switch { Sfx.Boot => 4.2, Sfx.Launch => 2.2, Sfx.Notify => 1.4, Sfx.Confirm => 0.9, Sfx.Open or Sfx.Back => 0.7, Sfx.Tab => 0.5, _ => 0.32 };
@@ -52,9 +52,10 @@ public static class Sounds
                     mix.Partials(at, hz, volume, length * 0.45, pan, 0.001, (1, 1, 1), (3.9, 0.34, 0.22), (9.2, 0.10, 0.08));
                     mix.Noise(at, 0.006, 4200, 4200, 1.4, volume * 0.7, pan);
                     break;
-                case Voice.Pluck:
-                    mix.Partials(at, hz, volume, length, pan, 0.002, (1, 1, 1), (2.0, 0.22, 0.6), (5.93, 0.18, 0.18), (0.5, 0.35, 0.8));
-                    mix.Noise(at, 0.012, 2600, 1400, 2.5, volume * 0.35, pan);
+                case Voice.Felt:
+                    // Weicher Hammer auf Filz, dazu ein Hauch Luft wie von einer Schiebetür
+                    mix.Partials(at, hz, volume, length * 1.15, pan, 0.006, (1, 1, 1), (2.0, 0.16, 0.5), (3.01, 0.06, 0.24), (0.5, 0.42, 1.1), (1.002, 0.45, 0.9));
+                    mix.Noise(at, 0.045, 700, 2300, 1.1, volume * 0.22, pan);
                     break;
                 default:
                     mix.Fm(at, hz, 2, 0.9, volume * 0.8, length * 0.7, pan);
@@ -126,7 +127,7 @@ public static class Sounds
                     Voice.Glass => (new[] { 0, 7, 11, 14, 19 }, new[] { -24, -12, -5, 4 }),
                     Voice.Keys => (new[] { 0, 5, 9, 12, 17 }, new[] { -24, -12, -7, 2 }),
                     Voice.Wood => (new[] { 0, 4, 7, 12 }, new[] { -24, -12, -8, -5 }),
-                    Voice.Pluck => (new[] { 0, 3, 7, 10, 15 }, new[] { -24, -12, -5, 3 }),
+                    Voice.Felt => (new[] { 0, 3, 7, 10, 15 }, new[] { -24, -12, -5, 3 }),
                     _ => (new[] { 0, 7, 12, 19 }, new[] { -24, -12, -5, 0 })
                 };
                 for (var i = 0; i < chord.Length; i++)

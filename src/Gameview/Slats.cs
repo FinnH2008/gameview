@@ -169,6 +169,8 @@ internal sealed class Shutter : Animated
 
     /// <summary>Wohin sich das Bild schließt: 0 an den linken Rand, 1 an den rechten.</summary>
     public double Hinge { get; init; } = 0.5;
+    /// <summary>Wie zügig es aufgeht.</summary>
+    public double Pace { get; init; } = 9;
     /// <summary>Bleibt grau.</summary>
     public bool Gray { get; init; }
 
@@ -195,7 +197,7 @@ internal sealed class Shutter : Animated
         _before = now;
         if (!_moving) return;
         // Das Bild geht erst auf, wenn es da ist
-        _moving = _pane?.Small is null && _open.To > 0 ? false : _open.Step(dt, _open.To > 0 ? 9 : 22);
+        _moving = _pane?.Small is null && _open.To > 0 ? false : _open.Step(dt, _open.To > 0 ? Pace : Pace * 2.4);
         if (_pane?.Large is not null && _pane.Sharp < 1) { _pane.Sharp = Ui.Calm ? 1 : Math.Min(1, _pane.Sharp + dt * 4); _moving = true; }
         if (_open.To == 0 && _open.At < 0.02 && _next is { } next) { Take(next); _moving = true; }
         InvalidateVisual();

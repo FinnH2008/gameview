@@ -51,7 +51,14 @@ public sealed class YearShow : LightShow
                 GradientStops = { new GradientStop(Color.Parse("#00000004"), 0), new GradientStop(Color.Parse("#D0000004"), 1) }
             }
         };
-        if (_look.Paper is { } paper) { Bare = true; Children.Add(paper); } else Children.Add(shade);
+        if (_look.Paper is { } paper) { Bare = true; Children.Add(paper); }
+        else if (_look.Flat)
+        {
+            (Bare, Background) = (true, Ui.Brush(Blick.Ink));
+            Avalonia.Controls.Documents.TextElement.SetFontFamily(this, Blick.Body);
+            _hints.At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, Blick.Edge - 26, 42));
+        }
+        else Children.Add(shade);
         Children.AddRange([_middle, _words, _dots, _hints]);
         Plan();
         PointerPressed += (_, e) => { e.Handled = true; Handle(e.GetCurrentPoint(this).Properties.IsRightButtonPressed ? PadAction.Left : PadAction.Confirm); };
@@ -87,7 +94,7 @@ public sealed class YearShow : LightShow
                 var slide = Slide;
                 var games = y.Top.Select(t => t.Game).ToList();
                 if (_look.Points) Fly([.. games, .. games], () => Slide == slide); // zweimal, damit die Runde voll wird
-                else Middle(_look.Cards(games));
+                else Middle(_look.Flat ? YearSlits.Cards(games, (s, act) => After(s, () => { if (Slide == slide) act(); })) : _look.Cards(games));
                 Say($"Diese {y.Top.Count} haben dein Jahr geprägt.", "");
             });
         if (y.Top.Count > 0)
@@ -99,21 +106,21 @@ public sealed class YearShow : LightShow
                 Score.Impact();
                 View.Vibrate(0.8, 400);
                 var (game, seconds) = y.Top[0];
-                Middle(_look.Best(game));
+                Middle(_look.Flat ? YearSlits.Best(game) : _look.Best(game));
                 Say(game.Title, y.Lifetime ? $"Dein meistgespieltes Spiel: insgesamt {Hours(seconds)}" : $"Dein Spiel des Jahres: {Hours(seconds)}");
             });
         if (y.Top.Count > 1)
             _slides.Add(() =>
             {
                 Look(Part.List, [-3, 4, 9, 12]);
-                Middle(_look.Ranking(y.Top));
+                Middle(_look.Flat ? YearSlits.Ranking(y.Top) : _look.Ranking(y.Top));
                 Say("Deine Rangliste", y.Lifetime ? "Gesamte Spielzeit" : $"Spielzeit {y.Year}");
             });
         if (!y.Lifetime && y.DaysPlayed > 0)
             _slides.Add(() =>
             {
                 Look(Part.Months, [5, 12, 16, 21]);
-                Middle(_look.Months(y.Months));
+                Middle(_look.Flat ? YearSlits.Months(y.Months, y.Top.Count > 0 ? y.Top[0].Game : null) : _look.Months(y.Months));
                 Say(y.Longest is { } l ? $"Dein längster Tag: {l.Day.ToString("d. MMMM", De)}" : "Dein Rhythmus",
                     $"{(y.Longest is { } d ? Hours(d.Seconds) + " an einem einzigen Tag. " : "")}{(y.Weekday is { } w ? $"Am liebsten spielst du {De.DateTimeFormat.GetDayName(w).ToLower(De)}s." : "")}");
             });
@@ -148,6 +155,7 @@ public sealed class YearShow : LightShow
 
     private void Figure(string text, Part part)
     {
+        if (_look.Flat) { Middle(YearSlits.Number(text, part, _year)); return; }
         if (!_look.Points) { Middle(_look.Number(text)); return; }
         var (slide, (from, to)) = (Slide, _look.Tones(part));
         After(0.35, () => { if (Slide == slide) World.Form(IntroFigure.Text(text, C(from), C(to)), 1.8, 0.9); });
@@ -155,6 +163,7 @@ public sealed class YearShow : LightShow
 
     private void Middle(Control content)
     {
+        if (_look.Flat) { _middle.Children.Add(Faded(content, 400)); After(0.1, () => content.Opacity = 1); return; }
         content.RenderTransform = Ui.Scale(0.9);
         Faded(content);
         content.Transitions!.Add(Ui.Move(900));
@@ -195,7 +204,7 @@ public sealed class YearShow : LightShow
         (PadAction Action, string Label)[] hints = Last ? [(PadAction.Confirm, "Fertig"), (PadAction.Menu, "Als Bild speichern"), (PadAction.Left, "Zurück")] : [(PadAction.Confirm, "Weiter"), (PadAction.Back, "Schließen")];
         foreach (var (action, label) in hints)
         {
-            _hints.Children.Add(action == PadAction.Left ? Ui.Icon("left", 30, Colors.White) : Ui.Glyph(action, _glyphs(), Skin.Get("ps5")));
+            _hints.Children.Add(action == PadAction.Left ? Ui.Icon("left", 30, Colors.White) : Ui.Glyph(action, _glyphs(), _look.Flat ? View.Skin : Skin.Get("ps5")));
             var t = Ui.Text(label, 23, Colors.White);
             t.Margin = new Thickness(0, 0, 26, 0);
             _hints.Children.Add(t);

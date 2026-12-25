@@ -135,7 +135,8 @@ public sealed partial class MainView
         Sound(Sfx.Boot);
         var funke = new FunkeSprite(BootFx.Flight, BootFx.Coat(Skin)) { Steady = true };
         var logo = new BootFx(Skin) { Steady = true };
-        var boot = _boot = new Panel { Children = { logo, funke }, Transitions = [Ui.Number(OpacityProperty, 450)] };
+        var boot = _boot = new Panel { Children = { logo }, Transitions = [Ui.Number(OpacityProperty, 450)] };
+        if (Skin.Id != "gameview") boot.Children.Add(funke);
         _surface.Children.Add(boot);
         void End() { if (_boot == boot) SkipBoot(); }
         logo.Done += End;

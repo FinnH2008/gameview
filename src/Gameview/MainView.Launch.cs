@@ -93,42 +93,17 @@ public sealed partial class MainView
             }
             default:
             {
-                // Das Modul rutscht in den Schacht
-                var body = new Border
-                {
-                    Width = 380, Height = 470, CornerRadius = new CornerRadius(18, 18, 6, 6), Background = Decor.Fade(Decor.Mix(tint, Colors.White, 0.25), Decor.Mix(tint, Colors.Black, 0.4), 0.5), BorderBrush = Ui.Brush(Colors.White, 0.3), BorderThickness = new Thickness(2, 2, 2, 0), BoxShadow = BoxShadows.Parse("0 0 60 0 #90000000"),
-                    Child = new Border { Width = 316, Height = 316, CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = Cover(316, 316), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 52, 0, 0) }
-                };
-                var slide = new TranslateTransform(0, -640);
-                body.RenderTransform = slide;
-                Decor.Tween(body, 900, p =>
-                {
-                    // Erst zögern, dann mit einem Ruck einrasten
-                    var x = p < 0.72 ? -640 + 590 * Paint.Ease(p, 0, 0.72) : -50 + 50 * Math.Min(1, (p - 0.72) / 0.10);
-                    slide.Y = x + (p > 0.82 ? 7 * Math.Sin((p - 0.82) * 80) * (1 - p) / 0.18 : 0);
-                });
-                var shaft = new Panel { Width = 900, Height = 520, ClipToBounds = true, Children = { body.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, -60)) } };
-                var console = new Border
-                {
-                    Width = 1000, Height = 190, CornerRadius = new CornerRadius(16, 16, 34, 34), Background = Decor.Fade(Color.Parse("#8A5A2C"), Color.Parse("#3A2210")), BorderBrush = Decor.Fade(Color.Parse("#F6DC9C"), Color.Parse("#6A4314")), BorderThickness = new Thickness(3), BoxShadow = BoxShadows.Parse("0 40 90 0 #C0000000"),
-                    Child = new Panel
-                    {
-                        Children =
-                        {
-                            new Border { Width = 470, Height = 26, CornerRadius = new CornerRadius(0, 0, 10, 10), Background = Ui.Brush(Color.Parse("#160B04")), VerticalAlignment = VerticalAlignment.Top },
-                            new LaunchFx(Skin, tint) { Width = 720, Height = 170, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -84, 0, 0) },
-                            Ui.Column(4, name.With(c => (c.FontSize, c.MaxWidth, c.HorizontalAlignment) = (42, 900, HorizontalAlignment.Center)), status.With(c => (c.Foreground, c.HorizontalAlignment) = (Ui.Brush(Color.Parse("#F3DDB4")), HorizontalAlignment.Center))).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 26, 0, 0))
-                        }
-                    }
-                };
-                stop.Margin = new Thickness(0, 34, 0, 0);
-                Center(shaft, console);
+                // Das Bild geht auf, bis es den Schirm füllt
+                var view = new Shutter { Width = 1920, Height = 720, VerticalAlignment = VerticalAlignment.Top, Pace = 5 };
+                view.Show(new Pane(g));
+                (status.FontSize, stop.HorizontalAlignment, stop.Margin) = (28, HorizontalAlignment.Left, new Thickness(-22, 20, 0, 0));
+                status.HorizontalAlignment = HorizontalAlignment.Left;
                 return new Panel
                 {
-                    Background = Decor.Fade(Color.Parse("#173630"), Color.Parse("#081210")), Children =
+                    Background = Ui.Brush(Blick.Ink), Children =
                     {
-                        HeroLayer(g, 0.3, 1, 0.2), new Ambient(Skin), Ui.Column(0, shaft, console, stop).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 20)),
-                        new FunkeSprite(t => t < 0.8 ? new(0.62, -0.5, 0.7, Mood.Wow) : new(0.66, 0.02 - 0.05 * Math.Abs(Math.Sin(t * 3)), 0.7, Mood.Happy), coat)
+                        view, new LaunchFx(Skin, tint) { Width = 560, Height = 40 }.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 806, Blick.Edge, 0)),
+                        Ui.Column(4, Blick.Title(g.Title, 118, 1080).With(c => c.Margin = new Thickness(-6, 0, 0, 0)), status, stop).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 744, 0, 0))
                     }
                 };
             }

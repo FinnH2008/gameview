@@ -20,7 +20,7 @@ public sealed partial class Intro
     private static readonly Dictionary<string, (string Verb, TriggerMode Effect)> Grips = new()
     {
         ["xbox"] = ("Aufladen", TriggerMode.Bow), ["ps5"] = ("Verdrehen", TriggerMode.Pistol), ["ps4"] = ("Welle machen", TriggerMode.Pedals),
-        ["switch"] = ("Zusammenstecken", TriggerMode.Click), ["gameview"] = ("Aufwirbeln", TriggerMode.MachineGun)
+        ["switch"] = ("Zusammenstecken", TriggerMode.Click), ["gameview"] = ("Aufreißen", TriggerMode.MachineGun)
     };
 
     private readonly RelativePose _pose = new();

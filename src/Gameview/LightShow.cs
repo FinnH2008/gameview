@@ -113,7 +113,7 @@ public sealed class Dream : LightShow
         "ps5" => [(Shape.Ribbons, "#22408A", "#030712"), (Shape.Galaxy, "#2E3A8A", "#04061A"), (Shape.Ribbons, "#4A2A7A", "#07040F")],
         "ps4" => [(Shape.Waves, "#0C4488", "#020814"), (Shape.Galaxy, "#1A4AA0", "#030A20"), (Shape.Waves, "#0A5A7A", "#020C14")],
         "switch" => [(Shape.Galaxy, "#A01A38", "#061826"), (Shape.Galaxy, "#0A6A88", "#200610"), (Shape.Galaxy, "#5A3AA8", "#0A0A20")],
-        _ => [(Shape.Shelf, "#6E4212", "#0A0604"), (Shape.Galaxy, "#7A4A14", "#0C0804"), (Shape.Shelf, "#5A3A1A", "#0A0806")]
+        _ => [(Shape.Slits, "#A8401C", "#0D0E14")]
     };
     private const double SceneTime = 45, GameTime = 12;
     private readonly TextBlock _date = Line(32, 0.85), _game = Line(34, 0.95, FontWeight.Medium), _fact = Line(24, 0.8);
@@ -122,6 +122,7 @@ public sealed class Dream : LightShow
     private readonly List<Core.Game> _games;
     private readonly string _id;
     private int _scene, _shown;
+    private readonly Shutter? _view;
 
     public Dream(MainView view, Func<double>? clock = null) : base(view, clock, 30)
     {
@@ -140,18 +141,25 @@ public sealed class Dream : LightShow
                 GradientStops = { new GradientStop(Color.Parse("#00000004"), 0), new GradientStop(Color.Parse("#D8000004"), 0.8) }
             }
         };
+        if (_id == "gameview")
+        {
+            // Ein Spalt öffnet sich über den ganzen Schirm und zeigt ein Spiel nach dem anderen
+            (Bare, Background) = (true, Ui.Brush(Blick.Ink));
+            TextElement.SetFontFamily(this, Blick.Body);
+            Children.Add(_view = new Shutter { Width = 1920, Height = 1080, Pace = 3.2 });
+        }
         Children.AddRange([shade, _clockBox, _gameBox]);
         _date.Opacity = 1;
         Tick();
         Scene();
-        if (_games.Count > 0) { Fly(_games, () => true, 0.5); After(4, Next); }
+        if (_games.Count > 0) { if (_view is null) Fly(_games, () => true, 0.5); After(_view is null ? 4 : 0.6, Next); }
         PointerPressed += (_, e) => { e.Handled = true; Close(); };
         // Ein Stoß am Tisch soll nicht wecken, eine echte Mausbewegung schon
         Point? rest = null;
         PointerMoved += (_, e) => { var at = e.GetPosition(this); rest ??= at; if (Math.Abs(at.X - rest.Value.X) + Math.Abs(at.Y - rest.Value.Y) > 24) Close(); };
     }
 
-    /// <summary>Die Uhr des Skins: fette Ziffern, dünne Ziffern, Klappkarten oder ein Messingzifferblatt.</summary>
+    /// <summary>Die Uhr des Skins: fette, dünne oder breite Ziffern oder Klappkarten.</summary>
     private (Control Box, Action<DateTime> Show) Clock()
     {
         TextBlock Digits(double size, FontWeight weight) => Ui.Text("", size, Colors.White, weight);
@@ -208,12 +216,10 @@ public sealed class Dream : LightShow
             }
             default:
             {
-                var dial = new WallClock { Width = 250, Height = 250 };
-                var time = Digits(64, FontWeight.Bold);
-                (time.Foreground, _date.Foreground) = (Ui.Brush(Color.Parse("#FFE2AC")), Ui.Brush(Color.Parse("#F0DDB8")));
-                var text = Ui.Column(0, time, _date);
-                text.VerticalAlignment = VerticalAlignment.Center;
-                return (Ui.Row(36, dial, text).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(90, 0, 0, 56)), now => { time.Text = now.ToString("HH:mm"); dial.Show(now); });
+                var time = Digits(250, FontWeight.Normal);
+                (time.FontFamily, time.Foreground, time.LineHeight, _date.FontSize, _date.Foreground) = (Blick.Width(Blick.Steps), Ui.Brush(Blick.Bone), 250, 34, Ui.Brush(Blick.Bone, 0.86));
+                _date.Margin = new Thickness(14, 0, 0, 0);
+                return Plain(time, Ui.Column(0, time, _date).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(80, 0, 0, 60)));
             }
         }
     }
@@ -224,7 +230,7 @@ public sealed class Dream : LightShow
         _game.HorizontalAlignment = _fact.HorizontalAlignment = side;
         if (_id is "xbox" or "switch") _game.FontWeight = FontWeight.Bold;
         if (_id == "ps4") _game.FontWeight = FontWeight.Light;
-        if (_id == "gameview") _game.Foreground = Ui.Brush(Color.Parse("#FFE2AC"));
+        if (_id == "gameview") (_game.FontFamily, _game.FontWeight, _game.Foreground) = (Blick.Wide, FontWeight.Normal, Ui.Brush(Blick.Bone));
         return Ui.Column(4, _game, _fact).At(side, VerticalAlignment.Bottom, _id == "ps5" ? new Thickness(0, 0, 0, 44) : new Thickness(0, 0, 90, 64));
     }
 
@@ -253,6 +259,7 @@ public sealed class Dream : LightShow
         After(0.8, () =>
         {
             var g = _games[_shown++ % _games.Count];
+            _view?.Show(new Pane(g));
             _game.Text = g.Title;
             _fact.Text = g.PlaySeconds < 60 ? "Wartet noch auf dich" : g.LastPlayed is { } last ? $"{Ui.PlayTime(g.PlaySeconds)}, zuletzt {Ui.Ago(last)}" : Ui.PlayTime(g.PlaySeconds);
             _game.Opacity = _fact.Opacity = 1;
@@ -261,30 +268,4 @@ public sealed class Dream : LightShow
     }
 
     public override void Handle(PadAction action) => Close();
-}
-
-/// <summary>Messinguhr mit Zeigern. Der Sekundenzeiger federt bei jedem Schlag kurz nach.</summary>
-internal sealed class WallClock : Control
-{
-    private static readonly IBrush Rim = Decor.Fade(Color.Parse("#F6D592"), Color.Parse("#7A5020")), Face = Decor.Fade(Color.Parse("#2A1A0C"), Color.Parse("#160C05")), Gold = Ui.Brush(Color.Parse("#FFE2AC")), Red = Ui.Brush(Color.Parse("#FF8A4A"));
-    private DateTime _now;
-
-    public void Show(DateTime now) { _now = now; InvalidateVisual(); }
-
-    public override void Render(DrawingContext g)
-    {
-        var r = Math.Min(Bounds.Width, Bounds.Height) / 2;
-        var c = new Point(Bounds.Width / 2, Bounds.Height / 2);
-        g.DrawEllipse(Rim, null, c, r, r);
-        g.DrawEllipse(Face, null, c, r * 0.90, r * 0.90);
-        Point At(double turn, double far) => c + new Vector(Math.Sin(turn * Math.Tau), -Math.Cos(turn * Math.Tau)) * far * r;
-        for (var i = 0; i < 60; i++) g.DrawLine(new Pen(Gold, i % 5 == 0 ? r * 0.035 : r * 0.012, lineCap: PenLineCap.Round), At(i / 60.0, i % 5 == 0 ? 0.68 : 0.77), At(i / 60.0, 0.80));
-        var beat = _now.Millisecond / 1000.0;
-        var minute = _now.Minute + _now.Second / 60.0;
-        g.DrawLine(new Pen(Gold, r * 0.065, lineCap: PenLineCap.Round), At((_now.Hour % 12 + minute / 60) / 12 + 0.5, 0.08), At((_now.Hour % 12 + minute / 60) / 12, 0.42));
-        g.DrawLine(new Pen(Gold, r * 0.042, lineCap: PenLineCap.Round), At(minute / 60 + 0.5, 0.10), At(minute / 60, 0.64));
-        var tick = (_now.Second + 0.35 * Math.Sin(beat * 60) * Math.Exp(-beat * 14)) / 60;
-        g.DrawLine(new Pen(Red, r * 0.016, lineCap: PenLineCap.Round), At(tick + 0.5, 0.16), At(tick, 0.72));
-        g.DrawEllipse(Rim, null, c, r * 0.06, r * 0.06);
-    }
 }

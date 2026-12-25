@@ -9,7 +9,7 @@ using SkiaSharp;
 
 namespace Gameview;
 
-public enum Shape { Frozen, Void, Galaxy, Figure, Orb, Ribbons, Waves, Halves, Shelf, Bow, Barrel, Road, Sky, Warp, Twins }
+public enum Shape { Frozen, Void, Galaxy, Figure, Orb, Ribbons, Waves, Halves, Slits, Bow, Barrel, Road, Sky, Warp, Twins }
 
 /// <summary>
 /// Die Lichtpunkte der Einführung. Jede Form ist eine Rechenvorschrift "Punkt i zur Zeit t",
@@ -240,7 +240,7 @@ public sealed class IntroWorld : IDisposable
         var (share, x, y, z, size) = shape switch
         {
             Shape.Orb => (0.10f, 0.02f, -0.16f, 0f, 0.008f), Shape.Ribbons => (0.09f, 0.07f, 0.02f, 0f, 0.006f), Shape.Waves => (0.05f, 0.05f, -0.03f, 0f, 0.007f), Shape.Halves => (0.03f, 0.03f, 0.22f, 0f, 0.016f),
-            Shape.Shelf => (0.07f, 0.03f, -0.02f, -0.12f, 0.006f), _ => (0.06f, 0f, 0f, 0f, 0.006f)
+            Shape.Slits => (0.03f, 0.02f, -0.02f, -0.05f, 0.005f), _ => (0.06f, 0f, 0f, 0f, 0.006f)
         };
         if (i >= _count * share) return default;
         var p = new P { Size = size * (0.5f + d) };
@@ -262,7 +262,7 @@ public sealed class IntroWorld : IDisposable
             case Shape.Ribbons: Paint(ref p, 0.8f, 0.88f, 1, light); break;
             case Shape.Waves: Paint(ref p, 0.45f, 0.85f, 1, light * (p.Y < 0.35f ? 1 : 0.2f)); break;
             case Shape.Halves: { var tone = i % 4; Paint(ref p, tone is 0 or 1 ? 1 : 0.1f, tone == 1 ? 0.75f : tone == 0 ? 0.25f : 0.8f, tone is 2 or 3 ? 1 : 0.2f, 0.55f * (0.4f + 0.6f * light)); break; }
-            case Shape.Shelf: Paint(ref p, 1, 0.72f, 0.36f, light * 0.8f); break;
+            case Shape.Slits: Paint(ref p, 1, 0.80f, 0.62f, light * 0.6f); break;
             default: Paint(ref p, 1, 0.85f, 0.7f, light * 0.6f); break;
         }
         return p;
@@ -272,7 +272,7 @@ public sealed class IntroWorld : IDisposable
     private string? Place(Shape shape) => shape switch
     {
         Shape.Galaxy or Shape.Figure when Ground is not null => Ground,
-        Shape.Void or Shape.Twins => "void", Shape.Galaxy or Shape.Figure => "nebula", Shape.Orb => "orb", Shape.Ribbons => "silk", Shape.Waves => "sea", Shape.Halves => "blocks", Shape.Shelf => "hall",
+        Shape.Void or Shape.Twins => "void", Shape.Galaxy or Shape.Figure => "nebula", Shape.Orb => "orb", Shape.Ribbons => "silk", Shape.Waves => "sea", Shape.Halves => "blocks", Shape.Slits => "slits",
         Shape.Bow => "nebula", Shape.Barrel or Shape.Road => "road", Shape.Sky => "clouds", Shape.Warp => "warp", _ => null
     };
 
@@ -393,7 +393,7 @@ public sealed class IntroWorld : IDisposable
 
     private P At(Shape shape, int i, float t)
     {
-        if (_film && shape is (>= Shape.Orb and <= Shape.Shelf) or Shape.Sky) return Dust(shape, i, t);
+        if (_film && shape is (>= Shape.Orb and <= Shape.Slits) or Shape.Sky) return Dust(shape, i, t);
         float a = _a[i], b = _b[i], c = _c[i], d = _d[i];
         var p = new P { Size = 0.007f + d * d * 0.012f };
         switch (shape)
@@ -567,35 +567,24 @@ public sealed class IntroWorld : IDisposable
                 if (left) Paint(ref p, 0.1f, 0.8f, 1, power * (0.8f + 1.5f * _burst)); else Paint(ref p, 1, 0.18f, 0.22f, power * (0.8f + 1.5f * _burst));
                 return p;
             }
-            case Shape.Shelf:
+            case Shape.Slits:
             {
-                // Schwebende Spielehüllen auf drei Regalen
-                if (i % 7 == 0) return Star(i, t);
-                var col = (int)(a * 9);
-                var row = (int)(b * 3);
-                var seed = (col * 5 + row * 3) % 7;
-                float w = 0.17f, h = 0.25f, x, y;
-                var glow = 0.35f;
-                if (c < 0.65f)
-                {
-                    var s = c / 0.65f * 4;
-                    var f = s % 1 * 2 - 1;
-                    (x, y) = (int)s switch { 0 => (f * w, -h), 1 => (w, f * h), 2 => (f * w, h), _ => (-w, f * h) };
-                    glow = 1;
-                }
-                else (x, y) = ((d * 2 - 1) * w, (c - 0.825f) / 0.175f * h);
-                var drift = (col * 0.46f + t * (row == 1 ? -0.1f : 0.1f) + 40 + (row == 1 ? 40 - _wind % 4.14f : _wind % 4.14f) * 0.5f) % 4.14f - 2.07f;
-                // Hüllen unter dem Zeiger kommen nach vorn, die Entladung wirbelt alle durcheinander
-                float cy = (row - 1) * 0.56f - 0.42f, hx = drift - _aimX, hy = cy - _aimY;
-                var lift = _aimOn * MathF.Exp(-(hx * hx + hy * hy) * 7);
-                var (sin, cos) = MathF.SinCos(_burst * (4 + seed) + 0.25f * _r * MathF.Sin(t * 3 + seed));
-                (x, y) = ((x * cos - y * sin) * (1 + 0.3f * lift), (x * sin + y * cos) * (1 + 0.3f * lift));
-                glow *= 1 + 1.2f * lift;
-                p.X = drift + x + _burst * 0.9f * MathF.Sin(seed * 2.4f + col);
-                p.Y = cy + y * 0.9f + 0.02f * MathF.Sin(t + seed) + _burst * 0.7f * MathF.Cos(seed * 1.7f + col);
-                p.Z = 0.45f * MathF.Abs(drift) * 0.5f + 0.1f * MathF.Sin(t * 0.8f + seed * 2) - 0.55f * lift - _burst * 0.8f * (seed % 3 - 1);
-                Turn(ref p, 0.12f * MathF.Sin(t * 0.3f), 0.05f);
-                if (seed % 3 == 0) Paint(ref p, 1, 0.7f, 0.3f, glow); else if (seed % 3 == 1) Paint(ref p, 0.25f, 0.85f, 0.65f, glow * 0.8f); else Paint(ref p, 1, 0.42f, 0.3f, glow * 0.8f);
+                // Senkrechte Spalten voller Abendlicht, die sich in Wellen öffnen
+                if (i % 9 == 0) return Star(i, t);
+                const float cell = 0.2f;
+                var col = (int)(a * 24);
+                var x = (col * cell + t * 0.03f + _wind * 0.4f) % (24 * cell);
+                x = (x < 0 ? x + 24 * cell : x) - 12 * cell;
+                var near = x - _aimX;
+                var open = Math.Clamp(0.10f + 0.5f * MathF.Pow(0.5f + 0.5f * MathF.Sin(col * 0.62f - t * 0.5f), 3) + (_aimOn + 0.5f * _r) * MathF.Exp(-near * near * 6) + _burst, 0.06f, 0.94f);
+                var y = b * 2 - 1;
+                p.X = x + (c < 0.3f ? (c < 0.15f ? -1 : 1) : d * 2 - 1) * open * cell * 0.5f;
+                p.Y = y * 0.98f;
+                p.Z = 0.10f * MathF.Abs(x);
+                Turn(ref p, 0.10f * MathF.Sin(t * 0.3f), 0);
+                // Oben Nacht, am Horizont Glut
+                var heat = MathF.Exp(-(y - 0.15f) * (y - 0.15f) * 5);
+                Paint(ref p, 0.25f + 0.75f * heat, 0.30f + 0.30f * heat, 0.62f - 0.35f * heat, c < 0.3f ? 0.9f : 0.4f);
                 return p;
             }
             case Shape.Bow:
@@ -949,7 +938,7 @@ public sealed class IntroWorld : IDisposable
         if (_to is not (Shape.Void or Shape.Galaxy or Shape.Warp))
             foreach (var (x, y, at) in _pulses)
                 if (t - at < 2.2f && n < 5) waves[n++] = (x, y, (t - at) * 1.5f, MathF.Exp(-(t - at) * 2.1f));
-        var skin = _to is >= Shape.Orb and <= Shape.Shelf;
+        var skin = _to is >= Shape.Orb and <= Shape.Slits;
         var frame = Ease((float)Portal);
         float frameX = _aspect * (float)PortalScale * Ease((float)Portal * 1.6f), frameY = (float)PortalScale * Ease((float)Portal * 1.6f - 0.6f);
         // Belichtungszeit der Fahrt: je schneller, desto länger die Striche

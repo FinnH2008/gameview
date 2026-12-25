@@ -29,9 +29,11 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
     /// <summary>Zahlen entstehen aus Lichtpunkten statt aus Schildern oder Stickern.</summary>
     public bool Points => _id is "xbox" or "ps5" or "ps4";
     /// <summary>Welt hinter den Lichtpunkten, null für den Sternennebel.</summary>
-    public string? Ground => _id switch { "ps5" => "silk", "ps4" => "sea", "gameview" => "hall", _ => null };
+    public string? Ground => _id switch { "ps5" => "silk", "ps4" => "sea", _ => null };
     /// <summary>Wie hell die Welt hinter dem Inhalt sein darf.</summary>
-    public double Shade => _id switch { "ps5" => 0.5, "ps4" => 0.72, "gameview" => 0.62, _ => 0.85 };
+    public double Shade => _id switch { "ps5" => 0.5, "ps4" => 0.72, _ => 0.85 };
+    /// <summary>Gameview braucht keine Lichtwelt, nur Bilder und Schrift.</summary>
+    public bool Flat => _id == "gameview";
     public Paper? Paper { get; } = skin.Id == "switch" ? new Paper(clock) : null;
 
     public (Shape Shape, string A, string B) Scene(Part part) => _id switch
@@ -43,7 +45,6 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
         },
         "ps5" => (part == Part.Games ? Shape.Galaxy : Shape.Ribbons, part switch { Part.Year => "#24408F", Part.Hours => "#1C5A9C", Part.Games => "#2E3A8A", Part.Best => "#5A2E9C", Part.List => "#223A7C", Part.Months => "#1A4A7A", Part.Cups => "#7A5A20", _ => "#8C2A6A" }, part == Part.Cups ? "#0C0804" : "#04060F"),
         "ps4" => (part == Part.Games ? Shape.Galaxy : Shape.Waves, part switch { Part.Year => "#1A5AB8", Part.Hours => "#0E6A9C", Part.Games => "#1C4AA8", Part.Best => "#3A3AA8", Part.List => "#124A9C", Part.Months => "#0C5A8A", Part.Cups => "#9C6A20", _ => "#5A2A9C" }, part == Part.Cups ? "#140A1E" : "#03102E"),
-        "gameview" => (Shape.Shelf, part switch { Part.Year => "#8A5A10", Part.Hours => "#7A4614", Part.Games => "#6E4A1A", Part.Best => "#8A4A10", Part.List => "#5E3E16", Part.Months => "#6A4A10", Part.Cups => "#9C6A14", _ => "#7A3A1A" }, "#140A02"),
         _ => (Shape.Void, "#202020", "#000000")
     };
 
@@ -64,7 +65,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
         title.TextWrapping = sub.TextWrapping = TextWrapping.Wrap;
         (title.MaxWidth, sub.MaxWidth) = (1640, 1500);
         var column = Ui.Column(8, title, sub);
-        if (_id is "ps5" or "switch" or "gameview") (title.TextAlignment, sub.TextAlignment, title.HorizontalAlignment, sub.HorizontalAlignment) = (TextAlignment.Center, TextAlignment.Center, HorizontalAlignment.Center, HorizontalAlignment.Center);
+        if (_id is "ps5" or "switch") (title.TextAlignment, sub.TextAlignment, title.HorizontalAlignment, sub.HorizontalAlignment) = (TextAlignment.Center, TextAlignment.Center, HorizontalAlignment.Center, HorizontalAlignment.Center);
         switch (_id)
         {
             case "xbox":
@@ -77,13 +78,9 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                 (title.FontSize, title.FontWeight, title.Foreground, sub.Foreground) = (50, FontWeight.Bold, B("#2B2B2B"), B("#55585B"));
                 return new Border { Background = Brushes.White, CornerRadius = new CornerRadius(28), Padding = new Thickness(54, 20, 54, 24), Child = column, BoxShadow = BoxShadows.Parse("0 14 0 0 #28000000"), RenderTransform = new RotateTransform(-1) }.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 168));
             case "gameview":
-                (title.FontSize, title.FontWeight, title.Foreground, sub.Foreground) = (48, FontWeight.Bold, B("#FFF1D6"), B("#F0D9AE"));
-                Border Screw(HorizontalAlignment side) => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = Decor.Fade(C("#FBE3AE"), C("#8A5C20")) }.At(side, VerticalAlignment.Center, new Thickness(20, 0));
-                return new Border
-                {
-                    Background = Decor.Fade(C("#6B4320"), C("#3A200E")), BorderBrush = Decor.Fade(C("#E0B070"), C("#6E4520")), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(12), BoxShadow = BoxShadows.Parse("0 18 40 0 #A0000000"),
-                    Child = new Panel { Children = { Screw(HorizontalAlignment.Left), Screw(HorizontalAlignment.Right), new Border { Padding = new Thickness(66, 16, 66, 20), Child = column } } }
-                }.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 168));
+                (title.FontSize, title.FontFamily, title.FontWeight, title.Foreground, sub.Foreground) = (60, Blick.Width(8), FontWeight.Normal, Ui.Brush(Blick.Bone), Ui.Brush(Blick.Bone, 0.84));
+                (title.HorizontalAlignment, sub.HorizontalAlignment) = (HorizontalAlignment.Left, HorizontalAlignment.Left);
+                return column.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge - 3, 800, 0, 0));
             default: return column.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 156));
         }
     }
@@ -95,6 +92,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
         (row.Spacing, row.HorizontalAlignment, row.VerticalAlignment, row.Margin) = _id switch
         {
             "xbox" => (10, HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 46, 0, 0)), "ps4" => (4, HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(160, 0, 0, 122)),
+            "gameview" => (8, HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Blick.Edge, 0, 0, 48)),
             _ => (12, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 122))
         };
         for (var i = 0; i < count; i++)
@@ -105,7 +103,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                 "xbox" => new Border { Width = (1700.0 - 10 * (count - 1)) / count, Height = 8, CornerRadius = new CornerRadius(2), Background = i < current ? B("#3ED13E") : Ui.Brush(Colors.White, on ? 1 : 0.24) },
                 "ps4" => new Border { Width = 64, Height = on ? 6 : 2, Background = Ui.Brush(Colors.White, on ? 1 : 0.4), VerticalAlignment = VerticalAlignment.Center },
                 "switch" => new Border { Width = on ? 44 : 18, Height = 18, CornerRadius = new CornerRadius(9), Background = Ui.Brush(Colors.White, on ? 1 : 0.42) },
-                "gameview" => new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = on ? Decor.Fade(C("#FFF3CF"), C("#FFB040")) : Decor.Fade(C("#8A6430"), C("#4A3012")), BoxShadow = on ? BoxShadows.Parse("0 0 22 4 #C0FFB454") : default, VerticalAlignment = VerticalAlignment.Center },
+                "gameview" => new Border { Width = on ? 40 : 4, Height = 30, Background = Ui.Brush(Blick.Bone, on ? 1 : i < current ? 0.7 : 0.3) },
                 _ => new Border { Width = on ? 34 : 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Ui.Brush(Colors.White, on ? 1 : 0.35) }
             });
         }
@@ -116,22 +114,15 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
     /// <summary>Zahl oder Wort als Gegenstand, für die Skins ohne Lichtschrift.</summary>
     public Control Number(string text)
     {
-        if (_id == "switch")
+        var row = Ui.Row(16);
+        foreach (var (i, letter) in text.Index())
         {
-            var row = Ui.Row(16);
-            foreach (var (i, letter) in text.Index())
-            {
-                if (letter == ' ') { row.Children.Add(new Border { Width = 40 }); continue; }
-                var glyph = Ui.Text(letter.ToString(), 190, C(Fun[(i * 2 + 1) % Fun.Length]), FontWeight.Black).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-                row.Children.Add(Pop(new Border { MinWidth = 150, Height = 250, Padding = new Thickness(22, 0), Background = Brushes.White, CornerRadius = new CornerRadius(34), BoxShadow = BoxShadows.Parse("0 16 0 0 #28000000"), Child = glyph }, 0.25 + i * 0.09, i % 2 == 0 ? -4 : 4));
-            }
-            row.Margin = new Thickness(20, 40);
-            return new Viewbox { Child = row, MaxWidth = 1640, Height = 330, StretchDirection = StretchDirection.DownOnly }.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 250, 0, 0));
+            if (letter == ' ') { row.Children.Add(new Border { Width = 40 }); continue; }
+            var glyph = Ui.Text(letter.ToString(), 190, C(Fun[(i * 2 + 1) % Fun.Length]), FontWeight.Black).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+            row.Children.Add(Pop(new Border { MinWidth = 150, Height = 250, Padding = new Thickness(22, 0), Background = Brushes.White, CornerRadius = new CornerRadius(34), BoxShadow = BoxShadows.Parse("0 16 0 0 #28000000"), Child = glyph }, 0.25 + i * 0.09, i % 2 == 0 ? -4 : 4));
         }
-        var size = Math.Min(210, 1500 / (text.Length * 0.68));
-        var words = Ui.Text(text, size, Colors.White, FontWeight.Bold);
-        (words.Foreground, words.TextTrimming, words.HorizontalAlignment) = (Decor.Fade(C("#FFF0C4"), C("#D9973C")), TextTrimming.None, HorizontalAlignment.Center);
-        return new Panel { Height = 780, VerticalAlignment = VerticalAlignment.Top, Children = { Style.Dialog(skin, "", "", Math.Clamp(text.Length * size * 0.68 + 160, 560, 1680), [words]) } };
+        row.Margin = new Thickness(20, 40);
+        return new Viewbox { Child = row, MaxWidth = 1640, Height = 330, StretchDirection = StretchDirection.DownOnly }.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 250, 0, 0));
     }
 
     /// <summary>Kommt federnd herein und bleibt leicht schief liegen.</summary>
@@ -158,45 +149,16 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
     public Control Cards(IReadOnlyList<Game> games)
     {
         games = games.Take(5).ToList();
-        if (_id == "switch")
-        {
-            var fan = Ui.Row(-26);
-            foreach (var (i, g) in games.Index())
-            {
-                var off = i - (games.Count - 1) / 2.0;
-                var card = Pop(new Border { Background = Brushes.White, CornerRadius = new CornerRadius(26), Padding = new Thickness(13), BoxShadow = BoxShadows.Parse("0 18 30 0 #48000000"), Child = Art(g, 270, 405, 16, 400) }, 0.3 + i * 0.14, off * 6);
-                card.Margin = new Thickness(0, 34 * off * off, 0, 0);
-                card.VerticalAlignment = VerticalAlignment.Top;
-                fan.Children.Add(card);
-            }
-            return fan.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 130, 0, 0));
-        }
-        // Polaroids an einer Leine, wie in der Freundeliste
-        var line = new Canvas { Width = 1700, Height = 620 };
-        line.Children.Add(new Path { Data = Geometry.Parse("M-140 40 Q850 190 1840 40"), Stroke = B("#E0C08A"), StrokeThickness = 5 });
+        var fan = Ui.Row(-26);
         foreach (var (i, g) in games.Index())
         {
-            var x = 1700.0 * (i + 0.5) / games.Count;
-            var u = (x + 140) / 1980;
-            var y = 40 + 2 * u * (1 - u) * 150;
-            var name = Ui.Text(g.Title, 21, C("#3A2614"), FontWeight.SemiBold, 220).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-            var swing = new RotateTransform();
-            var photo = new Panel
-            {
-                Width = 262, RenderTransform = swing, RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative),
-                Children =
-                {
-                    new Border { Margin = new Thickness(0, 16, 0, 0), Background = Decor.Fade(C("#FBF3E0"), C("#E9DABB")), CornerRadius = new CornerRadius(5), Padding = new Thickness(16, 16, 16, 0), BoxShadow = BoxShadows.Parse("0 22 40 0 #A0000000"), Child = Ui.Column(0, Art(g, 230, 330, 2, 360, false), new Panel { Height = 62, Children = { name } }) },
-                    new Border { Width = 20, Height = 52, CornerRadius = new CornerRadius(4), Background = Decor.Fade(C("#D9A35C"), C("#8A5A28")) }.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, -8, 0, 0))
-                }
-            };
-            var rest = i % 2 == 0 ? -2.5 : 2;
-            Decor.Tween(photo, 2200 + i * 200, p => swing.Angle = rest + 9 * Math.Sin(p * 14 + i) * Math.Pow(1 - p, 1.8));
-            Canvas.SetLeft(photo, x - 131);
-            Canvas.SetTop(photo, y - 12);
-            line.Children.Add(photo);
+            var off = i - (games.Count - 1) / 2.0;
+            var card = Pop(new Border { Background = Brushes.White, CornerRadius = new CornerRadius(26), Padding = new Thickness(13), BoxShadow = BoxShadows.Parse("0 18 30 0 #48000000"), Child = Art(g, 270, 405, 16, 400) }, 0.3 + i * 0.14, off * 6);
+            card.Margin = new Thickness(0, 34 * off * off, 0, 0);
+            card.VerticalAlignment = VerticalAlignment.Top;
+            fan.Children.Add(card);
         }
-        return line.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 90, 0, 0));
+        return fan.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 130, 0, 0));
     }
 
     /// <summary>Das Spiel des Jahres.</summary>
@@ -231,19 +193,6 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                 var badge = Pop(new Border { Width = 128, Height = 128, CornerRadius = new CornerRadius(64), Background = B("#FFD23F"), BorderBrush = Brushes.White, BorderThickness = new Thickness(9), Child = Ui.Text("1", 70, C("#2B2B2B"), FontWeight.Black).At(HorizontalAlignment.Center, VerticalAlignment.Center) }, 0.9, 12);
                 var card = Pop(new Border { Background = Brushes.White, CornerRadius = new CornerRadius(34), Padding = new Thickness(18), BoxShadow = BoxShadows.Parse("0 22 0 0 #28000000"), Child = Art(game, 350, 525, 20, 500) }, 0.25, -4);
                 return Top(new Panel { Width = 480, Height = 580, Children = { card.At(HorizontalAlignment.Center, VerticalAlignment.Center), badge.At(HorizontalAlignment.Right, VerticalAlignment.Top) } }, 110);
-            }
-            case "gameview":
-            {
-                var plate = new Border { Background = Decor.Fade(C("#F7DDA0"), C("#B07C30")), CornerRadius = new CornerRadius(5), Padding = new Thickness(20, 4), Child = Ui.Text("Platz 1", 24, C("#3A2408"), FontWeight.Bold) };
-                var frame = new Border
-                {
-                    BorderBrush = Decor.Fade(C("#B0783A"), C("#4A2A10")), BorderThickness = new Thickness(26), CornerRadius = new CornerRadius(8), Background = B("#F4E8CC"), Padding = new Thickness(20), BoxShadow = BoxShadows.Parse("0 34 80 0 #C0000000"),
-                    Child = Art(game, 330, 495, 2, 480)
-                };
-                return Top(new Panel
-                {
-                    Children = { Decor.Spot(1100, 760, C("#FFD79A"), 0.42).At(HorizontalAlignment.Center, VerticalAlignment.Top), frame.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 96, 0, 0)), plate.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 664, 0, 0)) }
-                }, 0);
             }
             default:
             {
@@ -312,7 +261,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                 }
                 return Band(rows, 110);
             }
-            case "switch":
+            default:
             {
                 var rows = Ui.Column(18);
                 foreach (var (i, (g, s)) in top.Index())
@@ -324,34 +273,6 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                     rows.Children.Add(Ui.Row(26, number, Art(g, 68, 102, 14, 160, false), text));
                 }
                 return new Border { Background = Brushes.White, CornerRadius = new CornerRadius(40), Padding = new Thickness(46, 34), Child = rows, BoxShadow = BoxShadows.Parse("0 20 0 0 #28000000") }.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 84, 0, 0));
-            }
-            default:
-            {
-                // Mit Tinte in ein Notizblatt geschrieben
-                var rows = Ui.Column(0);
-                foreach (var (i, (g, s)) in top.Index())
-                {
-                    var stroke = Decor.Bar(860, 9, Share(i), B(i == 0 ? "#B8501E" : "#7A5A34", 0.85), Brushes.Transparent, 4);
-                    rows.Children.Add(new Border
-                    {
-                        Width = 1060, Height = 118, BorderBrush = B("#8AA0B4", 0.55), BorderThickness = new Thickness(0, 0, 0, 2),
-                        Child = new Panel
-                        {
-                            Children =
-                            {
-                                Ui.Text($"{i + 1}.", 46, C(i == 0 ? "#A03C10" : "#3A2614"), FontWeight.Bold).At(HorizontalAlignment.Left, VerticalAlignment.Center), Art(g, 66, 99, 2, 160, false).With(a => a.RenderTransform = new RotateTransform(i % 2 == 0 ? -2 : 2)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(82, 0, 0, 0)),
-                                Ui.Text(g.Title, 32, C("#3A2614"), FontWeight.SemiBold, 620).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(182, 0, 0, 16)), Ui.Text(Hours(s), 30, C("#3A2614"), FontWeight.Medium).At(HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 0, 16)),
-                                stroke.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(182, 0, 0, 16))
-                            }
-                        }
-                    });
-                }
-                Border Pin(HorizontalAlignment side) => new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = Decor.Fade(C("#FBE3AE"), C("#8A5C20")), BoxShadow = BoxShadows.Parse("0 8 10 0 #80000000") }.At(side, VerticalAlignment.Top, new Thickness(40, -8));
-                return new Panel
-                {
-                    RenderTransform = new RotateTransform(-0.8),
-                    Children = { new Border { Background = Decor.Fade(C("#FBF1DA"), C("#EAD9B4")), CornerRadius = new CornerRadius(4), Padding = new Thickness(60, 26, 60, 34), Child = rows, BoxShadow = BoxShadows.Parse("0 34 80 0 #B0000000") }, Pin(HorizontalAlignment.Left), Pin(HorizontalAlignment.Right) }
-                }.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 74, 0, 0));
             }
         }
     }
@@ -453,29 +374,6 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                 }
                 return new Border { Background = Brushes.White, CornerRadius = new CornerRadius(40), Padding = new Thickness(40, 26, 40, 8), Child = grid, BoxShadow = BoxShadows.Parse("0 20 0 0 #28000000") }.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 110, 0, 0));
             }
-            case "gameview":
-            {
-                // Zwölf Bände im Regal, der dickste Monat ragt heraus
-                string[] cloth = ["#7A2E22", "#2E4A36", "#5A3A6A", "#8A5A1E", "#24466A", "#6A2A44"];
-                var books = Ui.Row(12);
-                for (var m = 0; m < 12; m++)
-                {
-                    var color = C(cloth[m % cloth.Length]);
-                    var gold = B("#E8C27A", Peak(m) ? 1 : 0.7);
-                    Border Rib(VerticalAlignment v) => new Border { Height = 7, Background = gold }.At(HorizontalAlignment.Stretch, v, new Thickness(0, 18));
-                    var book = new Border
-                    {
-                        Width = 108, Height = 110, CornerRadius = new CornerRadius(7, 7, 2, 2), VerticalAlignment = VerticalAlignment.Bottom, Transitions = [Ui.Number(Layoutable.HeightProperty, 1100)], BoxShadow = BoxShadows.Parse(Peak(m) ? "0 0 60 4 #90FFB454" : "6 0 14 0 #70000000"),
-                        Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Decor.Mix(color, Colors.Black, 0.35), 0), new GradientStop(Decor.Mix(color, Colors.White, 0.12), 0.35), new GradientStop(Decor.Mix(color, Colors.Black, 0.45), 1) } },
-                        Child = new Panel { Children = { Rib(VerticalAlignment.Top), Rib(VerticalAlignment.Bottom), Label(Name(m), 27, C("#FFF1D6"), FontWeight.Bold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } }
-                    };
-                    var height = 110 + 330 * Share(m);
-                    after(0.35 + m * 0.06, () => book.Height = height);
-                    books.Children.Add(Ui.Column(12, Label(Peak(m) ? Value(m) : "", 26, C("#FFE2AC"), FontWeight.Bold).With(t => t.Height = 34), book).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
-                }
-                books.Height = 500;
-                return Ui.Column(0, new Border { Padding = new Thickness(34, 0), Child = books }, new Border()).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 200, 0, 0));
-            }
             default:
             {
                 var row = Ui.Row(0);
@@ -499,7 +397,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
         "xbox" => ([C("#1C6A22"), C("#0B140D"), C("#0F3A16")], C("#BFD6C2"), C("#8CF07C")),
         "ps4" => ([C("#1262BE"), C("#04204F"), C("#0A3A80")], C("#BBD2F2"), C("#9CDCFF")),
         "switch" => ([C("#D7263D"), C("#C81E36"), C("#A8142A")], C("#FFE1E5"), C("#FFE27A")),
-        "gameview" => ([C("#7A4C26"), C("#2E1A0C"), C("#4A2A12")], C("#E6CDA2"), C("#FFC873")),
+        "gameview" => ([Blick.Ink, Blick.Ink, Blick.Ink], Blick.Ash, Blick.Bone),
         _ => ([C("#24408F"), C("#0B1030"), C("#3A2288")], C("#C2CCF0"), C("#B8C8FF"))
     };
 }

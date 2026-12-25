@@ -35,7 +35,7 @@ public sealed partial class Intro : Panel
         ["ps5"] = (Shape.Ribbons, "#24408F", "#04060F", [-3, 4, 9, 12], 0.7),
         ["ps4"] = (Shape.Waves, "#0E4FA8", "#020A22", [-5, 2, 10, 14], 0.4),
         ["switch"] = (Shape.Halves, "#8C1030", "#06202C", [5, 12, 16, 21], 0.8),
-        ["gameview"] = (Shape.Shelf, "#7A4A12", "#04140F", [-7, 5, 9, 16], 0.6)
+        ["gameview"] = (Shape.Slits, "#A8401C", "#0D0E14", [-7, 5, 9, 16], 0.6)
     };
 
     private readonly MainView _view;
