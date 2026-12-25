@@ -2,19 +2,19 @@
 
 Macht aus einem PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native Programmdatei für Windows, Linux und macOS (C#/.NET, Avalonia), ohne Browser und ohne Installation.
 
-![Startseite im Xbox-Stil](docs/xbox.png)
+![Startseite im Xbox-Stil](docs/xbox.jpg)
 
-| PS5-Stil | PS4-Stil | Switch-Stil |
-|---|---|---|
-| ![PS5-Stil](docs/ps5.png) | ![PS4-Stil](docs/ps4.png) | ![Switch-Stil](docs/switch.png) |
+| PS5-Stil | PS4-Stil | Switch-Stil | Gameview |
+|---|---|---|---|
+| ![PS5-Stil](docs/ps5.jpg) | ![PS4-Stil](docs/ps4.jpg) | ![Switch-Stil](docs/switch.jpg) | ![Gameview](docs/gameview.jpg) |
 
 ## Der erste Start
 
-![Einführung: Funke, Controller, Spiele und Skins aus Lichtpunkten](docs/intro.png)
+![Einführung: Funke erwacht, macht das Licht an und zeigt dir die Skins](docs/intro.jpg)
 
 Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein Funke explodiert. Heraus kommt Funke, der dich von da an begleitet. Räumliche Welten, bis zu 15.000 Lichtpunkte und die Musik werden in Echtzeit berechnet. Zum Schluss fliegt Funke durch die dunkle Oberfläche und macht das Licht an. Noch einmal ansehen: Einstellungen › „Einführung ansehen“.
 
-![Controller-Demo und Skins zum Anfassen](docs/demo.png)
+![Controller-Demo: Galaxien, Kaleidoskop, Bogen, Dauerfeuer, Nachtfahrt und Flug](docs/demo.jpg)
 
 - **Controller-Demo:** Acht Stationen und sieben Sterne zum Sammeln.
   1. Dein Controller aus Licht: kippen und Tasten drücken
@@ -30,6 +30,8 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Skins zum Anfassen:** Jede Welt reagiert auf Stick, Bewegung und Trigger. „Hineinsehen“ öffnet ein Fenster zur echten Oberfläche in diesem Skin.
 - **Alles im Skin:** Startseite, Trophäen, Freunde, Galerie, Einstellungen, Tastatur, Dialoge, Spielstart, Jahresrückblick und Ruhemodus sind in jedem Skin anders gebaut, auch Übergänge und Töne. Die Töne berechnet Gameview selbst, in Stereo mit Raumklang.
 - **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Mit Menü-Taste › „Einführung und Controller-Test“ siehst du die ganze Einführung oder nur die Demo noch einmal, etwa mit einem neuen Controller.
+
+![Trophäen in jedem Skin anders, dazu der Jahresrückblick](docs/menus.jpg)
 
 ## Was es kann
 

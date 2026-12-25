@@ -325,7 +325,7 @@ public sealed partial class Intro
                 Score.Wind = Math.Clamp(_speed / 420, 0, 0.8);
                 Score.Energy = 0.5 + 0.5 * _speed / 320;
                 Score.Engine = _speed < 1 && gas < 0.05 ? 0 : 0.10 + 0.75 * _speed / 320 + 0.15 * gas;
-                _meter.Text = $"{_speed:0} km/h";
+                _meter.Show(_speed, gas, brake, _topSpeed);
                 if (_speed > 5 && now >= _nearAt)
                 {
                     _nearAt = now + 0.09;

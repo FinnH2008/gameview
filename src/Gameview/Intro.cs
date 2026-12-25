@@ -46,7 +46,7 @@ public sealed partial class Intro : Panel
     private readonly StackPanel _hints = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 62));
     private readonly StackPanel _dots = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 122));
     /// <summary>Tacho der Fahrprobe.</summary>
-    private readonly TextBlock _meter = Ui.Text("0 km/h", 120, Colors.White, FontWeight.Light).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 120, 0, 0));
+    private readonly Tacho _meter = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 50, 50) };
     private readonly Control _arrows;
     private readonly bool _solo;
     private int _loop;
