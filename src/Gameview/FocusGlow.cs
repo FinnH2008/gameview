@@ -21,6 +21,7 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
     protected override void Frame()
     {
         var target = Target(out var radius);
+        var before = _rect;
         var now = Time;
         var dt = Math.Clamp(now - _before, 0, 0.1);
         _before = now;
@@ -34,8 +35,14 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
             _rect = new Rect(Lerp(from.X, to.X), Lerp(from.Y, to.Y), Lerp(from.Width, to.Width), Lerp(from.Height, to.Height));
             _radius = Lerp(_radius, radius);
         }
+        // Beim Gleiten jedes Bild, im Stillstand reichen rund 30 für das Atmen
+        var moving = _rect != before || now - _pressed < 0.4;
+        if (!moving && now - _drawn < 0.03) return;
+        _drawn = now;
         InvalidateVisual();
     }
+
+    private double _drawn;
 
     private Rect? Target(out double radius)
     {

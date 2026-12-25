@@ -1,6 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
 
 namespace Gameview;
 
@@ -34,7 +38,9 @@ public abstract class Animated : Control
         {
             if (number != _run) return;
             var now = Environment.TickCount64;
-            if (IsEffectivelyVisible && now - _last >= Interval) { _last = now; Frame(); }
+            // Verdeckt, minimiert oder hinter einem Spiel kostet die Bewegung nichts
+            var unseen = !IsEffectivelyVisible || top is Window w && (w.WindowState == WindowState.Minimized || !w.IsActive);
+            if (!unseen && now - _last >= Interval) { _last = now; Frame(); }
             Loop(number);
         });
     }
@@ -51,6 +57,43 @@ public sealed class Ambient : Animated
 
     // Ein Spiel soll nebenher alle Leistung bekommen: rund 30 Bilder reichen für sanfte Bewegung
     protected override int Interval => 30;
+
+    // Ohne Grafikkarte wäre Bewegung teuer: dann wird ein Standbild einmal gezeichnet und nur noch kopiert
+    private bool? _gpu;
+    private RenderTargetBitmap? _still;
+
+    protected override void Frame() { if (_gpu != false) InvalidateVisual(); }
+
+    private sealed class Probe(Rect bounds, Action<bool> found) : ICustomDrawOperation
+    {
+        public Rect Bounds => bounds;
+        public bool HitTest(Point p) => false;
+        public bool Equals(ICustomDrawOperation? other) => false;
+        public void Dispose() { }
+        public void Render(ImmediateDrawingContext context)
+        {
+            if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } feature) return;
+            using var lease = feature.Lease();
+            found(lease.GrContext is not null);
+        }
+    }
+
+    public override void Render(DrawingContext g)
+    {
+        var (w, h) = (Bounds.Width, Bounds.Height);
+        if (w < 2 || h < 2) return;
+        if (_gpu is null) g.Custom(new Probe(new Rect(0, 0, 1, 1), gpu => _gpu ??= gpu));
+        if (_gpu == true) { Paint(g, w, h, Time); return; }
+        var size = new PixelSize((int)w / 2, (int)h / 2);
+        if (_still?.PixelSize != size)
+        {
+            _still?.Dispose();
+            _still = new RenderTargetBitmap(size);
+            using var to = _still.CreateDrawingContext();
+            using (to.PushTransform(Matrix.CreateScale(0.5, 0.5))) Paint(to, w, h, 7);
+        }
+        g.DrawImage(_still, new Rect(0, 0, w, h));
+    }
 
     public Ambient(Skin skin)
     {
@@ -72,10 +115,8 @@ public sealed class Ambient : Animated
 
     private static double Wrap(double v) => v - Math.Floor(v);
 
-    public override void Render(DrawingContext g)
+    private void Paint(DrawingContext g, double w, double h, double t)
     {
-        var (w, h, t) = (Bounds.Width, Bounds.Height, Time);
-        if (w < 1 || h < 1) return;
         switch (_skin.Id)
         {
             case "xbox":

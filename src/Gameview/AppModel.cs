@@ -295,7 +295,7 @@ internal sealed class DemoSystem : ISystem
 {
     private readonly Stopwatch _clock = new();
     private Guid _plan = Guid.Empty;
-    private bool Running => _clock.IsRunning && _clock.Elapsed.TotalSeconds is > 2 and < 20;
+    private bool Running => _clock.IsRunning && _clock.Elapsed.TotalSeconds is > 2 and < 90;
     public IReadOnlyList<ProcessInfo> Processes() => [new(1, "chrome", DateTime.UnixEpoch), new(2, "OneDrive", DateTime.UnixEpoch), new(3, "Discord", DateTime.UnixEpoch)];
     public IReadOnlyList<int> Pids() => Running ? [99] : [];
     public string? PathOf(int pid) => pid == 99 ? @"C:\Demo\spiel.exe" : null;
