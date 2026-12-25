@@ -82,6 +82,10 @@ public static class Ui
     private static readonly Dictionary<string, string> Icons = new()
     {
         ["pointer"] = "M5 3 V18.5 L9.2 15 L12 21 L14.6 19.8 L11.9 14 L17.2 13.4 Z",
+        ["wifi"] = "M2.5 9 A13.5 13.5 0 0 1 21.5 9 M5.6 12.4 A9 9 0 0 1 18.4 12.4 M8.7 15.7 A4.6 4.6 0 0 1 15.3 15.7 M12 19.4 H12.01",
+        ["bluetooth"] = "M7 7.5 L17 16.5 L12 21 V3 L17 7.5 L7 16.5",
+        ["keyboard"] = "M2.5 6.5 H21.5 V17.5 H2.5 Z M6 10 H6.01 M10 10 H10.01 M14 10 H14.01 M18 10 H18.01 M7.5 14 H16.5",
+        ["phone"] = "M7 3 H17 V21 H7 Z M11 18 H13",
         ["screen"] = "M3 5 H21 V16.5 H3 Z M12 16.5 V20 M8 20 H16",
         ["home"] = "M3 11 L12 3 L21 11 M5.5 9.5 V20 H18.5 V9.5",
         ["library"] = "M4 4 H8.5 V20 H4 Z M10.5 4 H15 V20 H10.5 Z M17 5 L20.5 4.3 L22 19 L18.6 19.7 Z",

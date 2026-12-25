@@ -295,13 +295,18 @@ public sealed partial class UiTests
         await Settle();
         Assert.Empty(v.GetVisualDescendants().OfType<BootFx>());
         Assert.Empty(v.GetVisualDescendants().OfType<LightShow>());
-        // Zwei Bilder kurz nacheinander sind gleich
+        // Zwei Bilder kurz nacheinander sind gleich. Umspringen darf etwas, etwa die Uhr, aber es muss zur Ruhe kommen
         v.Open(0);
         for (var i = 0; i < 6; i++) await Settle(60);
         byte[] Picture() { using var f = w.CaptureRenderedFrame()!; using var m = new MemoryStream(); f.Save(m, new Avalonia.Media.Imaging.PngBitmapEncoderOptions()); return m.ToArray(); }
-        var first = Picture();
-        await Settle(400);
-        Assert.Equal(first, Picture());
+        var still = false;
+        for (var i = 0; i < 12 && !still; i++)
+        {
+            var one = Picture();
+            await Settle(400);
+            still = one.AsSpan().SequenceEqual(Picture());
+        }
+        Assert.True(still);
         v.Launch(v.Model.Games[0]); // auch die Startbühne kommt ohne Bewegung aus
         await Settle();
         v.Model.Session.StopWatching();
@@ -355,5 +360,65 @@ public sealed partial class UiTests
         Assert.Equal("Anmelden", v.XboxState);
 
         void Choose2(MainView view, string key) { view.XboxAccount(); Choose(view, key); }
+    }, skin);
+}
+
+public sealed partial class UiTests
+{
+    /// <summary>In echter Zeit warten, bis etwas eingetreten ist.</summary>
+    private static async Task Soon(Func<bool> ok) { for (var i = 0; i < 200 && !ok(); i++) await Settle(50); Assert.True(ok()); }
+    private static bool Reads(MainView v, string text) => v.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Bluetooth_koppeln_und_entkoppeln(string skin) => Run(async (v, w) =>
+    {
+        v.ShowBluetooth();
+        await Soon(() => Reads(v, "Tastatur K380"));
+        Assert.True(Reads(v, "1 Gerät verbunden"));
+        Choose(v, "blue:3");
+        await Soon(() => Reads(v, "2 Geräte verbunden"));
+        Assert.Equal("blue:3", v.Nav.Current!.Key); // der Fokus wandert mit in die andere Gruppe
+        // Bei der Tastatur muss die Zahl stimmen
+        Choose(v, "blue:5");
+        await Soon(() => Reads(v, "Steht auf „Tastatur K380“ auch 482913?"));
+        Choose(v, "Nein");
+        await Soon(() => Reads(v, "Tastatur K380: Das hat nicht geklappt. Ist das Gerät noch bereit?"));
+        Choose(v, "blue:3", "Entkoppeln", "Entkoppeln");
+        await Soon(() => Reads(v, "1 Gerät verbunden"));
+        Press(v, PadAction.Back);
+        Assert.False(v.HasOverlay);
+
+        ((DemoBluetooth)v.Model.NewBluetooth()!).State = AirState.Off;
+        v.ShowBluetooth();
+        await Soon(() => Reads(v, "Bluetooth ist aus"));
+        Choose(v, "on");
+        await Soon(() => Reads(v, "1 Gerät verbunden"));
+        Press(v, PadAction.Back);
+    }, skin);
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task WLAN_verbinden_mit_Passwort(string skin) => Run(async (v, w) =>
+    {
+        v.ShowWifi();
+        await Soon(() => Reads(v, "Verbunden mit Wohnzimmer"));
+        Choose(v, "wifi:Nachbarn oben");
+        v.TypeText("kurz");
+        Press(v, PadAction.Confirm);
+        await Soon(() => Reads(v, "Ein WLAN-Passwort hat mindestens 8 Zeichen"));
+        Choose(v, "wifi:Nachbarn oben");
+        v.TypeText("falsches-wort");
+        Press(v, PadAction.Confirm);
+        await Soon(() => Reads(v, "Keine Verbindung mit „Nachbarn oben“. Stimmt das Passwort?"));
+        Choose(v, "wifi:Nachbarn oben");
+        v.TypeText("gameview");
+        Press(v, PadAction.Confirm);
+        await Soon(() => Reads(v, "Verbunden mit Nachbarn oben"));
+        Assert.Equal("Nachbarn oben", v.WifiName);
+        Choose(v, "wifi:Nachbarn oben", "Netz vergessen");
+        await Soon(() => Reads(v, "Nicht verbunden"));
+        Choose(v, "wifi:Café am Eck", "Verbinden");
+        await Soon(() => Reads(v, "Verbunden mit Café am Eck"));
+        Press(v, PadAction.Back);
+        Assert.False(v.HasOverlay);
     }, skin);
 }

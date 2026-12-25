@@ -56,13 +56,13 @@ public sealed partial class MainView
         catch (OperationCanceledException) { }
     }
 
-    private Overlay ShowCode(string title, string page, string code, Action close)
+    private Overlay ShowCode(string title, string page, string code, Action close, bool whole = false)
     {
         var big = Ui.Text(code, 72, Skin.Text, FontWeight.Bold);
         big.LetterSpacing = 8;
         big.HorizontalAlignment = HorizontalAlignment.Center;
         big.Margin = new Thickness(0, 18, 0, 26);
-        return Push(Style.Dialog(Skin, title, $"Öffne auf dem Handy oder PC die Seite {page.Replace("https://", "").Replace("www.", "")} und gib diesen Code ein. Danach geht es hier von selbst weiter.", 760,
+        return Push(Style.Dialog(Skin, title, whole ? page : $"Öffne auf dem Handy oder PC die Seite {page.Replace("https://", "").Replace("www.", "")} und gib diesen Code ein. Danach geht es hier von selbst weiter.", 760,
             [big, Option("Abbrechen", "close", close)]), close);
     }
 

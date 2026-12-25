@@ -213,6 +213,18 @@ internal static class SelfTest
                 system.StayAwake();
                 helper.Kill();
             }
+            if (OperatingSystem.IsWindows())
+            {
+                // Beide Schnittstellen müssen antworten, auch wenn der PC gar kein Funkgerät hat
+                var wifi = new WindowsWifi().Look(true);
+                Check("WLAN antwortet", true, $"{wifi.State}, {wifi.Nets.Count} Netze");
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+                    using (var blue = new WindowsBluetooth())
+                    {
+                        var ready = Task.Run(blue.Start);
+                        Check("Bluetooth antwortet", Task.WhenAny(ready, Task.Delay(15000)).Result == ready && ready.IsCompletedSuccessfully, $"{blue.State}, {blue.Devices.Count} Geräte{(blue.Trouble is { } t ? ", " + t : "")}");
+                    }
+            }
             using (var pads = new Gamepads()) { pads.Poll(true); Check("SDL geladen", pads.Ready); }
 
             if (OperatingSystem.IsWindows()) CheckMusic(Check);

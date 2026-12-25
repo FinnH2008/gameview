@@ -27,6 +27,18 @@
     <AvaloniaResource Include="Assets/**" />
     <InternalsVisibleTo Include="Gameview.UiTests" />
   </ItemGroup>
+  <!-- Bluetooth koppelt unter Windows nur die WinRT-Schnittstelle. Ihre Beschreibung reicht zum Übersetzen auf jedem System, ausgeliefert wird sie nur für Windows -->
+  <PropertyGroup>
+    <WinRtVersion>10.0.26100.86</WinRtVersion>
+    <WinRtHere Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">true</WinRtHere>
+    <WinRtHere Condition="'$(WinRtHere)' == ''">false</WinRtHere>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="Microsoft.Windows.SDK.NET.Ref" Version="[$(WinRtVersion)]" />
+    <Reference Include="$(NuGetPackageRoot)microsoft.windows.sdk.net.ref/$(WinRtVersion)/lib/net8.0/Microsoft.Windows.SDK.NET.dll" Private="$(WinRtHere)" />
+    <Reference Include="$(NuGetPackageRoot)microsoft.windows.sdk.net.ref/$(WinRtVersion)/lib/net8.0/WinRT.Runtime.dll" Private="$(WinRtHere)" />
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
   <!-- Die für Steam geänderte Wine-Datei baut GitHub aus dem Quelltext (packaging/wine/build.sh), nur für den Mac -->
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('osx'))">
     <EmbeddedResource Include="..\..\packaging\wine\out\x86_64-windows\kernelbase.dll" LogicalName="wine.x86_64-windows" Condition="Exists('..\..\packaging\wine\out\x86_64-windows\kernelbase.dll')" />

@@ -40,6 +40,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
     private void Fill()
     {
         _name.Text = Categories[_active].Name;
+        if (_active == 6) View.CheckWifi();
         var all = Rows(_active);
         var cards = new WrapPanel { ItemSpacing = 14, LineSpacing = 14, Margin = new Thickness(0, 0, 0, 14) };
         cards.Children.AddRange(all.Where(IsCard));
@@ -168,6 +169,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             ],
             2 => // Controller
             [
+            Row("Bluetooth", "Controller, Kopfhörer oder Tastatur koppeln.", () => "Öffnen", View.ShowBluetooth),
             Row("Tastensymbole", "Automatisch zeigt die Tasten des Geräts, das du gerade benutzt.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
             Row("Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
@@ -204,6 +206,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             ],
             6 => // Internet
             [
+            Row("WLAN", "Netz auswählen und Passwort mit dem Controller eintippen.", () => View.WifiName.Length > 0 ? View.WifiName : "Öffnen", View.ShowWifi),
             Row("Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
                 Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
             Row("Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),

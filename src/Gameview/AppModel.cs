@@ -67,6 +67,7 @@ public sealed partial class AppModel
         _sources = [_trophies, new GogTrophies(demo ? null : GogTrophies.DefaultRoot), .. Epic is null ? Array.Empty<ITrophySource>() : [new EpicTrophies(Epic, _kept)], .. Xbox is null ? Array.Empty<ITrophySource>() : [new XboxTrophies(Xbox, _kept)]];
         _library = new SteamLibrary(_steamRoot, Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "steambibliothek.json"));
         Watcher = new GameWatcher(System, Store);
+        Wifi = demo ? new DemoWifi() : OperatingSystem.IsWindows() ? new WindowsWifi() : OperatingSystem.IsLinux() && LinuxWifi.Available ? new LinuxWifi() : null;
         Session.Changed += TellDiscord;
         if (!demo && OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe) Updater = new Updater(exe, typeof(AppModel).Assembly.GetName().Version!);
         if (demo) (Games, NotInstalled) = (DemoData.Games(Config), DemoData.NotInstalled);
@@ -181,6 +182,16 @@ public sealed partial class AppModel
             await Task.Delay(1500);
         }
     }
+
+    // ---- Funk ----
+
+    /// <summary>null: Dieses System lässt sich von hier aus nicht steuern.</summary>
+    public IWifi? Wifi { get; internal set; }
+    private DemoBluetooth? _demoBlue;
+    /// <summary>Lauscht nur, solange die Seite offen ist. Danach freigeben.</summary>
+    public IBluetooth? NewBluetooth() => Demo ? _demoBlue ??= new DemoBluetooth()
+        : OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? new WindowsBluetooth()
+        : LinuxBluetooth.Available && OperatingSystem.IsLinux() ? new LinuxBluetooth() : null;
 
     // ---- Discord ----
 
