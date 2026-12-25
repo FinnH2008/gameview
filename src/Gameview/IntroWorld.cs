@@ -41,17 +41,25 @@ public sealed class IntroWorld : IDisposable
     // Zeichenflächen, nur beim Zeichnen benutzt
     private SKImage? _sprite;
     private SKImage? _nebula;
-    private const int CloudW = 160, CloudH = 90, SoftH = 540;
+    private const int CloudW = 224, CloudH = 126, SoftH = 540, SoftMax = 810;
     private readonly byte[] _cloudPixels = new byte[CloudW * CloudH * 4];
     private readonly float[] _noise = new float[65536];
     private byte[]? _soft;
     private int _frame;
     private bool _gpu;
+    private const int Every = 5;
+    private SKRotationScaleMatrix[] _fine = [], _bloom = [];
+    private SKRect[] _sharp = [], _bloomRects = [];
+    private SKColor[] _bloomColors = [];
+    private int _soften = SoftH;
+    private float _smooth;
     private SKRect[] _rects = [];
     private SKRotationScaleMatrix[] _places = [];
     private SKColor[] _colors = [];
     private bool _disposed;
 
+    /// <summary>Ob in der leeren Welt der Funke in der Mitte glimmt.</summary>
+    public bool Spark { get; set; } = true;
     /// <summary>Wie stark der Funke aufgeladen ist, 0 bis 1.</summary>
     public double Charge { get; set; }
     /// <summary>Stick des Controllers, kippt die Figur.</summary>
@@ -74,6 +82,8 @@ public sealed class IntroWorld : IDisposable
     private float _burstAt = -100, _shotAt = -100, _burstX, _burstY;
     private (float X, float Y, float Power)[] _targets = [];
     private readonly List<(float X, float Y, float At)> _tracers = [];
+
+    private (float X1, float Y1, float X2, float Y2, float Power, float Hue)[] _lines = [];
 
     private float Now => (float)_clock();
 
@@ -105,6 +115,9 @@ public sealed class IntroWorld : IDisposable
     public void Tracer(double x, double y) { lock (_gate) { _tracers.RemoveAll(s => Now - s.At > 0.4f); _tracers.Add(((float)x, (float)y, Now)); } }
     /// <summary>Lichter zum Fangen oder Treffen.</summary>
     public void Targets(IEnumerable<(double X, double Y, double Power)> targets) { var list = targets.Select(p => ((float)p.X, (float)p.Y, (float)p.Power)).ToArray(); lock (_gate) _targets = list; }
+
+    /// <summary>Leuchtende Striche, Koordinaten wie beim Zeiger.</summary>
+    public void Lines(IEnumerable<(float X1, float Y1, float X2, float Y2, float Power, float Hue)> lines) { var list = lines.ToArray(); lock (_gate) _lines = list; }
 
     private void Start(Shape to, double seconds, double swirl)
     {
@@ -558,6 +571,10 @@ public sealed class IntroWorld : IDisposable
     {
         var least = _gpu ? Min : 9000; // ohne Grafikkarte kosten die Punkte kaum etwas
         _slow = _slow * 0.95 + dt * 0.05;
+        // Läuft es lange flüssig, wird ohne Grafikkarte feiner gerechnet, sonst wieder gröber
+        _smooth = _slow is > 0.001 and < 0.019 ? _smooth + dt : 0;
+        if (_smooth > 3) _soften = SoftMax;
+        else if (_slow > 0.024) _soften = SoftH;
         if (_slow > 0.026 && _count > least) { _count = Math.Max(least, _count * 9 / 10); _slow = 0.018; }
         if (_rects.Length == _count) return;
         _rects = new SKRect[_count];
@@ -674,6 +691,17 @@ public sealed class IntroWorld : IDisposable
             canvas.DrawCircle(x, y, radius, paint);
         }
         using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, BlendMode = SKBlendMode.Plus };
+        foreach (var (x1, y1, x2, y2, power, hue) in _lines)
+        {
+            var color = SKColor.FromHsv(hue, 75, 100);
+            SKPoint from = new(x1 * unit, y1 * unit), to = new(x2 * unit, y2 * unit);
+            foreach (var (stroke, alpha, tone) in ((float, float, SKColor)[])[(34, 0.10f, color), (16, 0.28f, color), (6, 0.95f, color), (2.2f, 0.85f, SKColors.White)])
+            {
+                line.StrokeWidth = stroke * height / 1080 * Math.Max(1, power);
+                line.Color = tone.WithAlpha(Byte(alpha * Math.Min(1, power)));
+                canvas.DrawLine(from, to, line);
+            }
+        }
         for (var i = 0; i < _targets.Length; i++)
         {
             var (x, y, power) = _targets[i];
@@ -712,7 +740,7 @@ public sealed class IntroWorld : IDisposable
     private void Splat(SKCanvas canvas, float width, float height)
     {
         // Nie feiner rechnen, als das Fenster Bildpunkte hat
-        var high = Math.Clamp((int)(height * canvas.TotalMatrix.ScaleY), 270, SoftH);
+        var high = Math.Clamp((int)(height * canvas.TotalMatrix.ScaleY), 270, _soften);
         var softW = Math.Max(16, (int)(high * width / height));
         if (_soft is null || _soft.Length != softW * high * 4) _soft = new byte[softW * high * 4];
         // Nebel als Grundlage weich vergrößern
@@ -773,15 +801,40 @@ public sealed class IntroWorld : IDisposable
     {
         if (_sprite is null)
         {
-            using var surface = SKSurface.Create(new SKImageInfo(32, 32, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var surface = SKSurface.Create(new SKImageInfo(64, 64, SKColorType.Rgba8888, SKAlphaType.Premul));
             using var glow = new SKPaint();
-            glow.Shader = SKShader.CreateRadialGradient(new SKPoint(16, 16), 16,
+            glow.IsAntialias = true;
+            glow.Shader = SKShader.CreateRadialGradient(new SKPoint(32, 32), 32,
                 [SKColors.White, new SKColor(255, 255, 255, 210), new SKColor(255, 255, 255, 46), new SKColor(255, 255, 255, 0)], [0, 0.18f, 0.42f, 1], SKShaderTileMode.Clamp);
-            surface.Canvas.DrawRect(0, 0, 32, 32, glow);
+            surface.Canvas.DrawRect(0, 0, 64, 64, glow);
             _sprite = surface.Snapshot();
         }
         using var paint = new SKPaint { BlendMode = SKBlendMode.Plus };
-        canvas.DrawAtlas(_sprite, _rects, _places, _colors, SKBlendMode.Modulate, new SKSamplingOptions(SKFilterMode.Linear), paint);
+        // Das Bildchen ist doppelt so fein wie die Plätze gerechnet sind, also halb so stark vergrößern
+        if (_fine.Length != _places.Length)
+        {
+            _fine = new SKRotationScaleMatrix[_places.Length];
+            _sharp = new SKRect[_places.Length];
+            Array.Fill(_sharp, new SKRect(0, 0, 64, 64));
+            var few = (_places.Length + Every - 1) / Every;
+            (_bloom, _bloomColors, _bloomRects) = (new SKRotationScaleMatrix[few], new SKColor[few], new SKRect[few]);
+            Array.Fill(_bloomRects, new SKRect(0, 0, 64, 64));
+        }
+        for (var i = 0; i < _places.Length; i++)
+        {
+            var p = _places[i];
+            _fine[i] = new SKRotationScaleMatrix(p.SCos / 2, 0, p.TX, p.TY);
+            if (i % Every != 0) continue;
+            // Derselbe Punkt, vier Mal so groß und ganz zart: das gibt das Leuchten
+            var grow = p.SCos * 2;
+            var (cx, cy) = (p.TX + 16 * p.SCos, p.TY + 16 * p.SCos);
+            _bloom[i / Every] = new SKRotationScaleMatrix(grow, 0, cx - 32 * grow, cy - 32 * grow);
+            var c = _colors[i];
+            _bloomColors[i / Every] = c == default ? default : c.WithAlpha(30);
+        }
+        var sampling = new SKSamplingOptions(SKFilterMode.Linear);
+        canvas.DrawAtlas(_sprite, _bloomRects, _bloom, _bloomColors, SKBlendMode.Modulate, sampling, paint);
+        canvas.DrawAtlas(_sprite, _sharp, _fine, _colors, SKBlendMode.Modulate, sampling, paint);
     }
 
     /// <summary>Farbnebel. Klein gerechnet und vergrößert, das geht auch ohne schnelle Grafikkarte.</summary>
@@ -847,7 +900,7 @@ public sealed class IntroWorld : IDisposable
     {
         var fade = _to is Shape.Void ? 1 : Math.Max(0, 1 - (t - _morphStart) * 1.2f);
         if (_to == Shape.Galaxy) fade = Math.Max(fade, 0.5f);
-        if (fade <= 0) return;
+        if (fade <= 0 || !Spark) return;
         var beat = MathF.Pow(0.5f + 0.5f * MathF.Sin(t * (2.6f + 9 * _charge)), 6);
         var radius = height * (0.045f + 0.03f * beat + 0.36f * _charge * _charge) * (_to == Shape.Galaxy ? 2.2f : 1);
         var y = _to == Shape.Galaxy ? height * 0.06f : 0;

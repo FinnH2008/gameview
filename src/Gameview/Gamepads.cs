@@ -92,6 +92,8 @@ public sealed unsafe class Gamepads : IDisposable
         return new PadFeel
         {
             LeftX = lx, LeftY = ly, RightX = rx, RightY = ry,
+            LeftRaw = Math.Min(1, Math.Sqrt(Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX), 2) + Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY), 2))),
+            RightRaw = Math.Min(1, Math.Sqrt(Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX), 2) + Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY), 2))),
             L = Math.Clamp(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER), 0, 1), R = Math.Clamp(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), 0, 1),
             Pose = pad.Moving ? pad.Motion.Pose : null, Touchpad = touchpad, Touch = down ? (tx, ty) : null, Adaptive = pad.DualSense
         };

@@ -6,7 +6,7 @@ using Gameview.Core;
 
 namespace Gameview;
 
-public enum Trial { Meet, Motion, Bow, Fire, Drive }
+public enum Trial { Meet, Motion, Bow, Fire, Drive, Paint, Sticks }
 
 // Der spielbare Teil: Controller-Demo und Skins zum Anfassen.
 public sealed partial class Intro
@@ -66,7 +66,8 @@ public sealed partial class Intro
             World.Stick = _mouse is { } m && Chapter is Chapter.Games or Chapter.Skins ? (m.X * 0.6, m.Y * 0.6) : default;
         }
         World.Grip = Chapter is Chapter.Device or Chapter.Skins ? (_l, _r) : default;
-        World.Aim = Chapter == Chapter.Skins || Chapter == Chapter.Device && Trial != Trial.Meet && Trial != Trial.Bow ? Pointer() : null;
+        World.Aim = Chapter == Chapter.Skins || Chapter == Chapter.Device && Trial is Trial.Motion or Trial.Fire or Trial.Drive ? Pointer() : null;
+        World.Spark = !(Chapter == Chapter.Device && Trial >= Trial.Paint);
         _glow = Math.Max(0, _glow - dt * 3);
         if (Chapter == Chapter.Device) PlayTrial(now, dt);
         else if (Chapter == Chapter.Skins) PlaySkin(now);
@@ -106,9 +107,14 @@ public sealed partial class Intro
     {
         // Was der Controller nicht kann, wird übersprungen
         if (trial == Trial.Motion && _feel?.Pose is null) trial = Trial.Bow;
-        if (trial > Trial.Meet && _feel is null || trial > Trial.Drive) { LeaveDevice(); return; }
+        if (trial == Trial.Paint && _feel?.Touchpad != true) trial = Trial.Sticks;
+        if (trial > Trial.Meet && _feel is null || trial > Trial.Sticks) { LeaveDevice(); return; }
         _plan.Clear();
         _targets.Clear();
+        _strokes.Clear();
+        Array.Clear(_round);
+        (_painted, _finger) = (0, null);
+        World.Lines([]);
         (Trial, _trialAt, _count, _won, _topSpeed, _peak, _speed) = (trial, Now, 0, false, false, 0, 0);
         World.Speed = Score.Engine = 0;
         _meter.Opacity = 0;
@@ -148,6 +154,18 @@ public sealed partial class Intro
                 _meter.Opacity = 1;
                 Title("Gib Gas.", $"{right} beschleunigt, lenken kannst du {(moves ? "durch Neigen" : "mit dem Stick")}. Schaffst du 250?");
                 break;
+            case Trial.Paint:
+                World.Tint(Color.Parse("#5A1E8C"), Color.Parse("#070518"));
+                World.Morph(Shape.Void, 1.2, 0.4);
+                Score.Chord(-2, 5, 10, 17);
+                Title("Mal mit Licht.", "Streich mit dem Finger über das Touchfeld. Was du malst, leuchtet.");
+                break;
+            case Trial.Sticks:
+                World.Tint(Color.Parse("#0C5A8A"), Color.Parse("#040C1A"));
+                World.Morph(Shape.Void, 1.2, 0.4);
+                Score.Chord(-4, 3, 8, 15);
+                Title("Einmal rundherum.", "Zieh mit beiden Sticks große Kreise. So siehst du, ob sie überall hinkommen.");
+                break;
         }
     }
 
@@ -168,6 +186,7 @@ public sealed partial class Intro
     {
         World.Speed = Score.Engine = 0;
         World.Targets([]);
+        World.Lines([]);
         _meter.Opacity = 0;
         if (_solo) { _plan.Clear(); Close(600); } else Enter(Chapter.Games);
     }
@@ -274,7 +293,108 @@ public sealed partial class Intro
                 else if (_topSpeed && _speed < 2) Win("Steht.");
                 return;
             }
+
+            case Trial.Paint:
+                PlayPaint(now, age);
+                return;
+
+            case Trial.Sticks:
+                PlaySticks(now, age);
+                return;
         }
+    }
+
+    // ---------- Malen und Sticks ----------
+
+    private const double InkNeeded = 3.2;
+    private const int Sectors = 32;
+    private readonly List<(float X1, float Y1, float X2, float Y2, double At)> _strokes = [];
+    private readonly bool[] _round = new bool[Sectors * 2];
+    private double _painted;
+    private (double X, double Y)? _finger;
+
+    /// <summary>Wie viel vom Kreis beide Sticks schon abgefahren sind, 0 bis 1.</summary>
+    internal double Circled => _round.Count(x => x) / (double)_round.Length;
+
+    private void PlayPaint(double now, double age)
+    {
+        if (_feel?.Touch is { } touch && age > 0.5)
+        {
+            (double X, double Y) at = ((touch.X - 0.5) * 2.4, -0.3 + (touch.Y - 0.5) * 1.05);
+            if (_finger is { } from)
+            {
+                var length = Math.Sqrt(Math.Pow(at.X - from.X, 2) + Math.Pow(at.Y - from.Y, 2));
+                if (length > 0.008)
+                {
+                    _strokes.Add(((float)from.X, (float)from.Y, (float)at.X, (float)at.Y, now));
+                    _painted += length;
+                    _finger = at;
+                    if (now >= _nearAt)
+                    {
+                        _nearAt = now + 0.09;
+                        Score.Ring((int)(touch.X * 9), 0.08, touch.X * 2 - 1);
+                        _view.Vibrate(Math.Min(0.4, 0.05 + length * 2), 60);
+                    }
+                }
+            }
+            else
+            {
+                _finger = at;
+                World.Ripple(at.X, at.Y);
+            }
+        }
+        else _finger = null;
+        _strokes.RemoveAll(s => now - s.At > 6);
+        if (_strokes.Count > 500) _strokes.RemoveRange(0, _strokes.Count - 500);
+        // Die Farbe wandert beim Malen durch den Regenbogen
+        World.Lines(_strokes.Select((s, i) => (s.X1, s.Y1, s.X2, s.Y2, (float)Math.Min(1, (6 - (now - s.At)) / 2), (float)((s.At * 70) % 360))));
+        Dots(5, (int)Math.Min(5, _painted / InkNeeded * 5));
+        if (_painted >= InkNeeded) Win("Ein Kunstwerk.");
+    }
+
+    private void PlaySticks(double now, double age)
+    {
+        if (_feel is not { } f) return;
+        var lines = new List<(float, float, float, float, float, float)>();
+        const float radius = 0.4f, middle = -0.26f;
+        var fresh = false;
+        for (var side = 0; side < 2; side++)
+        {
+            var (x, y) = side == 0 ? (f.LeftX, f.LeftY) : (f.RightX, f.RightY);
+            var cx = side == 0 ? -0.72f : 0.72f;
+            var push = Math.Sqrt(x * x + y * y);
+            if (push > 0.85 && age > 0.4)
+            {
+                var sector = (int)Math.Floor((Math.Atan2(y, x) + Math.PI) / (2 * Math.PI) * Sectors) % Sectors;
+                if (!_round[side * Sectors + sector]) { _round[side * Sectors + sector] = true; fresh = true; }
+            }
+            var hue = side == 0 ? 190f : 320f;
+            for (var i = 0; i < Sectors; i++)
+            {
+                var (a, b) = (i * Math.Tau / Sectors - Math.PI, (i + 0.72) * Math.Tau / Sectors - Math.PI);
+                lines.Add((cx + radius * (float)Math.Cos(a), middle + radius * (float)Math.Sin(a), cx + radius * (float)Math.Cos(b), middle + radius * (float)Math.Sin(b),
+                    _round[side * Sectors + i] ? 1 : 0.22f, hue));
+            }
+            var length = Math.Max(1, push);
+            var (tx, ty) = (cx + radius * (float)(x / length), middle + radius * (float)(y / length));
+            lines.Add((cx, middle, tx, ty, 0.55f, hue));
+            lines.Add((tx, ty, tx + 0.001f, ty, 1.6f, hue));
+        }
+        World.Lines(lines);
+        if (fresh)
+        {
+            Score.Ring((int)(Circled * 14), 0.09, 0);
+            _view.Vibrate(0.08 + 0.3 * Circled, 40);
+        }
+        // Losgelassen: wandert ein Stick von selbst?
+        if (f.LeftX == 0 && f.LeftY == 0 && f.RightX == 0 && f.RightY == 0 && age > 1)
+        {
+            var (l, r) = (f.LeftRaw * 100, f.RightRaw * 100);
+            var drift = l > 8 || r > 8 ? " · Drift spürbar, die Totzone fängt ihn ab" : "";
+            _sub.Text = $"Ruhelage: links {l:0} %, rechts {r:0} %{drift}. Jetzt große Kreise ziehen.";
+        }
+        Dots(8, (int)(Circled * 8));
+        if (_round.Count(x => x) >= Sectors * 2 - 4) Win("Rundum gesund.");
     }
 
     private void Caught(Target t, int note)

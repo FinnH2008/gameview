@@ -219,8 +219,8 @@ public sealed partial class UiTests
         v.Restore += () => restored++;
         Press(v, PadAction.Confirm);
         await Settle();
-        await Shot(w, "sitzung-start");
         Assert.Equal(SessionPhase.Starting, v.Model.Session.Phase);
+        await Shot(w, "sitzung-start");
         async Task Until(Func<bool> ok) { for (var i = 0; i < 200 && !ok(); i++) await Settle(50); Assert.True(ok()); }
         await Until(() => minimized == 1);
         Assert.True(v.Model.Optimizer.Active);
@@ -747,6 +747,30 @@ public sealed partial class UiTests
         await Wait(500);
         await Snap(w, $"intro-demo-bremse-{dualSense}");
         await Until(() => intro.TitleText == "Steht.");
+
+        if (dualSense)
+        {
+            await Until(() => intro.Trial == Trial.Paint);
+            await Wait(900);
+            for (var i = 0; i < 300 && intro.TitleText != "Ein Kunstwerk."; i++)
+            {
+                intro.Feel(new PadFeel { Touchpad = true, Touch = (0.5 + 0.4 * Math.Sin(i * 0.19), 0.5 + 0.4 * Math.Sin(i * 0.29)) });
+                await Step();
+                if (i == 14) await Snap(w, "intro-demo-malen");
+            }
+            intro.Feel(new PadFeel { Touchpad = true });
+        }
+        await Until(() => intro.Trial == Trial.Sticks);
+        intro.Feel(new PadFeel { LeftRaw = 0.02, RightRaw = 0.11 });
+        await Wait(1500);
+        for (var i = 0; i < 200 && intro.TitleText != "Rundum gesund."; i++)
+        {
+            var (c, d) = (Math.Cos(i * 0.17), Math.Sin(i * 0.17));
+            intro.Feel(new PadFeel { LeftX = c, LeftY = d, RightX = d, RightY = c, Touchpad = dualSense });
+            await Step();
+            if (i == 22) await Snap(w, $"intro-demo-sticks-{dualSense}");
+        }
+        Assert.Equal("Rundum gesund.", intro.TitleText);
         await Until(() => intro.Leaving);
         await Gone(v);
         Assert.Equal("ps5", v.Skin.Id); // die Demo allein ändert nichts

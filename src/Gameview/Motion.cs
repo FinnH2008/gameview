@@ -10,6 +10,9 @@ public readonly record struct PadFeel
     public double RightX { get; init; }
     public double RightY { get; init; }
     public double L { get; init; }
+    /// <summary>Ausschlag ohne Totzone, 0 bis 1. Zeigt, ob ein Stick in Ruhe wandert.</summary>
+    public double LeftRaw { get; init; }
+    public double RightRaw { get; init; }
     public double R { get; init; }
     /// <summary>Lage im Raum, null ohne Bewegungssensor.</summary>
     public Quaternion? Pose { get; init; }

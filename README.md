@@ -16,8 +16,9 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 
 ![Controller-Demo und Skins zum Anfassen](docs/demo.png)
 
-- **Controller-Demo:** Lichter fangen durch Neigen und Drehen (DualSense, DualShock 4, Switch), einen Bogen spannen, Dauerfeuer, Gas und Bremse. Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
+- **Controller-Demo:** Lichter fangen durch Neigen und Drehen (DualSense, DualShock 4, Switch), einen Bogen spannen, Dauerfeuer, Gas und Bremse, mit dem Finger auf dem Touchfeld Licht malen (DualSense, DualShock 4) und ein Stick-Test, der Reichweite und Drift zeigt. Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
 - **Skins zum Anfassen:** Jede Welt reagiert auf Stick, Bewegung und Trigger. „Hineinsehen“ öffnet ein Fenster zur echten Oberfläche in diesem Skin.
+- **Alles im Skin:** Dialoge, Menüs, Meldungen, Auswahlrahmen, Übergänge, Hintergrund und Töne sehen und klingen in jedem Skin anders. Die Töne berechnet Gameview selbst, in Stereo mit Raumklang.
 - **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Mit Menü-Taste › „Einführung und Controller-Test“ siehst du die ganze Einführung oder nur die Demo noch einmal, etwa mit einem neuen Controller.
 
 ## Was es kann

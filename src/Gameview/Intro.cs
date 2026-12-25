@@ -163,7 +163,7 @@ public sealed partial class Intro : Panel
             Chapter.Leaving => Colors.White,
             Chapter.Device => Trial switch
             {
-                Trial.Motion => Color.FromRgb(40, 230, 200), Trial.Bow => Color.FromRgb(255, 150, 50), Trial.Fire => Color.FromRgb(255, 60, 70),
+                Trial.Motion => Color.FromRgb(40, 230, 200), Trial.Paint => Color.FromRgb(180, 80, 255), Trial.Sticks => Color.FromRgb(40, 170, 255), Trial.Bow => Color.FromRgb(255, 150, 50), Trial.Fire => Color.FromRgb(255, 60, 70),
                 Trial.Drive => _l > 0.2 ? Color.FromRgb(255, 20, 20) : Color.FromRgb((byte)(60 + _speed * 0.6), 60, 255), _ => Color.FromRgb(70, 130, 255)
             },
             _ => Color.FromRgb(70, 130, 255)
