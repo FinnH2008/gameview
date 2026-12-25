@@ -119,6 +119,8 @@ public sealed partial class RealSystem : ISystem
         else StayAwakeUnix();
     }
 
+    public bool? ShowsWindow(IReadOnlyList<int> pids) => OperatingSystem.IsWindows() ? WindowsTools.GameWindow(pids) != 0 : null;
+
     public void Launch(Game game)
     {
         if (!OperatingSystem.IsWindows()) { LaunchUnix(game); return; }

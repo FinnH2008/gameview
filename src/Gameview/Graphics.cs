@@ -22,6 +22,8 @@ internal static class Graphics
     public static IReadOnlyList<Card> Cards { get; private set; } = [];
     /// <summary>Die Karte, auf der Gameview zeichnet.</summary>
     public static Card? Chosen { get; private set; }
+    /// <summary>Mit der sparsamen Karte gestartet.</summary>
+    public static bool Sparing { get; private set; }
     /// <summary>false: Es zeichnet der Prozessor. null: noch kein Bild gezeichnet.</summary>
     public static bool? Used { get; private set; }
     /// <summary>So viel Speicher der Karte darf für Bilder und Welten belegt sein.</summary>
@@ -48,12 +50,40 @@ internal static class Graphics
         return cards;
     }
 
-    public static AppBuilder Setup(AppBuilder builder, bool saving, bool software)
+    private static string? _attempt;
+
+    /// <summary>Der Start mit dieser Karte hat geklappt.</summary>
+    public static void Worked()
+    {
+        if (_attempt is null) return;
+        try { File.Delete(_attempt); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        _attempt = null;
+    }
+
+    /// <summary>Wie viele Starts hintereinander nicht bis zum Bild gekommen sind.</summary>
+    private static int Failed(string file)
+    {
+        try
+        {
+            var failed = File.Exists(file) && int.TryParse(File.ReadAllText(file), out var n) ? n : 0;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, (failed + 1).ToString());
+            _attempt = file;
+            return failed;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    /// <param name="config">Einstellungsdatei, null in der Demo.</param>
+    public static AppBuilder Setup(AppBuilder builder, string? config, bool software)
     {
         if (OperatingSystem.IsWindows())
         {
             Cards = Find();
-            var wanted = saving ? Cards.LastOrDefault() : Cards.FirstOrDefault();
+            Sparing = config is not null && new Core.ConfigStore(config).Data.SparingGpu;
+            var wanted = Sparing ? Cards.LastOrDefault() : Cards.FirstOrDefault();
+            // Zweimal nicht hochgekommen: dann entscheidet wieder Windows
+            if (config is not null && Failed(Path.Combine(Path.GetDirectoryName(config)!, "grafik.start")) >= 2) wanted = null;
             // Ein Viertel des Speichers der Karte, aber nie so viel, dass es einem Spiel fehlt
             if (wanted is { Memory: > 0 }) Limit = Math.Clamp(wanted.Memory / 4, 192L << 20, 768L << 20);
             builder = builder.With(new Win32PlatformOptions

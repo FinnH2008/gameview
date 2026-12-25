@@ -68,21 +68,69 @@ public static partial class WindowsTools
     }
 
     // ---- Fenster ----
-    public static void FocusGame(IEnumerable<int> pids)
+    /// <summary>Kleinere Fenster sind Ladebilder und Hinweise, noch nicht das Spiel.</summary>
+    private const int MinWidth = 480, MinHeight = 270;
+
+    /// <summary>Das größte sichtbare Fenster dieser Programme, 0 wenn es noch keines gibt.</summary>
+    public static nint GameWindow(IReadOnlyList<int> pids, bool minimized = false)
     {
-        if (!OperatingSystem.IsWindows()) return;
-        foreach (var pid in pids)
+        if (!OperatingSystem.IsWindows() || pids.Count == 0) return 0;
+        var (best, size) = ((nint)0, 0L);
+        for (var w = FindWindowEx(0, 0, null, null); w != 0; w = FindWindowEx(0, w, null, null))
         {
-            try
+            if (!IsWindowVisible(w)) continue;
+            GetWindowThreadProcessId(w, out var pid);
+            if (!pids.Contains((int)pid)) continue;
+            // Unsichtbare Hüllen: von Windows ausgeblendet, Werkzeugfenster oder Textkonsole
+            if (DwmGetWindowAttribute(w, 14, out var cloaked, 4) == 0 && cloaked != 0 || (GetWindowLong(w, -20) & 0x80) != 0) continue;
+            var name = new char[32];
+            if (new string(name, 0, GetClassName(w, name, name.Length)) == "ConsoleWindowClass") continue;
+            long area;
+            if (IsIconic(w)) { if (!minimized) continue; area = 1; }
+            else
             {
-                using var p = Process.GetProcessById(pid);
-                if (p.MainWindowHandle == 0) continue;
-                if (IsIconic(p.MainWindowHandle)) ShowWindow(p.MainWindowHandle, 9);
-                SetForegroundWindow(p.MainWindowHandle);
-                return;
+                GetWindowRect(w, out var r);
+                if (r.Right - r.Left < MinWidth || r.Bottom - r.Top < MinHeight) continue;
+                area = (long)(r.Right - r.Left) * (r.Bottom - r.Top);
             }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+            if (area > size) (best, size) = (w, area);
         }
+        return best;
+    }
+
+    /// <summary>Holt das Spiel nach vorne.</summary>
+    /// <returns>false, wenn es kein Fenster hat oder Windows es nicht erlaubt.</returns>
+    public static bool FocusGame(IReadOnlyList<int> pids) => Front(GameWindow(pids, true));
+
+    /// <summary>Holt das Fenster des Launchers nach vorne, falls er etwas wissen will.</summary>
+    public static bool FocusLauncher(string launcher)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        string[] names = launcher switch
+        {
+            "Steam" => ["steamwebhelper", "steam"], "Epic Games" => ["EpicGamesLauncher", "EpicWebHelper"], "GOG" => ["GalaxyClient"], "EA App" => ["EADesktop", "EALauncher", "Origin"],
+            "Ubisoft Connect" => ["upc", "UbisoftConnect"], "Battle.net" => ["Battle.net"], "Xbox" => ["XboxPcApp", "GamingServicesUI"], _ => []
+        };
+        var pids = new List<int>();
+        foreach (var name in names)
+            foreach (var p in Process.GetProcessesByName(name))
+                using (p) pids.Add(p.Id);
+        return Front(GameWindow(pids, true));
+    }
+
+    private static bool Front(nint window)
+    {
+        if (window == 0) return false;
+        if (IsIconic(window)) ShowWindow(window, 9);
+        SetForegroundWindow(window);
+        if (GetForegroundWindow() == window) return true;
+        // Windows lässt nur das vorderste Programm den Vordergrund vergeben. An dessen Eingabe gekoppelt darf Gameview es auch
+        var (own, other) = (GetCurrentThreadId(), GetWindowThreadProcessId(GetForegroundWindow(), out _));
+        var tied = other != 0 && other != own && AttachThreadInput(own, other, true);
+        BringWindowToTop(window);
+        SetForegroundWindow(window);
+        if (tied) AttachThreadInput(own, other, false);
+        return GetForegroundWindow() == window;
     }
 
     /// <summary>Gehört das Fenster im Vordergrund zu einem dieser Programme?</summary>
@@ -203,6 +251,26 @@ public static partial class WindowsTools
     private static partial bool SetForegroundWindow(nint window);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ShowWindow(nint window, int command);
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowEx(nint parent, nint after, string? type, string? title);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindowVisible(nint window);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(nint window, out Rect area);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static partial int GetWindowLong(nint window, int index);
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetClassName(nint window, [Out] char[] name, int length);
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmGetWindowAttribute(nint window, uint attribute, out int value, int size);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool BringWindowToTop(nint window);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AttachThreadInput(uint own, uint other, [MarshalAs(UnmanagedType.Bool)] bool attach);
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetCurrentThreadId();
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsIconic(nint window);
     [LibraryImport("user32.dll", EntryPoint = "keybd_event")]

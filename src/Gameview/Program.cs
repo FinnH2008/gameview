@@ -35,8 +35,10 @@ internal static class Program
         }
         App.ShowSignal = show;
         var builder = AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont();
-        builder = Graphics.Setup(builder, false, args.Contains("--software"));
-        return builder.StartWithClassicDesktopLifetime(args);
+        builder = Graphics.Setup(builder, demo ? null : Core.ConfigStore.DefaultPath, args.Contains("--software"));
+        var code = builder.StartWithClassicDesktopLifetime(args);
+        Graphics.Worked();
+        return code;
     }
 }
 
@@ -106,7 +108,7 @@ public sealed partial class MainWindow : Window
             // Aufgenommen wird der Monitor, auf dem gerade gespielt wird
             _view.Recorder = _recorder = new Capture.Recorder(() => Core.Host.WindowsTools.FrontWindow);
             _recorder.ClipDone += _view.OnClipDone;
-            _tower = new Watchtower(model, _recorder, () => IsActive);
+            _tower = new Watchtower(model, _recorder, () => IsActive || Topmost);
             _view.Vitals = () => _tower.Now;
             _view.Notice += _tower.Say;
             _pads.Shared += hold => { if (!model.Config.ShareButton) return; if (hold) _view.ToggleClip(); else _view.TakeShot(); };
@@ -122,6 +124,8 @@ public sealed partial class MainWindow : Window
         _view.Quit += Close;
         _view.Minimize += () => WindowState = WindowState.Minimized;
         _view.Restore += BringToFront;
+        // Nur im Vollbild: ein Fenster soll sich nicht vor andere drängeln
+        _view.Front += on => { Topmost = on && WindowState == WindowState.FullScreen; if (Topmost) Activate(); };
         _view.Rumble += _pads.Rumble;
         _view.Battery = _pads.Battery;
 
@@ -130,7 +134,7 @@ public sealed partial class MainWindow : Window
             _view.SetController(_pads.Active);
             if (IsActive) Model.System.StayAwake();
             if (a != PadAction.Home) _view.Handle(a);
-            else if (IsActive) _view.OnHome();
+            else if (IsActive || Topmost) _view.OnHome();
             else if (Model.Config.HomeButton) BringToFront();
         };
         _pads.Connection += (name, on) =>
@@ -147,7 +151,7 @@ public sealed partial class MainWindow : Window
             var light = _view.Light;
             _pads.Light = (light.R, light.G, light.B);
             _pads.Motion = IsActive && _view.Introduction is { Leaving: false };
-            _pads.Poll(IsActive);
+            _pads.Poll(IsActive || Topmost);
             if (_view.Introduction is { } i)
             {
                 i.Hold(IsActive && (_enter || _pads.IsHeld(PadAction.Confirm)));
@@ -172,6 +176,10 @@ public sealed partial class MainWindow : Window
                 if (Model.Config.Profiles.Count > 0) DispatcherTimer.RunOnce(() => { if (!_view.HasOverlay && _view.Introduction is null && Model.Session.Phase == Core.Host.SessionPhase.Idle) _view.ShowProfiles(); }, TimeSpan.FromSeconds(Model.Config.BootAnimation ? 2.4 : 0.1));
             }
             RegisterHotkey();
+            // Erst der Auftritt, dann die Arbeit: die Suche nach Spielen soll dem Anfang nicht den Prozessor wegnehmen
+            for (var i = 0; i < 40 && _view.Introduction is { Started: false }; i++) await Task.Delay(100);
+            if (_view.Introduction is not null) await Task.Delay(1500);
+            DispatcherTimer.RunOnce(Graphics.Worked, TimeSpan.FromSeconds(4));
             await Task.Run(Model.Optimizer.Recover);
             await Model.Scan();
             await Task.Run(() => Model.Optimizer.Sync(false));
@@ -210,7 +218,7 @@ public sealed partial class MainWindow : Window
         // Windows lässt Programme sich nicht einfach vordrängeln; kurz "immer oben" umgeht das.
         Topmost = true;
         Activate();
-        Topmost = false;
+        Topmost = _view.Waiting && WindowState == WindowState.FullScreen;
         if (Model.Session.Game is not null) _view.ShowSessionIfHidden();
     }
 

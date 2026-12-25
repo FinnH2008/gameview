@@ -121,6 +121,7 @@ internal sealed class Worlds
     /// <summary>Wie lange der Treiber für jede Welt gebraucht hat, in Sekunden.</summary>
     internal static readonly ConcurrentDictionary<string, double> Took = new();
 
+    public static bool Tried(string name) => Warm.Contains(name);
     /// <summary>Übersetzt und bereit zum Zeichnen.</summary>
     public static bool Knows(string name) => Warm.Contains(name) && Effect(name) is not null;
 

@@ -104,6 +104,8 @@ public sealed class Config
     public string Glyphs { get; set; } = "auto";
     public bool Sound { get; set; } = true;
     public bool Fullscreen { get; set; } = true;
+    /// <summary>In PCs mit zwei Grafikkarten die sparsame nehmen. Gilt ab dem nächsten Start.</summary>
+    public bool SparingGpu { get; set; }
     public bool HomeButton { get; set; } = true;
     public bool Vibration { get; set; } = true;
     public bool BootAnimation { get; set; } = true;

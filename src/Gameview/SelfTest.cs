@@ -198,6 +198,21 @@ internal static class SelfTest
                 Check("Spiel gestartet, erkannt und Ende bemerkt", ran && end == SessionEnd.Finished, $"{end} nach {clock.Elapsed.TotalSeconds:N1}s");
             }
 
+            if (OperatingSystem.IsWindows() && !args.Contains("--ohne-anzeige"))
+            {
+                // Fenster eines fremden Programms finden und nach vorne holen, so wie nach dem Start eines Spiels
+                using var other = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--demo", "--windowed"]) { UseShellExecute = false })!;
+                var clock = Stopwatch.StartNew();
+                var early = WindowsTools.GameWindow([other.Id]);
+                while (WindowsTools.GameWindow([other.Id]) == 0 && clock.Elapsed.TotalSeconds < 30) Thread.Sleep(100);
+                var shown = clock.Elapsed.TotalSeconds;
+                Thread.Sleep(500);
+                Check("Fenster des Spiels erkannt", early == 0 && WindowsTools.GameWindow([other.Id]) != 0, $"nach {shown:N1}s");
+                var front = WindowsTools.FocusGame([other.Id]);
+                log.Add($"INFO   Nach vorne geholt: {front}, liegt vorne: {WindowsTools.InFront([other.Id])}");
+                other.Kill();
+            }
+
             // Zuletzt, weil ab hier das Oberflächensystem läuft
             if (OperatingSystem.IsWindows() && !args.Contains("--ohne-anzeige"))
             {

@@ -310,6 +310,9 @@ internal sealed class DemoSystem : ISystem
     public bool Throttle(int pid, bool on) => true;
     public void StayAwake() { }
     public void Launch(Game game) => _clock.Restart();
+    /// <summary>Für Tests: ab wann das Spiel ein Fenster zeigt. null heißt wie unter Linux nicht feststellbar.</summary>
+    internal static bool? Window { get; set; }
+    public bool? ShowsWindow(IReadOnlyList<int> pids) => Window;
 }
 
 internal static class DemoData

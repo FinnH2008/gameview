@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Avalonia;
 using Avalonia.Media;
@@ -32,6 +33,7 @@ public sealed class IntroWorld : IDisposable
     private float _tiltX, _tiltY, _charge, _nebulaPower;
     private int _count = Max;
     private double _slow;
+    private long _stamp = Stopwatch.GetTimestamp();
     private readonly List<(float X, float Y, float At)> _pulses = [];
     private readonly List<(SKImage Image, float At)> _covers = [];
     private float _coversOut = -1;
@@ -668,7 +670,8 @@ public sealed class IntroWorld : IDisposable
             // Kurz vor dem Knall bebt das Bild, danach klingt der Stoß nach
             var shake = _charge * _charge * _charge * 7 + 26 * MathF.Exp(-(t - _shockAt) * 3.2f);
             var flash = Math.Min(1, MathF.Exp(-(t - _flashAt) * 2.6f));
-            _film = context is not null && !_weak && Ready(context);
+            _film = context is not null && Ready(context);
+            if (context is null || _warm > 0 || _progress >= 1) _warm = Math.Min(9, _warm + 1);
 
             canvas.Save();
             canvas.ClipRect(new SKRect(0, 0, width, height));
@@ -703,22 +706,27 @@ public sealed class IntroWorld : IDisposable
 
     // ---------- Räumliche Welten ----------
 
-    private static readonly int[] Heights = [216, 270, 360, 450, 540, 648, 756, 900, 1080];
     /// <summary>Feste Höhe der Welten, für Bilder in bester Güte.</summary>
     internal static int? Quality;
     private readonly Worlds _worlds = new();
-    private readonly Dictionary<string, int> _levels = [], _limits = [];
+    private readonly Pacer _pacer = new();
     private string _place = "";
-    private bool _film, _weak;
-    private float _placeAt = -100, _judged, _before, _orbit, _whirl;
+    private bool _film;
+    private volatile int _warm; // fertig vorbereitete Bilder
+    private volatile float _progress;
+    /// <summary>Wie weit die Grafikkarte vorbereitet ist, 0 bis 1. Erst danach läuft alles ohne Haken.</summary>
+    public double Progress => _progress;
+    /// <summary>Alles übersetzt und ein paar Bilder zur Probe gezeichnet. Ohne Grafikkarte sofort.</summary>
+    public bool Prepared => _warm >= 3;
+    private float _placeAt = -100, _orbit, _whirl;
     private (float X, float Y) _birth;
-    private double _pace;
 
     /// <summary>Wartet, bis der Treiber die nächste Welt kennt. Bis dahin malen die Lichtpunkte allein.</summary>
     private bool Ready(GRContext context)
     {
         var need = Place(_to) ?? Place(_from) ?? "nebula";
-        Worlds.Prepare(context, Preload ? [need, "_blend", "_lens", .. Worlds.All] : [need, "_blend", "_lens"]);
+        var names = (string[])(Preload ? [need, "_blend", "_lens", .. Worlds.All] : [need, "_blend", "_lens"]);
+        _progress = Worlds.Prepare(context, names) ? 1 : (float)names.Distinct().Count(Worlds.Tried) / names.Distinct().Count();
         return Worlds.Knows(need);
     }
 
@@ -726,9 +734,10 @@ public sealed class IntroWorld : IDisposable
     private bool Film(SKCanvas canvas, GRContext context, float width, float height, float t, float shake, float flash)
     {
         var place = Place(_to)!;
-        var fine = Math.Clamp((int)(height * canvas.TotalMatrix.ScaleY), 180, 1440);
+        var step = Pacer.Steps[_pacer.Level(place)];
+        var fine = Math.Clamp((int)(height * canvas.TotalMatrix.ScaleY), 180, Quality is null ? step.Film : 1440);
         var wide = (int)(fine * width / height);
-        var rough = Math.Min(fine, Quality ?? Heights[_levels.GetValueOrDefault(place, 4)]);
+        var rough = Math.Min(fine, Quality ?? step.World);
         if (_worlds.Surface(context, "film", wide, fine) is not { } film || _worlds.Surface(context, "world", (int)(rough * width / height), rough) is not { } world) return false;
         var (w, h) = ((int)(rough * width / height), rough);
 
@@ -809,35 +818,6 @@ public sealed class IntroWorld : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// So scharf rechnen, wie es flüssig geht. Hilft weniger Schärfe nicht, liegt es am Bildschirm: der kann dann einfach nicht schneller.
-    /// </summary>
-    private void Judge(float dt)
-    {
-        if (!_film || Quality is not null) return;
-        if (_pace <= 0) _pace = Pace;
-        _judged += dt;
-        if (_judged < 0.9f || _place == "") return;
-        var level = _levels.GetValueOrDefault(_place, 4);
-        var slow = _slow / _pace;
-        if (_before > 0)
-        {
-            // Eben gröber gestellt: hat es geholfen?
-            if (_slow > _before * 0.9 && _slow < 0.05) { _pace = _slow; level = Math.Min(Heights.Length - 1, level + 1); }
-            _before = 0;
-        }
-        else if (slow > 1.3)
-        {
-            if (level == 0) { if (_slow > 0.07) _weak = true; return; }
-            (_before, _limits[_place]) = ((float)_slow, level - 1);
-            level = Math.Max(0, level - (slow > 2 ? 2 : 1));
-        }
-        else if (slow < 1.08 && _judged > 2 && level < _limits.GetValueOrDefault(_place, 6)) level++;
-        else return;
-        _levels[_place] = level;
-        _judged = 0;
-    }
-
     /// <summary>Auf langsamen PCs lieber weniger Punkte als Ruckeln.</summary>
     private void Adapt(float dt)
     {
@@ -845,11 +825,15 @@ public sealed class IntroWorld : IDisposable
         _slow = _slow * 0.95 + dt * 0.05;
         // Läuft es lange flüssig, wird ohne Grafikkarte feiner gerechnet, sonst wieder gröber
         _smooth = _slow is > 0.001 and < 0.019 ? _smooth + dt : 0;
-        Judge(dt);
+        var stamp = Stopwatch.GetTimestamp();
+        var real = Stopwatch.GetElapsedTime(_stamp, stamp).TotalSeconds;
+        _stamp = stamp;
+        // Reicht auch die gröbste Welt nicht, müssen Lichtpunkte weichen
+        if (_film && Quality is null && Prepared && _pacer.Note(_place, real) && _pacer.Usual > 0.024 && _pacer.Level(_place) == 0) _count = Math.Max(least, _count * 3 / 4);
         if (_smooth > 3) _soften = SoftMax;
         else if (_slow > 0.024) _soften = SoftH;
-        var tolerance = Math.Max(0.026, Math.Max(_pace, Pace) * 1.5);
-        if (_slow > tolerance && _count > least && (!_film || _levels.GetValueOrDefault(_place, 4) <= 1)) { _count = Math.Max(least, _count * 9 / 10); _slow = tolerance * 0.7; }
+        var tolerance = Math.Max(0.026, Pace * 1.5);
+        if (!_film && _slow > tolerance && _count > least) { _count = Math.Max(least, _count * 9 / 10); _slow = tolerance * 0.7; }
         if (_rects.Length == _count) return;
         _rects = new SKRect[_count];
         _places = new SKRotationScaleMatrix[_count];

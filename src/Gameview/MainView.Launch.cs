@@ -13,7 +13,10 @@ public sealed partial class MainView
     {
         var name = Ui.Text(g.Title, 64, Skin.Text, Skin.TitleWeight, 1300);
         var status = Ui.Text($"Wird über {g.Launcher} gestartet …", 27, Skin.Muted);
-        var stop = Option("Nicht mehr warten", "close", cancel);
+        _launchStatus = status;
+        var stop = Ui.Row(18, Option("Nicht mehr warten", "close", cancel));
+        // Gameview liegt über dem Launcher. Fragt der etwas, kommt man hier zu ihm
+        if (LauncherOf(g) is { } launcher && Model.System.ShowsWindow([]) is not null) stop.Children.Add(Option($"{launcher} zeigen", "grid", () => ShowLauncher(g)));
         stop.HorizontalAlignment = HorizontalAlignment.Center;
         var (tint, _, _) = GameArt.Colors(g);
         GameArt Cover(double w, double h) { var art = new GameArt(g, w, h, 600) { Named = false }; art.Show(true); return art; }
