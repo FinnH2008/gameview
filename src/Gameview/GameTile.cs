@@ -15,18 +15,29 @@ public sealed class GameArt : Panel
     private readonly int _decode;
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, Transitions = [Ui.Number(OpacityProperty, 250)] };
     private readonly bool _wide;
-    private bool _wanted;
-    private readonly Control _label;
+    private readonly double _shape;
+    private bool _wanted, _filled, _named = true;
     /// <summary>Steht der Titel ohnehin daneben, bleibt das gemalte Cover ohne Schrift.</summary>
-    public bool Named { init => _label.IsVisible = value; }
+    public bool Named { init { _named = value; if (_filled) _label!.IsVisible = value; } }
+    private Control? _label;
 
     /// <param name="wide">Querformat mit dem Hintergrundbild und dem Titel darüber.</param>
-    public GameArt(Game game, double width, double height, int decode, bool wide = false)
+    /// <param name="later">Erst malen, wenn das Bild zum ersten Mal gebraucht wird. Hunderte Kacheln auf einmal halten sonst die Oberfläche an.</param>
+    public GameArt(Game game, double width, double height, int decode, bool wide = false, bool later = false)
     {
         _game = game;
         _decode = decode;
         _wide = wide;
+        _shape = height / width;
         ClipToBounds = true;
+        if (!later) Fill();
+    }
+
+    private void Fill()
+    {
+        if (_filled) return;
+        _filled = true;
+        var (game, wide) = (_game, _wide);
         var (a, b, c) = Colors(game);
         Background = new LinearGradientBrush
         {
@@ -51,7 +62,7 @@ public sealed class GameArt : Panel
         title.MaxLines = 4;
         title.VerticalAlignment = VerticalAlignment.Bottom;
         title.Margin = new Thickness(13, 10);
-        var label = _label = new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = wide ? 330 : 190, Height = (wide ? 330 : 190) * height / width, Child = title } };
+        var label = _label = new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = wide ? 330 : 190, Height = (wide ? 330 : 190) * _shape, Child = title }, IsVisible = _named };
         if (!wide)
         {
             // Etwas Schatten unter die Schrift, sonst verschwindet sie auf hellen Farben
@@ -91,6 +102,7 @@ public sealed class GameArt : Panel
         if (_wanted == on) return;
         _wanted = on;
         if (!on) { _image.Source = null; _image.Opacity = 0; return; }
+        Fill();
         var bitmap = (_wide ? _game.HeroImage ?? _game.CoverImage : _game.CoverImage) is { } cover ? await Images.Load(cover, _decode) : null;
         var icon = bitmap is null && _game.IconExe is { } exe ? await Images.Load("icon:" + exe, 256) : null;
         if (!_wanted || (bitmap ?? icon) is not { } image) return;
@@ -119,7 +131,7 @@ public sealed class GameTile : NavItem
     private readonly bool _grow;
 
     /// <param name="grow">Kachel zoomt beim Anwählen. Reihen mit wachsenden Kacheln (Shelf) regeln die Größe selbst.</param>
-    public GameTile(Skin skin, Game? game, double width, double height, bool grow, Control? content = null, bool wide = false, double? radius = null)
+    public GameTile(Skin skin, Game? game, double width, double height, bool grow, Control? content = null, bool wide = false, double? radius = null, bool later = false)
     {
         _skin = skin;
         _grow = grow;
@@ -131,7 +143,7 @@ public sealed class GameTile : NavItem
         Padding = new Thickness(ring);
         var r = radius ?? skin.Radius;
         CornerRadius = new CornerRadius(r + ring * 2);
-        Art = game is null ? null : new GameArt(game, width, height, wide ? 480 : height > width ? 300 : 420, wide);
+        Art = game is null ? null : new GameArt(game, width, height, wide ? 480 : height > width ? 300 : 420, wide, later);
         var inner = new Panel { Children = { (Control?)Art ?? content! } };
         if (game?.Favorite == true)
             inner.Children.Add(new Border

@@ -1,5 +1,11 @@
 **Gameview macht aus deinem PC eine Konsole.** Lade die Datei für dein System herunter und starte sie, eine Installation ist nicht nötig: `Gameview.exe` (Windows), `Gameview-linux-x64.tar.gz` (Linux), `Gameview-mac-arm64.zip` (Mac mit Apple-Chip) oder `Gameview-mac-x64.zip` (Intel-Mac).
 
+### Neu in dieser Version
+- **Lichtrennen** statt Nachtfahrt: Startampel, Kurven, Turboringe, mit 300 durch die Lichtmauer und dann voll in die Bremse. Bogen und Dauerfeuer leuchten wieder aus Lichtpunkten
+- **Spielstart wie auf der Konsole:** Gameview bleibt vorne, bis das Spiel wirklich zu sehen ist. Launcher und Desktop blitzen nicht mehr auf
+- **Flüssiger:** nutzt die starke Grafikkarte und mehr von ihrem Speicher, die Welten werden vor dem ersten Bild vorbereitet
+- **Große Bibliotheken ohne Hänger:** Öffnen und Filtern auch mit 300 Spielen ohne spürbare Pause
+
 ### Highlights
 - **Neu: Jeder Skin durch und durch eigen**, von Trophäen und Tastatur bis Spielstart, Jahresrückblick und Ruhemodus
 - **Neu: Einführung mit Funke**, einem Begleiter, der dich durch räumliche Welten führt und am Ende das Licht anmacht
@@ -14,7 +20,7 @@
 - **Neu: „Dein Jahr“**, der animierte Rückblick
 - **Neu: Ruhemodus, Retro-Spiele und bis zu sechs Profile**
 - **Fünf Skins:** Xbox-, PS5-, PS4- und Switch-Stil sowie Gameview
-- **Controller-Demo:** Galaxien drehen, Lichter fangen per Bewegungssteuerung, Kaleidoskop malen, Bogen, Dauerfeuer, Nachtfahrt und ein Flug über den Wolken
+- **Controller-Demo:** Galaxien drehen, Lichter fangen per Bewegungssteuerung, Kaleidoskop malen, Bogen, Dauerfeuer, Lichtrennen und ein Flug über den Wolken
 - **Skins zum Anfassen**, jederzeit erreichbar über Menü-Taste › „Skin wechseln“
 - **Optimierung im Hintergrund**, solange du spielst. Danach wird alles zurückgestellt
 - **DualSense:** adaptive Trigger, Bewegung, Touchfeld und Lichtleiste
@@ -27,5 +33,6 @@
 - FPS werden bis zur Bildwiederholrate des Monitors gemessen. Die Anzeige im Spiel braucht ein randloses Fenster statt exklusivem Vollbild.
 - Eine Temperatur der CPU gibt es nicht, dafür wäre ein Treiber mit Administratorrechten nötig.
 - Emulatoren und Spieldateien bringt Gameview nicht mit.
+- Der neue Spielstart wurde mit einem Testprogramm geprüft, noch nicht mit jedem Launcher. Hängt es, holt „Steam zeigen“ (oder der jeweilige Launcher) das Fenster nach vorne.
 - Aufnahmen und Share-Taste wurden noch nicht mit echter Spiele-Hardware getestet.
 - Adaptive Trigger wurden bisher nur mit einem virtuellen Controller getestet.

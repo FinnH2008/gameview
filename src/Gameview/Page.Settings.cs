@@ -208,6 +208,8 @@ public sealed class SettingsPage(MainView view) : Page(view)
                 () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
             Row("Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
             Row("Jetzt nach Updates suchen", $"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}", () => "", () => View.CheckUpdate(true)),
+            .. Model.Unix is null ? new[] { Row("Grafikkarte", Graphics.Cards.Count > 1 ? "Dein PC hat mehrere. Die starke zeichnet am flüssigsten, die sparsame schont den Akku." : "Damit zeichnet Gameview.",
+                () => Graphics.Summary, View.ChooseCard) } : [],
             Row("Einführung ansehen", "Noch einmal vom ersten Funken an.", () => "", () => View.PlayIntro())
             ],
         };

@@ -24,7 +24,7 @@ internal sealed class Worlds
     private static SKImage? _noise;
     private static GRContext? _warmFor;
 
-    public static readonly string[] All = ["void", "nebula", "dunes", "tunnel", "road", "clouds", "orb", "silk", "sea", "blocks", "hall", "warp"];
+    public static readonly string[] All = ["void", "nebula", "road", "clouds", "orb", "silk", "sea", "blocks", "hall", "warp"];
 
     private static string Read(string name)
     {
@@ -121,6 +121,7 @@ internal sealed class Worlds
     /// <summary>Wie lange der Treiber für jede Welt gebraucht hat, in Sekunden.</summary>
     internal static readonly ConcurrentDictionary<string, double> Took = new();
 
+    public static bool Tried(string name) => Warm.Contains(name);
     /// <summary>Übersetzt und bereit zum Zeichnen.</summary>
     public static bool Knows(string name) => Warm.Contains(name) && Effect(name) is not null;
 

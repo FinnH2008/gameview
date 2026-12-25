@@ -29,7 +29,7 @@ public sealed partial class Intro
     private (double X, double Y)? _mouse;
     private double _l, _r, _peak, _tapUntil = -1, _pressedAt, _speed, _shotAt, _trialAt, _touchAt, _nearAt, _glow;
     private int _count;
-    private bool _won, _topSpeed, _snapped;
+    private bool _won, _snapped;
     private double _wonAt;
 
     public Trial Trial { get; private set; }
@@ -68,7 +68,7 @@ public sealed partial class Intro
             World.Stick = _mouse is { } m && Chapter is Chapter.Games or Chapter.Skins ? (m.X * 0.6, m.Y * 0.6) : default;
         }
         World.Grip = Chapter is Chapter.Device or Chapter.Skins ? (_l, _r) : default;
-        World.Aim = Chapter == Chapter.Skins || Chapter == Chapter.Device && Trial is Trial.Motion or Trial.Fire or Trial.Drive ? Pointer() : null;
+        World.Aim = Chapter == Chapter.Skins || Chapter == Chapter.Device && Trial is Trial.Motion or Trial.Fire ? Pointer() : null;
         World.Middle = Chapter == Chapter.Device && Trial == Trial.Sticks ? -0.26 : 0;
         World.Spark = !(Chapter == Chapter.Device && Trial == Trial.Paint);
         _glow = Math.Max(0, _glow - dt * 3);
@@ -125,7 +125,7 @@ public sealed partial class Intro
         (Funke.Shown, Funke.Coat) = (true, Funke.Warm);
         if (trial != Trial.Meet) Score.Whoosh(1, 0.3);
         (Score.Energy, Score.Wind, Score.Pulse) = (trial switch { Trial.Meet => 0.25, Trial.Sticks => 0.45, Trial.Motion => 0.5, Trial.Paint => 0.35, Trial.Bow => 0.3, Trial.Fire => 0.85, Trial.Drive => 0.7, _ => 1 }, 0, trial < Trial.Fire);
-        (Trial, _trialAt, _count, _won, _topSpeed, _peak, _speed) = (trial, Now, 0, false, false, 0, 0);
+        (Trial, _trialAt, _count, _won, _peak, _speed) = (trial, Now, 0, false, 0, 0);
         World.Speed = Score.Engine = 0;
         (_shots, _shotAt) = (0, -10);
         _meter.Opacity = 0;
@@ -178,8 +178,11 @@ public sealed partial class Intro
                 World.Morph(Shape.Road, 1.4, 0.4);
                 Score.Chord(-7, 0, 5, 12);
                 _meter.Opacity = 1;
-                After(0.7, () => Say("Wer zuerst da ist!", Mood.Happy));
-                Title("Gib Gas.", $"{right} beschleunigt, lenken kannst du {(moves ? "durch Neigen" : "mit dem Stick")}. Schaffst du 250?");
+                _race = new Race();
+                World.Track = new Track(_race, 0, Now);
+                Hints((PadAction.Confirm, "Weiter"), (PadAction.Back, "Nochmal"), (PadAction.System, "Demo überspringen"));
+                After(0.6, () => Say("Fahr mir nach!", Mood.Happy));
+                Title("Lichtrennen.", $"{right} gibt Gas, gelenkt wird {(moves ? "durch Neigen oder mit dem Stick" : "mit dem Stick")}. Bleib an Funke dran und hol die Ringe.");
                 break;
             case Trial.Fly:
                 World.Tint(Color.Parse("#B0502A"), Color.Parse("#1A1038"));
@@ -193,11 +196,11 @@ public sealed partial class Intro
         }
     }
 
-    private void Win(string title)
+    private void Win(string title, string sub = "")
     {
         if (_won) return;
         (_won, _wonAt) = (true, Now);
-        Title(title);
+        Title(title, sub);
         Score.Impact();
         for (var i = 0; i < 5; i++) Score.Ring(i + 4, 0.14, i * 0.4 - 0.8);
         _view.Vibrate(0.8, 350);
@@ -211,7 +214,7 @@ public sealed partial class Intro
             After(0.35, () => { Score.Ring(9 + Funke.Stars, 0.2, 0); _view.Vibrate(0.35, 60); });
         }
         var next = Trial + 1;
-        After(Trial is Trial.Sticks or Trial.Paint ? 3 : 2.3, () => StartTrial(next));
+        After(Trial switch { Trial.Drive => 5, Trial.Sticks or Trial.Paint => 3, _ => 2.3 }, () => StartTrial(next));
     }
 
     private readonly HashSet<Trial> _earned = [];
@@ -317,32 +320,7 @@ public sealed partial class Intro
                 return;
             }
 
-            case Trial.Drive:
-            {
-                var (gas, brake) = _won ? (0, 1) : (_r, _l);
-                _speed = Math.Clamp(_speed + dt * (gas * 95 * (1.08 - _speed / 330) - brake * 190 - (gas < 0.05 ? 9 : 0)), 0, 320);
-                World.Speed = _speed / 36;
-                Score.Wind = Math.Clamp(_speed / 420, 0, 0.8);
-                Score.Energy = 0.5 + 0.5 * _speed / 320;
-                Score.Engine = _speed < 1 && gas < 0.05 ? 0 : 0.10 + 0.75 * _speed / 320 + 0.15 * gas;
-                _meter.Show(_speed, gas, brake, _topSpeed);
-                if (_speed > 5 && now >= _nearAt)
-                {
-                    _nearAt = now + 0.09;
-                    // Bremsen aus hohem Tempo rüttelt wie ein ABS
-                    _view.Vibrate(brake > 0.3 ? 0.35 + 0.35 * _speed / 320 : 0.04 + 0.22 * _speed / 320, brake > 0.3 ? 50 : 95);
-                }
-                if (!_topSpeed && _speed >= 250)
-                {
-                    _topSpeed = true;
-                    World.Ripple(0, -0.1);
-                    Score.Impact();
-                    Title("Und jetzt voll bremsen!", _feel?.Adaptive == true ? $"{Trigger(PadAction.PrevFilter)} durchtreten. Das Pedal wehrt sich." : $"{Trigger(PadAction.PrevFilter)} durchtreten.");
-                }
-                else if (_topSpeed && _speed < 2) Win("Steht.");
-                return;
-            }
-
+            case Trial.Drive: PlayRace(now, dt); return;
             case Trial.Paint: PlayPaint(now, age); return;
             case Trial.Sticks: PlaySticks(now, age, dt); return;
             case Trial.Fly: PlayFlight(now, dt, age); return;
@@ -602,17 +580,7 @@ public sealed partial class Intro
                 Funke.Goal = aim;
                 Funke.Mood = _r > 0.3 ? Mood.Focus : Mood.Calm;
                 return;
-            case Trial.Drive:
-            {
-                var fast = _speed / 320;
-                // Beim Bremsen klebt er an der Scheibe
-                if (_topSpeed && _speed > 2 && _l > 0.3) { Funke.Goal = (0, -0.18); Funke.Size = 3.4; Funke.Mood = Mood.Dizzy; return; }
-                Funke.Goal = (aim.Item1 / Reach * 0.55 + 0.02 * fast * Math.Sin(now * 31), -0.02 - 0.10 * fast);
-                Funke.Size = _won ? 1.6 : 1.15 - 0.3 * fast;
-                Funke.Wind = (0, 1.6 * fast);
-                Funke.Mood = fast > 0.62 ? Mood.Wow : fast > 0.1 ? Mood.Happy : Mood.Calm;
-                return;
-            }
+            case Trial.Drive: LeadRace(now); return;
             case Trial.Fly:
                 Funke.Goal = _seat;
                 Funke.Size = 1.25;
@@ -656,7 +624,7 @@ public sealed partial class Intro
         if (action == PadAction.System) { LeaveDevice(); return; }
         if (Now - _trialAt < 0.6) return;
         if (action == PadAction.Confirm) { Click(); StartTrial(Trial + 1); }
-        else if (action == PadAction.Back) StartTrial(Trial.Meet);
+        else if (action == PadAction.Back) StartTrial(Trial == Trial.Drive ? Trial.Drive : Trial.Meet);
     }
 
     // ---------- Skins zum Anfassen ----------

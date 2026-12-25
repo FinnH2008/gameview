@@ -45,12 +45,17 @@ public sealed partial class Intro : Panel
     private readonly TextBlock _sub = Ui.Text("", 28, Color.Parse("#C9D2E8")).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 152));
     private readonly StackPanel _hints = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 62));
     private readonly StackPanel _dots = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 122));
-    /// <summary>Tacho der Fahrprobe.</summary>
-    private readonly Tacho _meter = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 50, 50) };
+    /// <summary>Anzeige des Lichtrennens.</summary>
+    private readonly Cockpit _meter = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 26, 0, 0) };
     private readonly Control _arrows;
     private readonly bool _solo;
     private int _loop;
     private readonly Func<double> _clock;
+    private readonly Stopwatch _watch;
+    private volatile bool _ready;
+    private double _waited;
+    private Control? _wait;
+    private Border? _waitBar;
     private readonly List<(double At, Action Do)> _plan = [];
     private double _last, _rumbleAt, _entered;
     private double _charge;
@@ -76,7 +81,10 @@ public sealed partial class Intro : Panel
     public Intro(MainView view, Func<GlyphSet> glyphs, Func<double>? clock = null, Chapter start = Chapter.Spark)
     {
         var watch = Stopwatch.StartNew();
-        _clock = clock ?? (() => watch.Elapsed.TotalSeconds);
+        // Die Uhr steht, bis die Grafikkarte alle Welten kennt. Sonst hakt es mitten im Auftritt
+        _ready = clock is not null;
+        _clock = clock ?? (() => _ready ? watch.Elapsed.TotalSeconds - _waited : 0);
+        _watch = watch;
         World = new IntroWorld(_clock) { Preload = true };
         _view = view;
         _glyphs = glyphs;
@@ -131,11 +139,39 @@ public sealed partial class Intro : Panel
     }
 
     private double Now => _clock();
+
+    /// <summary>Die Vorbereitung ist vorbei, der Auftritt läuft.</summary>
+    public bool Started => _ready;
+
+    /// <summary>Vor dem ersten Auftritt lernt die Grafikkarte alle Welten. Meist dauert das unter zwei Sekunden, erst danach läuft die Uhr.</summary>
+    private bool Ready()
+    {
+        if (_ready) return true;
+        var spent = _watch.Elapsed.TotalSeconds;
+        if (World.Prepared || spent > 20)
+        {
+            _waited = spent;
+            _ready = true;
+            if (_wait is not null) _wait.Opacity = 0;
+            return true;
+        }
+        if (_wait is null && spent > 0.35)
+        {
+            _waitBar = new Border { Height = 3, Width = 0, CornerRadius = new CornerRadius(1.5), Background = Ui.Brush(Color.Parse("#FFD9A0"), 0.9), HorizontalAlignment = HorizontalAlignment.Left, Transitions = [Ui.Number(WidthProperty, 220)] };
+            var line = new Panel { Width = 300, Height = 3, Children = { new Border { CornerRadius = new CornerRadius(1.5), Background = Ui.Brush(Colors.White, 0.12) }, _waitBar } };
+            _wait = Ui.Column(24, Ui.Text("Gleich geht das Licht an.", 28, Color.Parse("#A8B0C4")).At(HorizontalAlignment.Center, VerticalAlignment.Center), line).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 150));
+            _wait.Transitions = [Ui.Number(OpacityProperty, 500)];
+            Children.Add(_wait);
+        }
+        if (_waitBar is not null) _waitBar.Width = 300 * World.Progress;
+        _stage.InvalidateVisual();
+        return false;
+    }
     private void After(double seconds, Action action) => _plan.Add((Now + seconds, action));
 
     private void Tick()
     {
-        if (_closed) return;
+        if (_closed || !Ready()) return;
         var now = Now;
         var dt = Math.Min(0.1, now - _last);
         _last = now;
@@ -173,7 +209,7 @@ public sealed partial class Intro : Panel
             Chapter.Device => Trial switch
             {
                 Trial.Motion => Color.FromRgb(40, 230, 200), Trial.Paint => Color.FromRgb(180, 80, 255), Trial.Sticks => Color.FromRgb(40, 170, 255), Trial.Bow => Color.FromRgb(255, 150, 50), Trial.Fire => Color.FromRgb(255, 60, 70),
-                Trial.Fly => Color.FromRgb(255, 140, 70), Trial.Drive => _l > 0.2 ? Color.FromRgb(255, 20, 20) : Color.FromRgb((byte)(60 + _speed * 0.6), 60, 255), _ => Color.FromRgb(70, 130, 255)
+                Trial.Fly => Color.FromRgb(255, 140, 70), Trial.Drive => RaceLight(), _ => Color.FromRgb(70, 130, 255)
             },
             _ => Color.FromRgb(70, 130, 255)
         };
@@ -415,7 +451,7 @@ public sealed partial class Intro : Panel
 
     public void Handle(PadAction action)
     {
-        if (Leaving) return;
+        if (Leaving || !_ready && action != PadAction.System) return;
         var ready = Now - _entered > 0.35; // ein Druck soll nicht zwei Kapitel überspringen
         switch (Chapter)
         {

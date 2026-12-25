@@ -14,6 +14,9 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
     /// <summary>So viele leere Prüfungen, bis das Spiel als beendet gilt (Startprogramme wechseln den Prozess).</summary>
     public int EmptyChecks { get; init; } = 3;
 
+    /// <summary>Solange auf das Spiel gewartet wird, öfter nachsehen.</summary>
+    private static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(700);
+
     public TimeSpan CatchUpInterval { get; init; } = TimeSpan.FromSeconds(20);
 
     private CancellationTokenSource? _cancel;
@@ -93,7 +96,7 @@ public sealed class GameSession(ISystem system, Optimizer optimizer, ConfigStore
         while ((_pids = Find(game)).Count == 0)
         {
             if (external || clock.Elapsed > DetectTimeout) return SessionEnd.NotDetected;
-            await Task.Delay(Interval, cancel);
+            await Task.Delay(Interval < Quick ? Interval : Quick, cancel);
         }
 
         RunningSince = DateTime.UtcNow;

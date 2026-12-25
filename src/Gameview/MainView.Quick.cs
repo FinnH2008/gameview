@@ -37,10 +37,11 @@ public sealed partial class MainView
         }
 
         // Zurück ins Spiel und kurz warten, sonst wäre dieses Menü auf dem Bild
-        Action InGame(Action action) => () => { Minimize?.Invoke(); WindowsTools.FocusGame(session.Pids); DispatcherTimer.RunOnce(action, TimeSpan.FromSeconds(1.5)); };
+        void Resume() { if (!BackToGame()) { Minimize?.Invoke(); WindowsTools.FocusGame(session.Pids); } }
+        Action InGame(Action action) => () => { Resume(); DispatcherTimer.RunOnce(action, TimeSpan.FromSeconds(1.5)); };
         var recording = Recorder?.Recording is not null;
         Deed Sound(string label, string icon, WindowsTools.Volume key) => new(label, label, icon, () => { if (!Model.Demo) WindowsTools.PressVolume(key); });
-        var resume = new Deed("Zurück zum Spiel", "Zurück zum Spiel", "play", () => { Minimize?.Invoke(); WindowsTools.FocusGame(session.Pids); });
+        var resume = new Deed("Zurück zum Spiel", "Zurück zum Spiel", "play", Resume);
         List<Deed> deeds =
         [
             Sound("Leiser", "quieter", WindowsTools.Volume.Down), Sound("Lauter", "volume", WindowsTools.Volume.Up), Sound("Ton aus", "mute", WindowsTools.Volume.Mute),

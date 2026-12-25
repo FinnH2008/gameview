@@ -53,6 +53,24 @@ jobs:
           path: publish/Gameview.exe
           if-no-files-found: error
 
+  # Hängt das Bild, liegt es meist am Übersetzen der Welten. Das zeigt sich nur mit Direct3D.
+  messen:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/Gameview -c Release -r win-x64 -o publish
+      - name: Zeichnen auf echtem Windows messen
+        shell: powershell
+        run: |
+          # Der Rechner hat keine Grafikkarte, Direct3D rechnet hier auf dem Prozessor. Die Übersetzungszeiten der Welten stimmen trotzdem.
+          $p = Start-Process publish\Gameview.exe -ArgumentList '--demo','--intro','--gputest','grafik.txt','60' -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Gameview hängt' }
+          Get-Content grafik.txt -Encoding UTF8
+
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 20

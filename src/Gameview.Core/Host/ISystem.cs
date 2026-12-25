@@ -27,4 +27,6 @@ public interface ISystem
     bool RequestClose(int pid);
     void Kill(int pid);
     void Launch(Game game);
+    /// <summary>Zeigt eines dieser Programme schon ein richtiges Fenster? null, wenn sich das hier nicht feststellen lässt.</summary>
+    bool? ShowsWindow(IReadOnlyList<int> pids) => null;
 }

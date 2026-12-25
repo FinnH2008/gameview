@@ -45,7 +45,7 @@ public abstract class Animated : Control
             if (number != _run) return;
             var now = Now;
             // Verdeckt, minimiert oder hinter einem Spiel kostet die Bewegung nichts
-            var unseen = !IsEffectivelyVisible || top is Window w && (w.WindowState == WindowState.Minimized || !w.IsActive);
+            var unseen = !IsEffectivelyVisible || top is Window w && (w.WindowState == WindowState.Minimized || !w.IsActive && !w.Topmost);
             if (!unseen && now - _last >= Interval) { if (_last > 0) _steady += Math.Min(0.05, (now - _last) / 1000.0); _last = now; Frame(); }
             Loop(number);
         });

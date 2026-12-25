@@ -14,7 +14,7 @@ Macht aus einem PC eine Konsole: Vollbild-Oberfläche für alle installierten Sp
 
 Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein Funke explodiert. Heraus kommt Funke, der dich von da an begleitet. Räumliche Welten, bis zu 15.000 Lichtpunkte und die Musik werden in Echtzeit berechnet. Zum Schluss fliegt Funke durch die dunkle Oberfläche und macht das Licht an. Noch einmal ansehen: Einstellungen › „Einführung ansehen“.
 
-![Controller-Demo: Galaxien, Kaleidoskop, Bogen, Dauerfeuer, Nachtfahrt und Flug](docs/demo.jpg)
+![Controller-Demo: Galaxien, Kaleidoskop, Bogen, Dauerfeuer, Lichtrennen und Flug](docs/demo.jpg)
 
 - **Controller-Demo:** Acht Stationen und sieben Sterne zum Sammeln.
   1. Dein Controller aus Licht: kippen und Tasten drücken
@@ -23,7 +23,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
   4. Mit dem Finger ein Kaleidoskop malen (DualSense, DualShock 4)
   5. Den Bogen spannen, Funke ist der Pfeil
   6. Dauerfeuer im Tunnel
-  7. Gas und Bremse auf der Nachtstraße
+  7. Lichtrennen: Startampel, Turboringe, mit 300 durch die Lichtmauer und dann voll bremsen. Die beste Zeit zählt
   8. Über den Wolken durch zwölf Ringe fliegen
 
   Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
@@ -39,6 +39,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Jeder mit eigenem Aufbau, eigenen Menüs, eigenen Tönen und eigener Startanimation. Umschalten unter Einstellungen.
 - **Spielseite, Ordner, eigene Bilder**: Cover und Hintergrund je Spiel austauschen, Spiele in Ordner sortieren, Profil mit Name und Bild.
 - **Cover, Hintergründe und Beschreibungen** kommen automatisch aus dem Steam-Shop, auch für Spiele anderer Launcher.
+- **Startet wie eine Konsole**: Gameview bleibt vorne, bis das Fenster des Spiels wirklich da ist, und liegt danach dahinter. Launcher und Desktop siehst du nicht. Möchte der Launcher etwas wissen, holt ihn ein Knopf hervor (Windows).
 - **Titelmusik** wie auf der PS5: aus dem Spielordner, als Hörprobe von iTunes oder deine eigene Datei.
 - **Steam-Freunde**: sehen, wer online ist und was gespielt wird, Nachricht schreiben, dasselbe Spiel starten.
 - **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“, dazu Tonausgabe wechseln, Akkustand, FPS, Temperatur der Grafikkarte und Auslastung.
@@ -48,6 +49,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Ruhemodus**: Nach ein paar Minuten ohne Eingabe schweben deine Spiele durch die Welt des Skins, mit passender Uhr.
 - **Retro-Spiele**: findet installierte Emulatoren und deine Spieldateien dazu. Emulatoren und Spiele bringt Gameview nicht mit.
 - **Bis zu sechs Profile**, jedes mit eigenem Skin, eigenen Favoriten, Ordnern und eigener Spielzeit.
+- **Nutzt die starke Grafikkarte**, auch in Notebooks mit zwei. Umstellen unter Einstellungen › System (Windows).
 - **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Mit Vibration, die Tastensymbole passen sich an.
 - **DualSense**: adaptive Trigger in den Menüs und auf Wunsch je Spiel (Pedale, Abzug, Dauerfeuer, Bogen), Lichtleiste in der Farbe des Skins. Am besten per USB.
 - **Nicht installierte Steam-Spiele** stehen in der Bibliothek unter „Nicht installiert“ und lassen sich von dort installieren.

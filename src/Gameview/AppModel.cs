@@ -295,7 +295,7 @@ internal sealed class DemoSystem : ISystem
 {
     private readonly Stopwatch _clock = new();
     private Guid _plan = Guid.Empty;
-    private bool Running => _clock.IsRunning && _clock.Elapsed.TotalSeconds is > 2 and < 90;
+    private bool Running => _clock.IsRunning && _clock.Elapsed.TotalSeconds > Delay && _clock.Elapsed.TotalSeconds < 90;
     public IReadOnlyList<ProcessInfo> Processes() => [new(1, "chrome", DateTime.UnixEpoch), new(2, "OneDrive", DateTime.UnixEpoch), new(3, "Discord", DateTime.UnixEpoch)];
     public IReadOnlyList<int> Pids() => Running ? [99] : [];
     public string? PathOf(int pid) => pid == 99 ? @"C:\Demo\spiel.exe" : null;
@@ -310,6 +310,11 @@ internal sealed class DemoSystem : ISystem
     public bool Throttle(int pid, bool on) => true;
     public void StayAwake() { }
     public void Launch(Game game) => _clock.Restart();
+    /// <summary>So viele Sekunden braucht das Beispielspiel zum Starten. Tests halten es damit an, statt gegen die Uhr zu laufen.</summary>
+    internal static double Delay { get; set; } = 2;
+    /// <summary>Für Tests: ab wann das Spiel ein Fenster zeigt. null heißt wie unter Linux nicht feststellbar.</summary>
+    internal static bool? Window { get; set; }
+    public bool? ShowsWindow(IReadOnlyList<int> pids) => Window;
 }
 
 internal static class DemoData

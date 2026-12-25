@@ -95,8 +95,28 @@ public sealed partial class MainView
             return;
         }
         if (Model.Session.Phase != SessionPhase.Idle) { Toast("Das Update ist beim nächsten Start aktiv"); return; }
+        StartAgain();
+    }
+
+    private void StartAgain()
+    {
         Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--updated", Environment.ProcessId.ToString()]))?.Dispose();
         Quit?.Invoke();
+    }
+
+    /// <summary>Starke oder sparsame Grafikkarte. Umziehen kann das Bild erst beim nächsten Start.</summary>
+    public void ChooseCard()
+    {
+        var cards = Graphics.Cards;
+        if (cards.Count < 2) { Toast(Graphics.Used == false ? "Windows meldet keine Grafikkarte" : "Dein PC hat nur diese Grafikkarte"); return; }
+        void Take(bool sparing)
+        {
+            Model.Store.Update(c => c.SparingGpu = sparing);
+            if (sparing == Graphics.Sparing) { Toast("Diese Karte ist schon in Gebrauch"); return; }
+            Ask("Gameview neu starten?", "Die andere Grafikkarte zeichnet ab dem nächsten Start.", ("Jetzt neu starten", StartAgain), ("Später", () => { }));
+        }
+        Menu("Womit soll Gameview zeichnen?", "", [
+            ($"Stark: {cards[0].Name}", Model.Config.SparingGpu ? null : "check", () => Take(false)), ($"Sparsam: {cards[^1].Name}", Model.Config.SparingGpu ? "check" : null, () => Take(true)), ("Abbrechen", null, () => { })], 860);
     }
 
     // ---------- Controller ----------

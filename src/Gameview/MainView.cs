@@ -44,6 +44,10 @@ public sealed partial class MainView : Panel
     private Overlay? _sessionOverlay;
     private int _tab;
     private bool _wasOpen = true;
+    private Graphics.Watch? _watch;
+
+    /// <summary>Während eines Spiels gibt Gameview den Speicher der Grafikkarte frei.</summary>
+    private void Quieten(bool on) { Graphics.Modest = on; _watch?.InvalidateVisual(); }
 
     public MainView(AppModel model)
     {
@@ -62,7 +66,7 @@ public sealed partial class MainView : Panel
 
         AddHandler(PointerReleasedEvent, OnClick, handledEventsToo: true);
         var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        tick.Tick += (_, _) => { if (!IsEffectivelyVisible) return; UpdateClock(); if (!HasOverlay) Page.Tick(); WatchFriends(); WatchIdle(); _quickTick?.Invoke(); };
+        tick.Tick += (_, _) => { if (!IsEffectivelyVisible || Behind) return; UpdateClock(); if (!HasOverlay) Page.Tick(); WatchFriends(); WatchIdle(); _quickTick?.Invoke(); };
         var background = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         background.Tick += (_, _) => BackgroundWork();
         AttachedToVisualTree += (_, _) => { tick.Start(); background.Start(); };
@@ -104,7 +108,7 @@ public sealed partial class MainView : Panel
         if (_intro is not null) _surface.Children.Add(_intro);
         if (_show is not null) _surface.Children.Add(_show);
         Glow = new FocusGlow(() => Skin, () => _intro is null && _show is null || HasOverlay ? Nav.Current : null);
-        _surface.Children.AddRange([_layers, Glow, _toasts]);
+        _surface.Children.AddRange([_layers, Glow, _toasts, _watch = new Graphics.Watch()]);
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
@@ -481,13 +485,23 @@ public sealed partial class MainView : Panel
     private void ShowSession(bool fromUser)
     {
         Music?.Update();
-        if (_sessionOverlay is { } old) { _sessionOverlay = null; Remove(old); }
+        var kept = _sessionOverlay;
         var session = Model.Session;
-        if (session.Game is not { } g) return;
+        if (session.Game is not { } g) { CloseSession(); return; }
         var running = session.Phase == SessionPhase.Running;
+        Quieten(running);
         if (running) CountTrophies(g);
+        if (running && _handover is not null)
+        {
+            // Der Prozess läuft, zu sehen ist noch nichts. Die Bühne bleibt stehen, bis das Fenster da ist
+            if (kept is null && fromUser) _sessionOverlay = Push(LaunchStage(g, session.StopWatching), CloseSession, dim: 0.75);
+            if (_launchStatus is not null) _launchStatus.Text = "Gleich geht’s los …";
+            return;
+        }
+        if (kept is not null) { _sessionOverlay = null; Remove(kept); }
         _sessionOverlay = running ? QuickMenu(g)
             : Push(LaunchStage(g, session.StopWatching), CloseSession, dim: 0.75);
+        if (!running && !fromUser) Await(g);
         if (!running || fromUser) return;
         _wasOpen = TopLevel.GetTopLevel(this) is not Window { WindowState: WindowState.Minimized };
         Minimize?.Invoke();
@@ -499,6 +513,9 @@ public sealed partial class MainView : Panel
 
     private void OnEnded(Game g, SessionEnd end, string? error)
     {
+        EndHandover();
+        _handed = false;
+        Quieten(false);
         CloseSession();
         Music?.Update();
         NewTrophies(g);
