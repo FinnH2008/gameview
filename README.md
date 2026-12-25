@@ -143,3 +143,11 @@ Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern ver
 3. GitHub baut und testet die App und hängt die Programme für Windows, Linux und Mac an. Das dauert etwa zehn Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
 
 Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build › Run workflow* mit dem Haken bei „Danach als Release veröffentlichen“.
+
+## Lizenz
+
+Gameview steht unter der [MIT-Lizenz](LICENSE): Du darfst den Code frei nutzen, ändern und weitergeben, solange der Lizenztext dabei bleibt.
+
+- **Ausnahme Wine:** Die Änderung in [steam-browser.patch](packaging/wine/steam-browser.patch) und die daraus gebaute `kernelbase.dll` im Mac-Programm stehen wie Wine selbst unter der [LGPL 2.1](https://gitlab.winehq.org/wine/wine/-/blob/master/COPYING.LIB) oder neuer. Den Quelltext holt und übersetzt [build.sh](packaging/wine/build.sh).
+- **Eingebaute Bausteine** behalten ihre eigenen Lizenzen: Avalonia, SkiaSharp, HarfBuzzSharp, NAudio, NVorbis, Vortice und SDL3-CS (MIT), SDL (zlib), ANGLE (BSD) und die Schrift Inter (OFL).
+- Programme, die Gameview bei Bedarf herunterlädt, bringen ihre eigenen Lizenzen mit.
