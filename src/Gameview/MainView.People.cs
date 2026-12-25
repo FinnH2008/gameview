@@ -139,7 +139,7 @@ public sealed partial class MainView
             var back = new Panel { ClipToBounds = true };
             if (SameGame(f) is { } game) { var art = new GameArt(game, 300, 405, 300) { Opacity = 0.28, Named = false }; art.Show(true); back.Children.Add(art); }
             item.Child = new Border { CornerRadius = new CornerRadius(27), ClipToBounds = true, BorderBrush = Ui.Brush(Colors.White, 0.16), BorderThickness = new Thickness(1.5), Child = new Panel { Children = { back, inside } } };
-            item.Look = on => { item.Background = on ? Decor.Fade(Color.Parse("#F0505A78"), Color.Parse("#F02A3044"), 0.4) : Decor.Fade(Color.Parse("#D0333A50"), Color.Parse("#D01A1F2D"), 0.4); inside.RenderTransform = Ui.Scale(on ? 1.16 : 1); };
+            item.Look = on => { item.Background = on ? Decor.Fade(Color.Parse("#F0505A78"), Color.Parse("#F02A3044"), 0.4) : Decor.Fade(Color.Parse("#D0333A50"), Color.Parse("#D01A1F2D"), 0.4); inside.RenderTransform = Ui.Scale(on ? 1.16 : 1); ((TextBlock)words.Children[1]).Foreground = Ui.Brush(on ? Color.Parse("#E4E9F6") : Skin.Muted); };
             item.Look(false);
             shelf.Add(item);
         }

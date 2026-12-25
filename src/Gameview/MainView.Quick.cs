@@ -322,7 +322,7 @@ public sealed partial class MainView
         words.VerticalAlignment = VerticalAlignment.Center;
         var dials = Ui.Row(26);
         foreach (var d in b.Dials)
-            dials.Children.Add(new Panel { Width = 190, Height = 190, Children = { d.Watch(new Gauge(Skin)), Ui.Column(0, Value(d, 25, Color.Parse("#3A2610")).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(d.Label, 15, Color.Parse("#7A5A30"), FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center)).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 24)) } });
+            dials.Children.Add(new Panel { Width = 190, Height = 190, Children = { d.Watch(new Gauge(Skin)), Ui.Column(0, Value(d, 25, Color.Parse("#3A2610")).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(d.Label, 16, Color.Parse("#5A3E18"), FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center)).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 24)) } });
         var top = new Panel
         {
             Margin = new Thickness(40, 0), Height = 204, Children =

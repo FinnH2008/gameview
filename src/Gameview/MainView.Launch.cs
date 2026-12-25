@@ -59,6 +59,7 @@ public sealed partial class MainView
                 var cover = new Border { Width = 460, Height = 460, Child = Cover(460, 460), BorderBrush = Ui.Brush(Colors.White, 0.9), BorderThickness = new Thickness(2.5), BoxShadow = BoxShadows.Parse("0 0 80 0 #90000000") };
                 var words = Ui.Column(8, name, status);
                 foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
+                (name.MaxWidth, name.FontSize) = (1090, g.Title.Length > 32 ? 46 : 64);
                 Style.Cascade(Skin, [cover, words]);
                 stop.HorizontalAlignment = HorizontalAlignment.Left;
                 return new Panel

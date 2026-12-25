@@ -1,6 +1,8 @@
 **Gameview macht aus deinem PC eine Konsole.** Lade die Datei für dein System herunter und starte sie, eine Installation ist nicht nötig: `Gameview.exe` (Windows), `Gameview-linux-x64.tar.gz` (Linux), `Gameview-mac-arm64.zip` (Mac mit Apple-Chip) oder `Gameview-mac-x64.zip` (Intel-Mac).
 
 ### Highlights
+- **Neu: Jeder Skin durch und durch eigen**, von Trophäen und Tastatur bis Spielstart, Jahresrückblick und Ruhemodus
+- **Neu: Einführung mit Funke**, einem Begleiter, der dich durch räumliche Welten führt und am Ende das Licht anmacht
 - **Neu (Beta): DirectX 12 auf Macs mit Apple-Chip** über Apples D3DMetal, noch nicht auf einem Mac erprobt
 - **Neu: Bildraten-Gedächtnis** (Linux): misst beim Spielen mit und zeigt, welche Einstellung wirklich besser lief
 - **Neu: Start-Doktor:** war ein Spiel gleich wieder zu, probiert Gameview beim nächsten Mal eine andere Start-Einstellung
@@ -13,8 +15,7 @@
 - **Neu: „Dein Jahr“**, der animierte Rückblick
 - **Neu: Ruhemodus, Retro-Spiele und bis zu sechs Profile**
 - **Fünf Skins:** Xbox-, PS5-, PS4- und Switch-Stil sowie Gameview
-- **Einführung aus bis zu 15.000 Lichtpunkten** beim ersten Start, mit live berechneter Musik
-- **Controller-Demo:** Lichter fangen per Bewegungssteuerung, Bogen spannen, Dauerfeuer, Gas und Bremse
+- **Controller-Demo:** Galaxien drehen, Lichter fangen per Bewegungssteuerung, Kaleidoskop malen, Bogen, Dauerfeuer, Nachtfahrt und ein Flug über den Wolken
 - **Skins zum Anfassen**, jederzeit erreichbar über Menü-Taste › „Skin wechseln“
 - **Optimierung im Hintergrund**, solange du spielst. Danach wird alles zurückgestellt
 - **DualSense:** adaptive Trigger, Bewegung, Touchfeld und Lichtleiste

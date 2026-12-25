@@ -109,6 +109,11 @@ public sealed class IntroWorld : IDisposable
     /// <summary>Alle Welten beim Start übersetzen lassen, damit es später nicht hakt.</summary>
     public bool Preload { get; set; }
 
+    /// <summary>Andere Welt hinter Schrift und Galaxie als der Sternennebel.</summary>
+    public string? Ground { get; set; }
+    /// <summary>Helligkeit der Welt hinter den Lichtpunkten, 1 ist voll. Gedämpft bleibt Schrift davor gut lesbar.</summary>
+    public double Shade { get; set; } = 1;
+
     private float Now => (float)_clock();
 
     /// <param name="clock">Sekunden seit dem Start. Alles folgt dieser Uhr.</param>
@@ -262,8 +267,9 @@ public sealed class IntroWorld : IDisposable
     }
 
     /// <summary>Welche räumliche Welt zu einer Form gehört.</summary>
-    private static string? Place(Shape shape) => shape switch
+    private string? Place(Shape shape) => shape switch
     {
+        Shape.Galaxy or Shape.Figure when Ground is not null => Ground,
         Shape.Void or Shape.Twins => "void", Shape.Galaxy or Shape.Figure => "nebula", Shape.Orb => "orb", Shape.Ribbons => "silk", Shape.Waves => "sea", Shape.Halves => "blocks", Shape.Shelf => "hall",
         Shape.Bow => "dunes", Shape.Barrel => "tunnel", Shape.Road => "road", Shape.Sky => "clouds", Shape.Warp => "warp", _ => null
     };
@@ -748,7 +754,7 @@ public sealed class IntroWorld : IDisposable
                 "clouds" => (_run * 0.5f, (float)Flight.Height, 0, 0.15f),
                 "tunnel" or "dunes" => (_run * 0.6f, _r, 0, 0),
                 "road" => (_run * 0.5f, _r, _l * Math.Min(1, (float)Speed), Math.Clamp((float)Speed / 8.5f, 0, 1)),
-                _ => (_wind, _r, _l, 0)
+                _ => (_wind, _r, _l, Ground is null ? 0 : 1)
             }
         };
         if (place == "clouds") scene.Q = ((float)Flight.X, (float)Flight.Y, 0, 0);
@@ -764,7 +770,13 @@ public sealed class IntroWorld : IDisposable
         var c = film.Canvas;
         c.Save();
         c.Scale(fine / height);
-        using (var ground = mix.Snapshot()) c.DrawImage(ground, new SKRect(-width * 0.012f, -height * 0.012f, width * 1.012f, height * 1.012f), new SKSamplingOptions(SKCubicResampler.Mitchell));
+        using (var ground = mix.Snapshot())
+        using (var tone = new SKPaint())
+        {
+            var gray = Byte((float)Shade);
+            if (gray < 255) tone.ColorFilter = SKColorFilter.CreateBlendMode(new SKColor(gray, gray, gray), SKBlendMode.Modulate);
+            c.DrawImage(ground, new SKRect(-width * 0.012f, -height * 0.012f, width * 1.012f, height * 1.012f), new SKSamplingOptions(SKCubicResampler.Mitchell), tone);
+        }
         c.Translate(width / 2 + shake * MathF.Sin(t * 71), height / 2 + shake * MathF.Sin(t * 83 + 1));
         var unit = height / 2 * Camera;
         Move(t, unit);

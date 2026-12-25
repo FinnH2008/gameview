@@ -174,8 +174,9 @@ public sealed partial class MainView
         Border Glass(Control content, double width) => new() { Width = width, Height = 186, CornerRadius = new CornerRadius(26), Background = Decor.Fade(Color.Parse("#40FFFFFF"), Color.Parse("#12FFFFFF"), 0.6), BorderBrush = Ui.Brush(Colors.White, 0.16), BorderThickness = new Thickness(1.5), Padding = new Thickness(26, 22), Child = content };
         Control Words(string label, string value, string? more = null)
         {
-            var c = Ui.Column(4, Ui.Text(label, 20, Skin.Muted), Ui.Text(value, 28, Skin.Text, FontWeight.Medium, 330));
-            if (more is not null) c.Children.Add(Ui.Text(more, 20, Skin.Muted, maxWidth: 330));
+            var soft = Decor.Mix(Skin.Muted, Skin.Text, 0.5);
+            var c = Ui.Column(4, Ui.Text(label, 20, soft), Ui.Text(value, 28, Skin.Text, FontWeight.Medium, 330));
+            if (more is not null) c.Children.Add(Ui.Text(more, 20, soft, maxWidth: 330));
             foreach (var line in c.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             return c.At(HorizontalAlignment.Left, VerticalAlignment.Bottom);
         }

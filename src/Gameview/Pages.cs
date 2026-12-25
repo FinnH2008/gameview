@@ -229,8 +229,13 @@ public sealed class HomePage(MainView view) : Page(view)
     {
         var head = Ui.Column(4, _title, _meta);
         head.Margin = new Thickness(Edge + 8, 0, 0, 0);
+        _meta.Foreground = Ui.Brush(Decor.Mix(Skin.Muted, Skin.Text, 0.75));
+        // Weicher Schatten hinter dem Titel, falls das Bild des Spiels dort hell ist
+        var shade = new Border { Width = 1700, Height = 420, Background = Decor.Glow(Colors.Black, 0.62), IsHitTestVisible = false };
+        Canvas.SetLeft(shade, -420);
+        Canvas.SetTop(shade, -160);
         var rows = new StackPanel { Spacing = 34, Margin = new Thickness(0, 190, 0, 60) };
-        rows.Children.Add(Ui.Column(18, head, Single(games, 180, 268, 12, VerticalAlignment.Bottom)));
+        rows.Children.Add(Ui.Column(18, new Panel { Children = { new Canvas { Children = { shade } }, head } }, Single(games, 180, 268, 12, VerticalAlignment.Bottom)));
         foreach (var (title, list) in Groups(games))
         {
             if (list.Count == 0) continue;
