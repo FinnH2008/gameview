@@ -1,0 +1,42 @@
+// Flug über ein Wolkenmeer bei Sonnenaufgang. P: Weg, Höhe, Schub, Helligkeit. Q: Neigung x, y
+float field(float3 p) {
+    float3 q = p - float3(0.0, 0.0, -T * 0.25);
+    float f = 0.5 * noise3(q); q = q * 2.02;
+    f += 0.25 * noise3(q); q = q * 2.03;
+    f += 0.125 * noise3(q); q = q * 2.01;
+    f += 0.0625 * noise3(q);
+    return clamp(-p.y - 0.7 + 1.9 * f + 0.35 * sin(p.x * 0.23) * cos(p.z * 0.17), 0.0, 1.0);
+}
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y;
+    p.y = -p.y;
+    float2 s = rot(Q.x * 0.45) * p;
+    float3 ro = float3(Q.x * 1.5, 1.35 + P.y, P.x);
+    float3 rd = normalize(float3(s.x + Q.x * 0.25, s.y - 0.16 + Q.y * 0.2, 1.7));
+    float3 sun = normalize(float3(-0.25, 0.10, 1.0));
+    float sd = clamp(dot(rd, sun), 0.0, 1.0);
+    float3 warm = float3(1.0, 0.33, 0.09), cool = float3(0.045, 0.06, 0.26);
+    float up = clamp(rd.y, -0.2, 1.0);
+    float3 sky = mix(float3(0.80, 0.13, 0.03), float3(0.035, 0.022, 0.15), smoothstep(-0.05, 0.40, up));
+    sky = mix(sky, float3(0.004, 0.006, 0.045), smoothstep(0.28, 0.80, up));
+    sky += warm * (0.20 * pow(sd, 10.0) + 0.8 * pow(sd, 110.0));
+    sky += float3(1.0, 0.9, 0.7) * smoothstep(0.9988, 0.9994, sd) * 3.0;
+    sky += stars(rd.xy / rd.z * 1.3, 0.10) * smoothstep(0.25, 0.7, up);
+    float4 sum = float4(0.0);
+    float t = max(0.0, (ro.y - 1.0) / max(0.02, -rd.y) * 0.75) * step(rd.y, 0.0);
+    t = min(t, 6.0) + 0.12 * hash2(xy + fract(T));
+    for (int i = 0; i < 44; i++) {
+        float3 q = ro + rd * t;
+        float d = field(q) * step(q.y, 1.1) * step(-2.4, q.y) * step(sum.a, 0.98);
+        float lit = clamp((d - field(q + 0.35 * sun)) / 0.5, 0.0, 1.0);
+        float3 col = mix(float3(1.0, 0.93, 0.90), float3(0.10, 0.07, 0.24), d) * (cool * 0.55 + warm * 2.3 * lit + 0.015);
+        col = mix(col, sky, 1.0 - exp(-0.0032 * t * t));
+        float a = d * 0.42;
+        sum += float4(col * a, a) * (1.0 - sum.a);
+        t += max(0.09, 0.045 * t);
+    }
+    float3 c = sky * (1.0 - sum.a) + sum.rgb;
+    c += warm * 0.10 * pow(sd, 5.0);
+    c *= 1.0 - 0.25 * smoothstep(0.8, 2.2, length(p));
+    return paint(c * 0.80, p);
+}

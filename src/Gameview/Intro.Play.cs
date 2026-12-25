@@ -6,7 +6,7 @@ using Gameview.Core;
 
 namespace Gameview;
 
-public enum Trial { Meet, Motion, Bow, Fire, Drive, Paint, Sticks }
+public enum Trial { Meet, Sticks, Motion, Paint, Bow, Fire, Drive, Fly }
 
 // Der spielbare Teil: Controller-Demo und Skins zum Anfassen.
 public sealed partial class Intro
@@ -36,7 +36,7 @@ public sealed partial class Intro
     /// <summary>Effekt für die adaptiven Trigger, passend zu dem, was gerade passiert.</summary>
     public TriggerMode Triggers => Chapter switch
     {
-        Chapter.Device => Trial switch { Trial.Bow => TriggerMode.Bow, Trial.Fire => TriggerMode.MachineGun, Trial.Drive => TriggerMode.Pedals, _ => TriggerMode.Click },
+        Chapter.Device => Trial switch { Trial.Bow => TriggerMode.Bow, Trial.Fire => TriggerMode.MachineGun, Trial.Drive or Trial.Fly => TriggerMode.Pedals, _ => TriggerMode.Click },
         Chapter.Skins => Grips[Chosen.Id].Effect,
         _ => TriggerMode.Off
     };
@@ -50,7 +50,7 @@ public sealed partial class Intro
     private void Play(double now, double dt)
     {
         _pose.Update(_feel?.Pose, dt);
-        World.Pose = Chapter == Chapter.Device && Trial <= Trial.Motion ? Stronger(_pose.Turn) : Quaternion.Identity;
+        World.Pose = Chapter == Chapter.Device && Trial is Trial.Meet or Trial.Motion ? Stronger(_pose.Turn) : Quaternion.Identity;
         if (_feel is { } f)
         {
             (_l, _r) = (f.L, f.R);
@@ -67,7 +67,8 @@ public sealed partial class Intro
         }
         World.Grip = Chapter is Chapter.Device or Chapter.Skins ? (_l, _r) : default;
         World.Aim = Chapter == Chapter.Skins || Chapter == Chapter.Device && Trial is Trial.Motion or Trial.Fire or Trial.Drive ? Pointer() : null;
-        World.Spark = !(Chapter == Chapter.Device && Trial >= Trial.Paint);
+        World.Middle = Chapter == Chapter.Device && Trial == Trial.Sticks ? -0.26 : 0;
+        World.Spark = !(Chapter == Chapter.Device && Trial == Trial.Paint);
         _glow = Math.Max(0, _glow - dt * 3);
         if (Chapter == Chapter.Device) PlayTrial(now, dt);
         else if (Chapter == Chapter.Skins) PlaySkin(now);
@@ -106,17 +107,23 @@ public sealed partial class Intro
     private void StartTrial(Trial trial)
     {
         // Was der Controller nicht kann, wird übersprungen
-        if (trial == Trial.Motion && _feel?.Pose is null) trial = Trial.Bow;
-        if (trial == Trial.Paint && _feel?.Touchpad != true) trial = Trial.Sticks;
-        if (trial > Trial.Meet && _feel is null || trial > Trial.Sticks) { LeaveDevice(); return; }
+        if (trial == Trial.Motion && _feel?.Pose is null) trial++;
+        if (trial == Trial.Paint && _feel?.Touchpad != true) trial++;
+        if (trial > Trial.Meet && _feel is null || trial > Trial.Fly) { LeaveDevice(); return; }
         _plan.Clear();
         _targets.Clear();
         _strokes.Clear();
         Array.Clear(_round);
         (_painted, _finger) = (0, null);
         World.Lines([]);
+        World.Rings([]);
+        _act = null;
+        (Funke.Shown, Funke.Coat) = (true, Funke.Warm);
+        if (trial != Trial.Meet) Score.Whoosh(1, 0.3);
+        (Score.Energy, Score.Wind, Score.Pulse) = (trial switch { Trial.Meet => 0.25, Trial.Sticks => 0.45, Trial.Motion => 0.5, Trial.Paint => 0.35, Trial.Bow => 0.3, Trial.Fire => 0.85, Trial.Drive => 0.7, _ => 1 }, 0, trial < Trial.Fire);
         (Trial, _trialAt, _count, _won, _topSpeed, _peak, _speed) = (trial, Now, 0, false, false, 0, 0);
         World.Speed = Score.Engine = 0;
+        (_shots, _shotAt) = (0, -10);
         _meter.Opacity = 0;
         _pose.Recenter();
         World.Targets([]);
@@ -128,16 +135,30 @@ public sealed partial class Intro
         switch (trial)
         {
             case Trial.Meet: ShowDevice(); return;
+            case Trial.Sticks:
+                World.Tint(Color.Parse("#0C5A8A"), Color.Parse("#040C1A"));
+                World.Morph(Shape.Void, 1.2, 0.4);
+                Score.Chord(-4, 3, 8, 15);
+                Title("Bring Funke auf Touren.", "Zieh mit beiden Sticks große Kreise. So siehst du auch, ob sie überall hinkommen.");
+                break;
             case Trial.Motion:
                 World.Tint(Color.Parse("#0E6A66"), Color.Parse("#04101E"));
+                World.Form(IntroFigure.Device(_glyphs()), 1.4, 0.5);
                 Score.Chord(0, 7, 14, 16);
                 foreach (var (i, p) in new[] { (-1.2, -0.62), (1.2, -0.05), (0.0, -0.84), (-1.15, 0.12), (1.25, -0.72) }.Index()) _targets.Add(new Target { X = p.Item1, Y = p.Item2, Phase = i });
-                Title("Jede Bewegung zählt.", "Neig und dreh den Controller und fang alle Lichter.");
+                Title("Jetzt lenkst du ihn.", "Neig und dreh den Controller. Hol mit Funke alle Lichter.");
+                break;
+            case Trial.Paint:
+                World.Tint(Color.Parse("#5A1E8C"), Color.Parse("#070518"));
+                World.Morph(Shape.Void, 1.2, 0.4);
+                Score.Chord(-2, 5, 10, 17);
+                Title("Malt zusammen.", "Streich mit dem Finger über das Touchfeld. Funke zieht die Farbe hinterher.");
                 break;
             case Trial.Bow:
                 World.Tint(Color.Parse("#7A3A12"), Color.Parse("#0A0818"));
                 World.Morph(Shape.Bow, 1.4, 0.6);
                 Score.Chord(-5, 2, 7, 14);
+                After(0.7, () => Say("Ich bin der Pfeil!", Mood.Focus));
                 Title("Spann den Bogen.", adaptive ? $"Zieh {right} langsam durch. Spürst du, wie die Sehne immer schwerer wird? Dann lass los." : $"Zieh {right} langsam durch und lass los.");
                 break;
             case Trial.Fire:
@@ -145,6 +166,7 @@ public sealed partial class Intro
                 World.Morph(Shape.Barrel, 1.4, 0.4);
                 Score.Chord(-3, 4, 9, 16);
                 foreach (var i in Enumerable.Range(0, 4)) _targets.Add(new Target { Phase = i * 1.7 });
+                After(0.7, () => Say("Feuer frei!", Mood.Focus));
                 Title("Jetzt mit Druck.", $"Ziel {(moves ? "durch Bewegen oder mit dem Stick" : "mit dem Stick")} und halte {right}. {(adaptive ? "Der Trigger rattert bei jedem Schuss." : "Du spürst jeden Schuss.")}");
                 break;
             case Trial.Drive:
@@ -152,19 +174,17 @@ public sealed partial class Intro
                 World.Morph(Shape.Road, 1.4, 0.4);
                 Score.Chord(-7, 0, 5, 12);
                 _meter.Opacity = 1;
+                After(0.7, () => Say("Wer zuerst da ist!", Mood.Happy));
                 Title("Gib Gas.", $"{right} beschleunigt, lenken kannst du {(moves ? "durch Neigen" : "mit dem Stick")}. Schaffst du 250?");
                 break;
-            case Trial.Paint:
-                World.Tint(Color.Parse("#5A1E8C"), Color.Parse("#070518"));
-                World.Morph(Shape.Void, 1.2, 0.4);
-                Score.Chord(-2, 5, 10, 17);
-                Title("Mal mit Licht.", "Streich mit dem Finger über das Touchfeld. Was du malst, leuchtet.");
-                break;
-            case Trial.Sticks:
-                World.Tint(Color.Parse("#0C5A8A"), Color.Parse("#040C1A"));
-                World.Morph(Shape.Void, 1.2, 0.4);
-                Score.Chord(-4, 3, 8, 15);
-                Title("Einmal rundherum.", "Zieh mit beiden Sticks große Kreise. So siehst du, ob sie überall hinkommen.");
+            case Trial.Fly:
+                World.Tint(Color.Parse("#B0502A"), Color.Parse("#1A1038"));
+                World.Morph(Shape.Sky, 1.6, 0.5);
+                Score.Play(IntroScore.Theme.Full);
+                Score.Brightness = 0.9;
+                (_x, _y, _vx, _vy, _way, _pass) = (0, 0, 0, 0, 0, 0);
+                After(0.8, () => Say("Halt dich fest!", Mood.Happy));
+                Title("Und jetzt: flieg.", $"Lenk {(moves ? "durch Neigen oder mit dem Stick" : "mit dem Stick")} durch die Ringe. {right} gibt Schub.");
                 break;
         }
     }
@@ -178,15 +198,18 @@ public sealed partial class Intro
         for (var i = 0; i < 5; i++) Score.Ring(i + 4, 0.14, i * 0.4 - 0.8);
         _view.Vibrate(0.8, 350);
         _glow = 1;
+        Say(Trial switch { Trial.Sticks => "Huiiii!", Trial.Paint => "Schön!", Trial.Bow => "Nochmal!", Trial.Drive => "Uff …", Trial.Fly => "Wir fliegen!", _ => "Ja!" }, Trial is Trial.Sticks or Trial.Drive ? Mood.Dizzy : Mood.Happy);
+        if (Trial != Trial.Drive) Funke.Spin();
         var next = Trial + 1;
         After(2.1, () => StartTrial(next));
     }
 
     private void LeaveDevice()
     {
-        World.Speed = Score.Engine = 0;
+        World.Speed = Score.Engine = Score.Wind = 0;
         World.Targets([]);
         World.Lines([]);
+        World.Rings([]);
         _meter.Opacity = 0;
         if (_solo) { _plan.Clear(); Close(600); } else Enter(Chapter.Games);
     }
@@ -230,10 +253,13 @@ public sealed partial class Intro
             case Trial.Bow:
                 Dots(3, _count);
                 Score.Charge = _won ? 0 : _r * 0.8;
+                if (_r > 0.5 && !_won && _shots == _count) Feel(Mood.Focus, 0.2);
                 if (_r > 0.15 && now >= _nearAt && !_won) { _nearAt = now + 0.07; _view.Vibrate(0.03 + 0.22 * _r * _r, 80); }
                 if (_won || age < 0.8 || !Released(0.7)) return;
                 World.Loose();
                 Score.Shot();
+                Score.Whoosh(1, 0.4, 0.3);
+                (_shots, _shotAt) = (_count + 1, now);
                 _view.Vibrate(0.9, 90);
                 After(0.2, () =>
                 {
@@ -242,6 +268,8 @@ public sealed partial class Intro
                     Score.Ring(_count + 5, 0.18, 0.8);
                     _view.Vibrate(0.6, 160);
                     _glow = 1;
+                    Funke.Squash(-0.9);
+                    Feel(Mood.Dizzy, 0.5);
                     if (++_count >= 3) Win("Volltreffer.");
                 });
                 return;
@@ -254,6 +282,7 @@ public sealed partial class Intro
                     _shotAt = now + 1 / 12.0; // im Takt des Triggers
                     var aim = Pointer() ?? (0, -0.26);
                     World.Tracer(aim.Item1, aim.Item2);
+                    Funke.Squash(0.12);
                     Score.Shot();
                     _view.Vibrate(0.55, 55);
                     _glow = 0.8;
@@ -275,6 +304,8 @@ public sealed partial class Intro
                 var (gas, brake) = _won ? (0, 1) : (_r, _l);
                 _speed = Math.Clamp(_speed + dt * (gas * 95 * (1.08 - _speed / 330) - brake * 190 - (gas < 0.05 ? 9 : 0)), 0, 320);
                 World.Speed = _speed / 36;
+                Score.Wind = Math.Clamp(_speed / 420, 0, 0.8);
+                Score.Energy = 0.5 + 0.5 * _speed / 320;
                 Score.Engine = _speed < 1 && gas < 0.05 ? 0 : 0.10 + 0.75 * _speed / 320 + 0.15 * gas;
                 _meter.Text = $"{_speed:0} km/h";
                 if (_speed > 5 && now >= _nearAt)
@@ -294,13 +325,9 @@ public sealed partial class Intro
                 return;
             }
 
-            case Trial.Paint:
-                PlayPaint(now, age);
-                return;
-
-            case Trial.Sticks:
-                PlaySticks(now, age);
-                return;
+            case Trial.Paint: PlayPaint(now, age); return;
+            case Trial.Sticks: PlaySticks(now, age); return;
+            case Trial.Fly: PlayFlight(now, dt, age); return;
         }
     }
 
@@ -381,6 +408,9 @@ public sealed partial class Intro
             lines.Add((tx, ty, tx + 0.001f, ty, 1.6f, hue));
         }
         World.Lines(lines);
+        // Je mehr geschafft ist, desto heller glüht die Mitte
+        World.Charge = _won ? 0.15 : 0.62 * Circled;
+        Score.Charge = _won ? 0 : 0.5 * Circled;
         if (fresh)
         {
             Score.Ring((int)(Circled * 14), 0.09, 0);
@@ -396,6 +426,148 @@ public sealed partial class Intro
         Dots(8, (int)(Circled * 8));
         if (_round.Count(x => x) >= Sectors * 2 - 4) Win("Rundum gesund.");
     }
+
+    // ---------- Flug ----------
+
+    private const int Gates = 12;
+    private double _x, _y, _vx, _vy, _way;
+    private int _pass, _shots;
+
+    private static (double X, double Y, double At) Gate(int i) => (1.05 * Math.Sin(i * 0.92 + 0.4), 0.46 * Math.Sin(i * 1.7 + 0.6), 9 + i * 5.2);
+    /// <summary>Wo der nächste Ring liegt, für die Tests.</summary>
+    internal (double X, double Y) NextGate => _pass < Gates ? (Gate(_pass).X - _x, Gate(_pass).Y - _y) : default;
+
+    /// <summary>Gleiten über den Wolken. Funke fliegt voraus, die Kamera hängt an einem Gummiband.</summary>
+    private void PlayFlight(double now, double dt, double age)
+    {
+        var f = _feel ?? new PadFeel();
+        var (sx, sy) = (Math.Clamp(f.LeftX + f.RightX + _pose.Aim.X, -1, 1), Math.Clamp(f.LeftY + f.RightY + _pose.Aim.Y, -1, 1));
+        if (_won) (sx, sy) = (0, -0.25);
+        var ease = Math.Min(1, dt * 6);
+        _vx += (sx * 1.9 - _vx) * ease; _vy += (sy * 1.35 - _vy) * ease;
+        _x = Math.Clamp(_x + _vx * dt, -1.6, 1.6); _y = Math.Clamp(_y + _vy * dt, -0.75, 0.75);
+        var boost = _won ? 1 : _r;
+        _speed += ((age < 0.8 ? 2 : 4.2 + 5.2 * boost) - _speed) * Math.Min(1, dt * 2.5);
+        _way += _speed * dt;
+        World.Speed = _speed;
+        World.Flight = (_vx * 0.42, -_vy * 0.35, -_y * 0.55);
+        Score.Wind = 0.25 + 0.6 * boost;
+        if (now >= _nearAt) { _nearAt = now + 0.1; _view.Vibrate(0.03 + 0.16 * boost, 110); }
+
+        // Bild: erst zur Kamera rücken, dann mit ihr in die Kurve legen
+        double camX = _x * 0.8, camY = _y * 0.8, bank = _vx * 0.42 * 0.45;
+        (double X, double Y, double Scale) View(double x, double y, double ahead)
+        {
+            var scale = 1.7 / (ahead + 1.6);
+            var (px, py) = ((x - camX) * scale, (y - camY) * scale);
+            return (px * Math.Cos(bank) + py * Math.Sin(bank), -px * Math.Sin(bank) + py * Math.Cos(bank) - 0.12, scale);
+        }
+        var me = View(_x, _y, 0);
+        _seat = (me.X, me.Y);
+
+        var rings = new List<(float, float, float, float, float, float)>();
+        for (var i = Gates - 1; i >= 0; i--)
+        {
+            var gate = Gate(i);
+            var ahead = gate.At - _way;
+            if (i == _pass && ahead <= 0)
+            {
+                _pass++;
+                var (dx, dy) = (gate.X - _x, gate.Y - _y);
+                var at = View(gate.X, gate.Y, 0);
+                Score.Whoosh(Math.Clamp(at.X, -1, 1), 0.45, 0.4);
+                if (dx * dx + dy * dy < 0.46 * 0.46)
+                {
+                    _count++;
+                    World.Ripple(at.X, at.Y);
+                    Score.Ring(_count + 3, 0.2, at.X * 0.6);
+                    _view.Vibrate(0.75, 110);
+                    _glow = 1;
+                    Funke.Squash(-0.5);
+                    Feel(Mood.Happy, 0.7);
+                    if (_count % 4 == 0) { Funke.Spin(); Say(_count switch { 4 => "Juhuu!", 8 => "Schneller!", _ => "Alle!" }, Mood.Happy, 1.1); }
+                }
+                else Feel(Mood.Wow, 0.6);
+            }
+            if (ahead is < -1.2 or > 34) continue;
+            var v = View(gate.X, gate.Y, ahead);
+            var power = Math.Clamp((34 - ahead) / 14, 0, 1) * (ahead < 0 ? Math.Max(0, 1 + ahead / 1.2) : 1);
+            rings.Add(((float)v.X, (float)v.Y, (float)(0.42 * v.Scale), (float)power, i == _pass ? 48 : 190, (float)(now * 1.4 + i)));
+        }
+        World.Rings(rings);
+        Dots(Gates, _count);
+        if (_pass < Gates || _won) return;
+        Win(_count == Gates ? "Zwölf von zwölf. Wahnsinn." : _count >= 6 ? "Du fliegst wie ein Profi." : "Und schon kannst du fliegen.");
+        After(1.5, () => { World.Flash(); Score.Impact(); });
+    }
+
+    /// <summary>Funkes Platz im Flug.</summary>
+    private (double X, double Y) _seat;
+
+    // ---------- Funke spielt mit ----------
+
+    private void PlayRole(double now)
+    {
+        var aim = Pointer() ?? (0, -0.26);
+        switch (Trial)
+        {
+            case Trial.Sticks when _feel is { } f:
+            {
+                // Er hängt am Stick, der weiter ausschlägt
+                double l = f.LeftX * f.LeftX + f.LeftY * f.LeftY, r = f.RightX * f.RightX + f.RightY * f.RightY;
+                if (_won || Math.Max(l, r) < 0.05) { Funke.Goal = (0, -0.26); Funke.Size = 1.2; return; }
+                var left = l >= r - 0.1 && (l > r + 0.1 || Math.Sin(now * 1.1) > 0);
+                var (x, y) = left ? (f.LeftX, f.LeftY) : (f.RightX, f.RightY);
+                var length = Math.Max(1, Math.Sqrt(Math.Max(l, r)));
+                Funke.Goal = ((left ? -0.72 : 0.72) + 0.4 * x / length, -0.26 + 0.4 * y / length);
+                Funke.Mood = Circled > 0.6 ? Mood.Wow : Mood.Happy;
+                return;
+            }
+            case Trial.Motion:
+                Funke.Goal = aim;
+                Funke.Mood = _count > 2 ? Mood.Happy : Mood.Calm;
+                return;
+            case Trial.Paint:
+                if (_finger is not { } at) { Funke.Goal = (0.9 * Math.Sin(now * 0.7), -0.72); Funke.Look = (0, -0.2); return; }
+                (Funke.Tight, Funke.Goal, Funke.Mood) = (true, at, Mood.Happy);
+                Funke.Coat = SKColor(now * 70 % 360);
+                return;
+            case Trial.Bow:
+            {
+                // Sitzt auf der Pfeilspitze, fliegt mit und kommt für den nächsten Schuss zurück
+                var since = now - _shotAt;
+                var tip = (-0.64 - 0.78 * _r + 0.98, -0.22);
+                Funke.Look = (1.28, -0.22);
+                if (_shots > 0 && since < 0.75) { Funke.Tight = since < 0.4; Funke.Goal = (1.22, -0.22); return; }
+                (Funke.Tight, Funke.Goal) = (since > 1.1 && _trialAt < now - 1, tip);
+                Funke.Mood = _r > 0.2 ? Mood.Focus : Mood.Calm;
+                return;
+            }
+            case Trial.Fire:
+                Funke.Goal = aim;
+                Funke.Mood = _r > 0.3 ? Mood.Focus : Mood.Calm;
+                return;
+            case Trial.Drive:
+            {
+                var fast = _speed / 320;
+                // Beim Bremsen klebt er an der Scheibe
+                if (_topSpeed && _speed > 2 && _l > 0.3) { Funke.Goal = (0, -0.18); Funke.Size = 3.4; Funke.Mood = Mood.Dizzy; return; }
+                Funke.Goal = (aim.Item1 / Reach * 0.55 + 0.02 * fast * Math.Sin(now * 31), -0.02 - 0.10 * fast);
+                Funke.Size = _won ? 1.6 : 1.15 - 0.3 * fast;
+                Funke.Wind = (0, 1.6 * fast);
+                Funke.Mood = fast > 0.62 ? Mood.Wow : fast > 0.1 ? Mood.Happy : Mood.Calm;
+                return;
+            }
+            case Trial.Fly:
+                Funke.Goal = _seat;
+                Funke.Size = 1.25;
+                Funke.Wind = (_vx * 0.5, 0.5 + 1.2 * _r);
+                Funke.Mood = _r > 0.6 ? Mood.Wow : Mood.Happy;
+                return;
+        }
+    }
+
+    private static SkiaSharp.SKColor SKColor(double hue) => SkiaSharp.SKColor.FromHsv((float)hue, 72, 100);
 
     private void Caught(Target t, int note)
     {

@@ -1,0 +1,21 @@
+// Dunkelheit mit einem Funken. P.w: Aufladung, unter null ganz ohne. P.y: Höhe der Mitte
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y;
+    p.y -= P.y;
+    float on = step(0.0, P.w), c = max(P.w, 0.0), r = length(p), a = atan(p.y, p.x);
+    float swirl = a + 2.2 * log(r + 0.05) * (0.5 + c) + T * (0.12 + 1.6 * c * c);
+    float2 q = float2(cos(swirl), sin(swirl)) * r;
+    float dust = fbm2(q * 2.3 + 4.0) * fbm2(q * 5.1 - 2.0 + T * 0.03);
+    float3 col = mix(B, A, dust * 1.6) * dust * (0.30 - 0.12 * on + 0.5 * c) * smoothstep(2.2, 0.2, r);
+    float3 warm = float3(1.0, 0.56, 0.22) * on;
+    float beat = 0.75 + 0.25 * sin(T * (2.6 + 16.0 * c));
+    col += warm * dust * (0.02 + 1.3 * c * c) / (r * r * 5.0 + 0.10) * 0.35;
+    col += warm * (0.0007 + 0.010 * c * c) * beat / (r * r + 0.0022);
+    col += on * float3(1.0, 0.9, 0.75) * (0.00006 + 0.0022 * c * c) / (r * r * r + 0.0006);
+    // Strahlen und waagerechter Lichtreflex wie in einer Filmkamera
+    float ray = pow(around(a + T * 0.15, 34.0, T * 0.6) * (0.4 + 0.9 * around(a - T * 0.08, 11.0, 7.0 + T * 0.3)), 3.0) * exp(-r * (4.2 - 2.6 * c));
+    col += warm * ray * c * c * 7.0;
+    col += on * mix(float3(0.3, 0.45, 1.0), warm, 0.35) * c * c * 0.05 / (abs(p.y) * 14.0 + 0.05) * exp(-abs(p.x) * 1.3);
+    col += stars(p + 0.02 * T * 0.1, 0.10) * (0.25 - 0.2 * c) * smoothstep(0.2, 1.0, r);
+    return paint(col, p);
+}

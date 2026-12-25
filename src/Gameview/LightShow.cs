@@ -38,7 +38,7 @@ public abstract class LightShow : Panel
         _clock = clock ?? (() => watch.Elapsed.TotalSeconds);
         _step = 1 / fps * 0.9;
         View = view;
-        World = new IntroWorld(_clock);
+        World = new IntroWorld(_clock) { Pace = 1 / fps };
         _stage = new Stage(World);
         TextElement.SetFontFamily(this, FontFamily.Default);
         Background = Brushes.Black;

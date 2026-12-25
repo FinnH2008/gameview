@@ -1,0 +1,54 @@
+// Energiekugel über dunklem Glasboden. P: Weg, rechts, links. Q.w: Entladung
+float3 beams(float3 rd) {
+    float s = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float k = float(i);
+        float x = rd.x / (rd.z + 0.6) + 0.5 * sin(k * 2.4 + T * 0.13) + rd.y * (0.5 - 0.33 * k);
+        s += exp(-x * x * (30.0 + 22.0 * k)) * (0.5 + 0.5 * noise2(float2(k * 9.0 + T * 0.25, rd.y * 3.0 + k)));
+    }
+    return A * s * smoothstep(-0.5, 0.7, rd.y) * 0.9;
+}
+float3 ball(float3 ro, float3 rd, float radius, inout float hit) {
+    float b = dot(ro, rd), c = dot(ro, ro) - radius * radius, h = b * b - c;
+    float near = length(ro + rd * max(0.0, -b)) - radius;
+    float3 glow = A * (0.16 + 0.35 * P.y + 1.4 * Q.w) / (max(near, 0.0) * 3.0 + 0.10) * step(0.0, -b);
+    hit = 0.0;
+    if (h < 0.0) return glow * 0.55;
+    hit = 1.0;
+    float3 n = (ro + rd * (-b - sqrt(h))) / radius;
+    float f = pow(1.0 - clamp(-dot(n, rd), 0.0, 1.0), 2.4);
+    float3 q = n; q.xz = rot(T * 0.22 + P.x * 0.2) * q.xz;
+    float w = noise3(q * 3.0 + T * 0.25);
+    float cells = noise3(q * 6.0 + w * 3.0 - T * 0.4);
+    float veins = pow(1.0 - abs(2.0 * cells - 1.0), 7.0 - 3.5 * P.y);
+    float bands = pow(0.5 + 0.5 * sin(q.y * 34.0 + w * 5.0 - T * 2.0), 10.0);
+    float3 bright = mix(A * 2.0, float3(0.55, 1.0, 0.45), 0.35);
+    float3 col = A * (0.10 + 0.22 * w) + bright * veins * (1.0 + 1.8 * P.y) + A * bands * 0.8;
+    col += bright * f * (1.5 + 1.2 * P.y) + float3(1.0) * pow(clamp(dot(reflect(rd, n), normalize(float3(-0.4, 0.8, -0.5))), 0.0, 1.0), 40.0) * 0.8;
+    return col * (1.0 + 3.0 * Q.w);
+}
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y; p.y = -p.y;
+    float3 ro = float3(V.x * 0.7, 0.32 + V.y * 0.2, -3.2);
+    float3 rd = normalize(float3(p - float2(V.x * 0.35, 0.05), 1.75));
+    float radius = 0.78 * (1.0 - 0.22 * P.y + 0.02 * P.y * sin(T * 47.0) + 0.5 * Q.w);
+    float3 mid = float3(0.0, 0.62, 0.0);
+    float hit;
+    float3 col = B * (0.4 + 0.6 * rd.y) + beams(rd);
+    float3 b = ball(ro - mid, rd, radius, hit);
+    col = mix(col, float3(0.0), hit) + b;
+    if (rd.y < 0.0 && hit < 0.5) {
+        float t = (ro.y + 0.62) / -rd.y;
+        float3 g = ro + rd * t;
+        float rip = sin(length(g.xz) * 9.0 - T * 3.0) * exp(-length(g.xz) * 0.8);
+        float3 n = normalize(float3(rip * 0.05 + 0.02 * (noise2(g.xz * 9.0) - 0.5), 1.0, 0.02 * (noise2(g.zx * 9.0 + 7.0) - 0.5)));
+        float3 rr = reflect(rd, n);
+        float h2;
+        float3 mir = ball(g - mid, rr, radius, h2) + beams(rr) * 0.6;
+        float2 e = abs(fract(g.xz * 1.1) - 0.5);
+        float line = smoothstep(0.47, 0.5, max(e.x, e.y)) * exp(-t * 0.22);
+        float pulse = exp(-pow(fract(length(g.xz) * 0.22 - T * 0.22) - 0.5, 2.0) * 60.0);
+        col = b + mir * 0.42 * exp(-t * 0.05) + A * line * (0.10 + 0.9 * pulse) + B * 0.3;
+    }
+    return paint(col * 1.05, p);
+}

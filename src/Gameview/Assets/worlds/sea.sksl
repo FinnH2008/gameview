@@ -1,0 +1,59 @@
+// Nächtliches Meer. P.y macht Seegang, der Zeiger ist ein Licht unter Wasser
+float wave(float2 p, int steps) {
+    float w = 1.0, f = 1.05, sum = 0.0, norm = 0.0, a = 0.4, t = T * 0.85 + P.x * 0.2;
+    for (int i = 0; i < 12; i++) {
+        if (i < steps) {
+            float2 d = float2(sin(a), cos(a));
+            float x = dot(d, p) * f + t * (0.8 + 0.16 * f);
+            float y = exp(sin(x) - 1.0);
+            p -= d * y * cos(x) * w * 0.18;
+            sum += y * w; norm += w;
+            w *= 0.80; f *= 1.24; a += 1.93;
+        }
+    }
+    return sum / norm;
+}
+float3 heaven(float3 rd) {
+    float up = clamp(rd.y, 0.0, 1.0);
+    float3 c = mix(A * 1.1 + float3(0.01, 0.05, 0.08), B * 0.5, pow(up, 0.36));
+    float band = fbm2(float2(rd.x / (up + 0.25) * 1.3 + T * 0.02, up * 2.5));
+    float curtain = pow(0.5 + 0.5 * sin(rd.x * 9.0 + band * 7.0 + T * 0.25), 3.0) * smoothstep(0.03, 0.2, up) * smoothstep(0.75, 0.2, up);
+    c += mix(float3(0.10, 0.75, 1.0), float3(0.45, 0.35, 1.0), band) * curtain * 0.5;
+    float3 moon = normalize(float3(0.30, 0.20, 1.0));
+    float m = clamp(dot(rd, moon), 0.0, 1.0);
+    c += float3(0.85, 0.93, 1.0) * (smoothstep(0.9990, 0.9994, m) * 1.8 + 0.30 * pow(m, 180.0) + 0.12 * pow(m, 14.0));
+    return c + stars(rd.xy / max(rd.z, 0.2) * 1.4, 0.14) * smoothstep(0.10, 0.45, up);
+}
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y; p.y = -p.y;
+    float2 s = rot(V.x * 0.05) * p;
+    float3 rd = normalize(float3(s.x + V.x * 0.15, s.y - 0.10, 1.5));
+    float3 ro = float3(0.0, 1.25, T * 0.35);
+    float3 col = heaven(float3(rd.x, abs(rd.y), rd.z));
+    float amp = 0.62 + 0.55 * P.y;
+    if (rd.y < -0.004) {
+        float t = ro.y / -rd.y, top = max(0.0, (ro.y - amp) / -rd.y);
+        float x = top;
+        for (int i = 0; i < 16; i++) {
+            float3 q = ro + rd * x;
+            float h = (wave(q.xz, 5) - 0.55) * amp;
+            x += max(0.0, (q.y - h)) * 0.75;
+        }
+        x = min(x, t * 1.6);
+        float3 q = ro + rd * x;
+        float e = 0.012 + 0.004 * x;
+        float h0 = wave(q.xz, 12), hx = wave(q.xz + float2(e, 0.0), 12), hz = wave(q.xz + float2(0.0, e), 12);
+        float flat_ = 1.0 / (1.0 + x * 0.035);
+        float3 n = normalize(float3((h0 - hx) * amp * flat_, e, (h0 - hz) * amp * flat_));
+        float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 5.0);
+        float3 rr = reflect(rd, n); rr.y = abs(rr.y);
+        float3 deep = A * 0.05 + float3(0.0, 0.008, 0.022) + float3(0.0, 0.16, 0.26) * pow(h0, 3.0) * 0.75 * flat_;
+        col = mix(deep, heaven(rr), clamp(fr, 0.0, 1.0));
+        float2 a = q.xz - float2(Q.x * 3.2 + 0.0, ro.z + 3.2 - Q.y * 2.6);
+        col += float3(0.10, 0.75, 1.0) * Q.z * exp(-dot(a, a) * 0.55) * (0.25 + 1.6 * h0) * (0.7 + P.y);
+        float foam = smoothstep(0.72, 0.95, h0 + 0.06 * noise2(q.xz * 9.0)) * exp(-x * 0.10);
+        col += float3(0.7, 0.9, 1.0) * foam * (0.35 + 0.7 * P.y);
+        col = mix(col, heaven(float3(rd.x, 0.02, rd.z)), 1.0 - exp(-max(0.0, x - 6.0) * 0.022));
+    }
+    return paint(col, p);
+}

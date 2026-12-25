@@ -345,6 +345,12 @@ public sealed partial class MainView
             _tab = 0;
             if (Skin == intro.Chosen) BuildAll(); else SetSkin(intro.Chosen);
             Curtain(false);
+            if (start != Chapter.Spark) return;
+            // Funke kommt mit und wird zum Licht der Auswahl
+            var funke = new FunkeArrival(() => Nav.Current is { } item && item.TranslatePoint(default, _surface) is { } at ? new Rect(at, item.Bounds.Size) : null, intro.World.Funke.Coat, clock);
+            funke.Landed += () => { Glow.Press(); Sound(Sfx.Open); };
+            funke.Gone += () => _surface.Children.Remove(funke);
+            _surface.Children.Add(funke);
         };
         intro.Peek += skin =>
         {

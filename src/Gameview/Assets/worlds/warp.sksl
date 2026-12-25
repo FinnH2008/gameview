@@ -1,0 +1,22 @@
+// Sprung durch ein Wurmloch. V.z: Zeit seit dem Absprung
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y;
+    float age = V.z, k = smoothstep(0.0, 1.9, age);
+    float r = length(p), a = atan(p.y, p.x) + 0.8 * k / (r + 0.35) + T * 0.2;
+    float z = 0.55 / (r + 0.03);
+    float go = T * 0.8 + 7.0 * k * k * age;
+    float3 col = float3(0.0);
+    for (int i = 0; i < 3; i++) {
+        float s = float(i), off = 0.035 * s * k;
+        float n = around(a, 46.0 + 30.0 * s, (z + off) * 0.9 + go + s * 11.0);
+        float m = around(a, 190.0, (z + off) * 0.35 + go * 1.7 + s * 5.0);
+        float3 c = i == 0 ? float3(0.35, 0.55, 1.0) : i == 1 ? float3(0.80, 0.40, 1.0) : float3(0.40, 0.95, 1.0);
+        col += c * (pow(n, 5.0) * 0.55 + pow(m, 11.0) * (0.8 + 3.2 * k));
+    }
+    float cloud = (0.6 * around(a, 9.0, z * 0.7 + go * 0.5) + 0.4 * around(a, 21.0, z * 1.5 + go * 0.8));
+    col = col * (0.25 + 0.9 * k) * smoothstep(0.02, 0.35, r) + A * cloud * cloud * 0.9;
+    float hole = 0.10 + 0.55 * pow(k, 5.0);
+    col += float3(0.75, 0.88, 1.0) * (hole * hole * 0.9) / (r * r + 0.012) * k;
+    col += float3(0.6, 0.75, 1.0) * k * 0.12 / (abs(r - 0.30 - 0.9 * k * k) * 9.0 + 0.12);
+    return paint(col, p);
+}
