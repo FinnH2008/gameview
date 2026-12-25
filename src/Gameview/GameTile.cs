@@ -135,36 +135,8 @@ public sealed class GameTile : NavItem
         Look = OnLook;
     }
 
-    private CancellationTokenSource? _pulse;
-
-    /// <summary>Atmender Rahmen im Switch-Stil.</summary>
-    private void Pulse(bool on)
-    {
-        _pulse?.Cancel();
-        _pulse = null;
-        if (!on) return;
-        _pulse = new CancellationTokenSource();
-        var light = Color.FromRgb((byte)((_skin.Ring.R + 255 * 2) / 3), (byte)((_skin.Ring.G + 255) / 2), 255);
-        _ = new Animation
-        {
-            Duration = TimeSpan.FromMilliseconds(850), IterationCount = IterationCount.Infinite, PlaybackDirection = PlaybackDirection.Alternate,
-            Children =
-            {
-                new KeyFrame { Cue = new Cue(0), Setters = { new Avalonia.Styling.Setter(BorderBrushProperty, Ui.Brush(_skin.Ring)) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Avalonia.Styling.Setter(BorderBrushProperty, Ui.Brush(light)) } }
-            }
-        }.RunAsync(this, _pulse.Token);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        Pulse(false);
-        base.OnDetachedFromVisualTree(e);
-    }
-
     private void OnLook(bool on)
     {
-        if (_skin.Layout == HomeLayout.Center) Pulse(on);
         BorderBrush = on ? Ui.Brush(_skin.Ring) : Brushes.Transparent;
         ZIndex = on ? 1 : 0;
         if (_grow) RenderTransform = Ui.Scale(on ? 1.06 : 1);

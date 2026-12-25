@@ -1,7 +1,5 @@
-using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -22,7 +20,6 @@ public sealed class Backdrop : Panel
     {
         _skin = skin;
         Background = Vertical((skin.BgTop, 0), (skin.BgBottom, 1));
-        if (skin.Waves) Children.Add(Waves());
         // PS4- und Switch-Stil bleiben bewusst ruhig
         if (skin.Layout is HomeLayout.Rows or HomeLayout.Dashboard or HomeLayout.Spotlight)
         {
@@ -34,6 +31,7 @@ public sealed class Backdrop : Panel
                 ? new Panel { Background = Vertical((Fade(skin.BgBottom, 0.60), 0), (Fade(skin.BgBottom, 0.15), 0.25), (Fade(skin.BgBottom, 0.88), 0.8), (skin.BgBottom, 1)) }
                 : new Panel { Background = Vertical((Fade(skin.BgBottom, 0.35), 0), (Fade(skin.BgBottom, 0.75), 0.35), (skin.BgBottom, 0.62)) });
         }
+        Children.Add(new Ambient(skin));
         // Beim schnellen Durchblättern nicht jedes Bild laden
         _delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(170) };
         _delay.Tick += (_, _) => { _delay.Stop(); Update(); };
@@ -98,20 +96,5 @@ public sealed class Backdrop : Panel
             Dispatcher.UIThread.Post(() => layer.Opacity = 1, DispatcherPriority.Background);
         }
         DispatcherTimer.RunOnce(() => _art.Children.RemoveAll(old), TimeSpan.FromMilliseconds(layer is null ? 0 : 400));
-    }
-
-    private static Control Waves()
-    {
-        var canvas = new Canvas { Width = 1920, Height = 1080 };
-        for (var i = 0; i < 4; i++)
-        {
-            var y = 700 + i * 55;
-            canvas.Children.Add(new Path
-            {
-                Data = Geometry.Parse(FormattableString.Invariant($"M0 {y} C480 {y - 190 + i * 35} 760 {y + 150} 1180 {y + 20} S1700 {y - 170 + i * 20} 1920 {y - 60} V1080 H0 Z")),
-                Fill = Ui.Brush(Colors.White, 0.035), Stroke = Ui.Brush(Colors.White, 0.13), StrokeThickness = 1.5
-            });
-        }
-        return new Viewbox { Stretch = Stretch.Fill, Child = canvas };
     }
 }

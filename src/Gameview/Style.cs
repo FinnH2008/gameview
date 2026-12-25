@@ -1,0 +1,207 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Transformation;
+using Avalonia.Threading;
+
+namespace Gameview;
+
+/// <summary>Wie sich Dialoge, Menüzeilen, Meldungen und Übergänge in jedem Skin anfühlen.</summary>
+public static class Style
+{
+    private static Color C(string s) => Color.Parse(s);
+
+    /// <summary>Der Rahmen eines Dialogs samt Titel. Jeder Skin hat eine eigene Form und einen eigenen Platz.</summary>
+    public static Control Dialog(Skin skin, string title, string text, double width, Control[] children)
+    {
+        var column = Ui.Column(skin.Id is "ps4" or "switch" ? 0 : skin.Id == "ps5" ? 10 : 8);
+        var centered = skin.Id is "switch";
+        if (title.Length > 0)
+        {
+            var t = Ui.Text(title, skin.Id == "ps4" ? 40 : 36, skin.Text, skin.TitleWeight);
+            t.TextWrapping = TextWrapping.Wrap;
+            if (centered) (t.HorizontalAlignment, t.TextAlignment) = (HorizontalAlignment.Center, TextAlignment.Center);
+            t.Margin = new Thickness(0, 0, 0, 6);
+            column.Children.Add(t);
+        }
+        if (text.Length > 0)
+        {
+            var t = Ui.Text(text, 23, skin.Muted);
+            t.TextWrapping = TextWrapping.Wrap;
+            if (centered) (t.HorizontalAlignment, t.TextAlignment) = (HorizontalAlignment.Center, TextAlignment.Center);
+            t.Margin = new Thickness(0, 0, 0, 14);
+            column.Children.Add(t);
+        }
+        column.Children.AddRange(children);
+
+        var panel = new Border { Width = width, Padding = new Thickness(40, 34), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        switch (skin.Id)
+        {
+            case "xbox":
+                panel.Child = column;
+                panel.Background = Vertical(C("#FF242B26"), C("#FF191E1B"));
+                panel.CornerRadius = new CornerRadius(6);
+                panel.BorderBrush = Ui.Brush(skin.Accent);
+                panel.BorderThickness = new Thickness(0, 7, 0, 0);
+                panel.BoxShadow = BoxShadows.Parse("0 30 90 0 #B0000000");
+                return panel;
+            case "ps5":
+                // Schwebende Glaskarte rechts
+                panel.Child = column;
+                panel.Background = Vertical(C("#F0262C3D"), C("#F0161A27"));
+                panel.CornerRadius = new CornerRadius(30);
+                panel.BorderBrush = Ui.Brush(Colors.White, 0.14);
+                panel.BorderThickness = new Thickness(1.5);
+                panel.BoxShadow = BoxShadows.Parse("-20 30 120 0 #C0000000");
+                panel.HorizontalAlignment = HorizontalAlignment.Right;
+                panel.Margin = new Thickness(0, 0, 90, 0);
+                return panel;
+            case "ps4":
+                // Band über die ganze Breite
+                column.Width = width - 80;
+                column.HorizontalAlignment = HorizontalAlignment.Center;
+                return new Border
+                {
+                    Child = column, Padding = new Thickness(0, 34), VerticalAlignment = VerticalAlignment.Center,
+                    Background = Vertical(C("#F40E458F"), C("#F4072A63")), BorderBrush = Ui.Brush(Colors.White, 0.55), BorderThickness = new Thickness(0, 2),
+                    BoxShadow = BoxShadows.Parse("0 0 90 0 #90000000")
+                };
+            case "switch":
+                panel.Child = column;
+                panel.Background = Ui.Brush(C("#FCFCFC"));
+                panel.CornerRadius = new CornerRadius(10);
+                panel.BoxShadow = BoxShadows.Parse("0 18 70 0 #60000000");
+                return panel;
+            default:
+                panel.Child = column;
+                panel.Background = Vertical(C("#FF22443B"), C("#FF152C27"));
+                panel.CornerRadius = new CornerRadius(20);
+                panel.BorderBrush = Ui.Brush(skin.Accent);
+                panel.BorderThickness = new Thickness(8, 0, 0, 0);
+                panel.BoxShadow = BoxShadows.Parse("0 30 90 0 #B0000000");
+                return panel;
+        }
+    }
+
+    private static LinearGradientBrush Vertical(Color top, Color bottom) => new()
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(top, 0), new GradientStop(bottom, 1) }
+    };
+
+    /// <summary>Eine Zeile in einem Menü.</summary>
+    public static void Option(Skin skin, NavItem item, string label, string? icon, bool on)
+    {
+        var fg = skin.Text;
+        item.Padding = new Thickness(22, 13);
+        item.BorderBrush = Brushes.Transparent;
+        item.Background = Brushes.Transparent;
+        item.BoxShadow = default;
+        switch (skin.Id)
+        {
+            case "xbox":
+                item.CornerRadius = new CornerRadius(4);
+                item.Background = on ? Ui.Brush(skin.Accent) : Ui.Brush(Colors.White, 0.06);
+                if (on) (fg, item.BorderBrush) = (skin.OnAccent, Ui.Brush(skin.Ring));
+                break;
+            case "ps5":
+                item.CornerRadius = new CornerRadius(30);
+                item.Padding = new Thickness(28, 13);
+                item.Background = on ? Ui.Brush(skin.Accent) : Ui.Brush(Colors.White, 0.07);
+                if (on) (fg, item.BorderBrush) = (skin.OnAccent, Ui.Brush(skin.Ring));
+                break;
+            case "ps4":
+                item.CornerRadius = new CornerRadius(0);
+                item.Padding = new Thickness(22, 14);
+                item.Background = on ? Ui.Brush(C("#1E88E5"), 0.55) : Brushes.Transparent;
+                if (on) item.BorderBrush = Ui.Brush(skin.Ring);
+                else item.BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 1.5, Color = Color.FromArgb(60, 255, 255, 255) });
+                break;
+            case "switch":
+                item.CornerRadius = new CornerRadius(4);
+                item.Background = on ? Brushes.White : Brushes.Transparent;
+                if (on) (fg, item.BorderBrush) = (skin.Accent, Ui.Brush(skin.Ring));
+                else item.BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 1.5, Color = C("#FFD2D2D2") });
+                break;
+            default:
+                item.CornerRadius = new CornerRadius(12);
+                item.Background = on ? Ui.Brush(skin.Accent) : Ui.Brush(skin.Muted, 0.12);
+                if (on) (fg, item.BorderBrush) = (skin.OnAccent, Ui.Brush(skin.Ring));
+                break;
+        }
+        var text = Ui.Text(label, 24, fg, FontWeight.Medium);
+        var row = icon is null ? (Control)text : Ui.Row(16, Ui.Icon(icon, 24, fg), text);
+        if (skin.Id == "switch") row.HorizontalAlignment = HorizontalAlignment.Center;
+        item.Child = row;
+    }
+
+    /// <summary>Kurze Meldung. Liefert auch, wo sie erscheint.</summary>
+    public static (Control Toast, HorizontalAlignment X, VerticalAlignment Y, Thickness Margin) Toast(Skin skin, string message)
+    {
+        var fg = skin.Id == "switch" ? skin.Text : Colors.White;
+        var label = Ui.Text(message, 22, fg, FontWeight.Medium, 900);
+        label.TextWrapping = TextWrapping.Wrap;
+        Control dot(Color c, string icon) => new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Background = Ui.Brush(c), Child = Ui.Icon(icon, 22, c == Colors.White ? Colors.Black : Colors.White) };
+        var box = new Border { BoxShadow = BoxShadows.Parse("0 10 40 0 #80000000"), Padding = new Thickness(18, 14, 28, 14) };
+        box.HorizontalAlignment = HorizontalAlignment.Center;
+        switch (skin.Id)
+        {
+            case "xbox":
+                (box.Background, box.CornerRadius, box.Child) = (Ui.Brush(C("#F5202622")), new CornerRadius(40), Ui.Row(18, dot(skin.Accent, "check"), label));
+                return (box, HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 100));
+            case "ps5":
+                (box.Background, box.CornerRadius, box.Child) = (Ui.Brush(C("#F0222838")), new CornerRadius(18), Ui.Row(18, dot(Colors.White, "info"), label));
+                (box.BorderBrush, box.BorderThickness, box.HorizontalAlignment) = (Ui.Brush(Colors.White, 0.14), new Thickness(1.5), HorizontalAlignment.Right);
+                return (box, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 110, 60, 0));
+            case "ps4":
+                (box.Background, box.CornerRadius, box.Child) = (Ui.Brush(C("#F50E4A9C")), new CornerRadius(2), Ui.Row(18, dot(C("#1E88E5"), "info"), label));
+                (box.BorderBrush, box.BorderThickness, box.HorizontalAlignment) = (Ui.Brush(Colors.White, 0.5), new Thickness(0, 0, 0, 2), HorizontalAlignment.Left);
+                return (box, HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(60, 40, 0, 0));
+            case "switch":
+                (box.Background, box.CornerRadius, box.Child) = (Ui.Brush(Colors.White), new CornerRadius(30), Ui.Row(18, dot(C("#D7263D"), "info"), label));
+                box.HorizontalAlignment = HorizontalAlignment.Left;
+                return (box, HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(60, 0, 0, 100));
+            default:
+                (box.Background, box.CornerRadius, box.Child) = (Ui.Brush(C("#F5173029")), new CornerRadius(14), Ui.Row(18, dot(C("#B9761E"), "star"), label));
+                (box.BorderBrush, box.BorderThickness, box.HorizontalAlignment) = (Ui.Brush(skin.Accent), new Thickness(6, 0, 0, 0), HorizontalAlignment.Right);
+                return (box, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 60, 100));
+        }
+    }
+
+    public enum Entry { Page, Dialog, Toast }
+
+    /// <summary>Womit etwas erscheint: Xbox steigt auf, PS5 schwebt heran, PS4 gleitet seitlich, Switch hüpft, Gameview rollt auf.</summary>
+    public static void Enter(Skin skin, Control c, Entry kind)
+    {
+        var (from, ms, ease) = (skin.Id, kind) switch
+        {
+            ("ps5", Entry.Dialog) => ("translate(90px,0px) scale(0.98)", 340, (Easing)new QuinticEaseOut()),
+            ("ps5", Entry.Toast) => ("translate(80px,0px) scale(1)", 340, new QuinticEaseOut()),
+            ("ps5", _) => ("translate(0px,0px) scale(0.955)", 380, new QuinticEaseOut()),
+            ("ps4", Entry.Dialog) => ("translate(0px,0px) scale(1,0.05)", 230, new CubicEaseOut()),
+            ("ps4", Entry.Toast) => ("translate(-80px,0px) scale(1)", 260, new CubicEaseOut()),
+            ("ps4", _) => ("translate(70px,0px) scale(1)", 280, new CubicEaseOut()),
+            ("switch", Entry.Toast) => ("translate(0px,40px) scale(0.8)", 320, new BackEaseOut()),
+            ("switch", _) => ("translate(0px,0px) scale(0.9)", 300, new BackEaseOut()),
+            ("gameview", Entry.Dialog) => ("translate(0px,50px) scale(0.96)", 300, new QuarticEaseOut()),
+            ("gameview", _) => ("translate(0px,46px) scale(1)", 340, new QuarticEaseOut()),
+            _ => ("translate(0px,28px) scale(1)", 260, new CubicEaseOut())
+        };
+        c.Transitions = null;
+        c.Opacity = 0;
+        c.RenderTransform = TransformOperations.Parse(from);
+        Dispatcher.UIThread.Post(() =>
+        {
+            c.Transitions =
+            [
+                Ui.Number(Visual.OpacityProperty, ms * 0.7),
+                new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(ms), Easing = ease }
+            ];
+            c.Opacity = 1;
+            c.RenderTransform = TransformOperations.Parse("translate(0px,0px) scale(1)");
+        }, DispatcherPriority.Background);
+    }
+}

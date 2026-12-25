@@ -24,6 +24,7 @@ public sealed partial class MainView : Panel
     public Skin Skin { get; private set; }
     public Navigator Nav { get; }
     public Backdrop Backdrop { get; private set; } = null!;
+    internal FocusGlow Glow { get; private set; } = null!;
     public Page Page => _pages[_tab];
     public GlyphSet? Controller { get; private set; }
     /// <summary>Titelmusik, vom Fenster gesetzt.</summary>
@@ -81,6 +82,7 @@ public sealed partial class MainView : Panel
 
     private void BuildAll()
     {
+        if (Model.Config.Sound) Sounds.Warm(Skin.Id);
         Backdrop = new Backdrop(Skin);
         _content = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         _hints = Ui.Row(12).At(HorizontalAlignment.Right, VerticalAlignment.Center);
@@ -101,7 +103,8 @@ public sealed partial class MainView : Panel
         _surface.Children.AddRange([Backdrop, _base]);
         if (_intro is not null) _surface.Children.Add(_intro);
         if (_show is not null) _surface.Children.Add(_show);
-        _surface.Children.AddRange([_layers, _toasts.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 40, 0, 0))]);
+        Glow = new FocusGlow(() => Skin, () => _intro is null && _show is null || HasOverlay ? Nav.Current : null);
+        _surface.Children.AddRange([_layers, Glow, _toasts]);
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
@@ -164,21 +167,7 @@ public sealed partial class MainView : Panel
         RefreshNav();
         Nav.Reset();
         Rebuild(null);
-        Appear(_content);
-    }
-
-    /// <summary>Kurz von unten einblenden.</summary>
-    private static void Appear(Control c)
-    {
-        c.Transitions = null;
-        c.Opacity = 0;
-        c.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(26px)");
-        Dispatcher.UIThread.Post(() =>
-        {
-            c.Transitions = [Ui.Number(OpacityProperty, 220), Ui.Move(260)];
-            c.Opacity = 1;
-            c.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(0px)");
-        }, DispatcherPriority.Background);
+        Style.Enter(Skin, _content, Style.Entry.Page);
     }
 
     /// <param name="keep">false zeigt den Skin nur zur Probe.</param>
@@ -226,7 +215,17 @@ public sealed partial class MainView : Panel
 
     // ---------- Eingabe ----------
 
-    private void Sound(Sfx sfx) { if (Model.Config.Sound) Sounds.Play(Skin.Id, sfx); }
+    private Sfx? _next;
+
+    /// <summary>Es klingt immer nur ein Ton. Löst ein Druck mehrere aus, gewinnt der bedeutsamste.</summary>
+    private void Sound(Sfx sfx)
+    {
+        if (!Model.Config.Sound) return;
+        static int Weight(Sfx s) => s switch { Sfx.Boot => 6, Sfx.Launch => 5, Sfx.Notify => 4, Sfx.Open => 3, Sfx.Tab => 2, Sfx.Confirm or Sfx.Back => 1, _ => 0 };
+        if (_next is { } waiting) { if (Weight(sfx) > Weight(waiting)) _next = sfx; return; }
+        _next = sfx;
+        Dispatcher.UIThread.Post(() => { if (_next is { } now) Sounds.Play(Skin.Id, now); _next = null; });
+    }
 
     public event Action<double, int>? Rumble;
     public void Vibrate(double strength, int ms) { if (Model.Config.Vibration) Rumble?.Invoke(strength, ms); }
@@ -251,6 +250,7 @@ public sealed partial class MainView : Panel
             case PadAction.Confirm:
                 if (Nav.Current is not { Confirm: { } confirm } item || !Nav.Items().Contains(item)) { Nav.FocusKey(null); return; }
                 Sound(Sfx.Confirm);
+                Glow.Press();
                 confirm();
                 return;
         }
@@ -268,8 +268,8 @@ public sealed partial class MainView : Panel
                 Sound(Sfx.Back);
                 if (_tab != 0) Open(0); else Nav.FocusKey(null);
                 break;
-            case PadAction.PrevTab: Open((_tab + Tabs.Length - 1) % Tabs.Length); Sound(Sfx.Move); break;
-            case PadAction.NextTab: Open((_tab + 1) % Tabs.Length); Sound(Sfx.Move); break;
+            case PadAction.PrevTab: Open((_tab + Tabs.Length - 1) % Tabs.Length); Sound(Sfx.Tab); break;
+            case PadAction.NextTab: Open((_tab + 1) % Tabs.Length); Sound(Sfx.Tab); break;
             case PadAction.Search: ShowSearch(); break;
             case PadAction.System: ShowPower(); break;
         }
@@ -303,8 +303,9 @@ public sealed partial class MainView : Panel
         var root = new Panel { Children = { new Border { Background = Ui.Brush(Colors.Black, dim) }, content } };
         var overlay = new Overlay(root, onBack, Nav.Current, handle, hints.Length > 0 ? hints : [(PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen")]);
         _overlays.Add(overlay);
+        Sound(Sfx.Open);
         _layers.Children.Add(root);
-        Appear(content);
+        Style.Enter(Skin, content, Style.Entry.Dialog);
         Nav.Reset();
         Nav.Scope = root;
         UpdateLayout();
@@ -335,45 +336,12 @@ public sealed partial class MainView : Panel
         RefreshHints();
     }
 
-    private Border Card(string title, string text, double width, params Control[] children)
-    {
-        var column = Ui.Column(12);
-        if (title.Length > 0)
-        {
-            var t = Ui.Text(title, 36, Skin.Text, FontWeight.Bold);
-            t.TextWrapping = TextWrapping.Wrap;
-            column.Children.Add(t);
-        }
-        if (text.Length > 0)
-        {
-            var t = Ui.Text(text, 23, Skin.Muted);
-            t.TextWrapping = TextWrapping.Wrap;
-            t.Margin = new Thickness(0, 0, 0, 14);
-            column.Children.Add(t);
-        }
-        column.Children.AddRange(children);
-        return new Border
-        {
-            Width = width, Background = Ui.Brush(Skin.Light ? Color.Parse("#F7F7F7") : Color.FromRgb(Skin.Panel.R, Skin.Panel.G, Skin.Panel.B)),
-            CornerRadius = new CornerRadius(Math.Min(Skin.Radius + 4, 26)), Padding = new Thickness(40, 36), Child = column,
-            BoxShadow = BoxShadows.Parse("0 20 80 0 #90000000"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-        };
-    }
+    private Control Card(string title, string text, double width, params Control[] children) => Style.Dialog(Skin, title, text, width, children);
 
     private NavItem Option(string label, string? icon, Action action, string? key = null)
     {
-        var item = new NavItem
-        {
-            Key = key ?? label, Group = "overlay", Confirm = action, CornerRadius = new CornerRadius(Math.Min(Skin.Radius, 16)), BorderThickness = new Thickness(3), Padding = new Thickness(20, 13)
-        };
-        item.Look = on =>
-        {
-            var fg = on ? Skin.OnAccent : Skin.Text;
-            item.Background = on ? Ui.Brush(Skin.Accent) : Ui.Brush(Skin.Muted, 0.14);
-            item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
-            var text = Ui.Text(label, 24, fg, FontWeight.Medium);
-            item.Child = icon is null ? text : Ui.Row(16, Ui.Icon(icon, 24, fg), text);
-        };
+        var item = new NavItem { Key = key ?? label, Group = "overlay", Confirm = action, BorderThickness = new Thickness(3) };
+        item.Look = on => Style.Option(Skin, item, label, icon, on);
         item.Look(false);
         return item;
     }
@@ -539,14 +507,11 @@ public sealed partial class MainView : Panel
 
     public void Toast(string text)
     {
-        var label = Ui.Text(text, 22, Skin.Light ? Colors.White : Skin.Text, FontWeight.Medium, 1100);
-        label.TextWrapping = TextWrapping.Wrap;
-        var toast = new Border
-        {
-            Background = Ui.Brush(Color.Parse("#F01C1F1E")), CornerRadius = new CornerRadius(26), Padding = new Thickness(28, 14), Child = label,
-            HorizontalAlignment = HorizontalAlignment.Center, BoxShadow = BoxShadows.Parse("0 8 30 0 #70000000")
-        };
+        var (toast, x, y, margin) = Style.Toast(Skin, text);
+        (_toasts.HorizontalAlignment, _toasts.VerticalAlignment, _toasts.Margin) = (x, y, margin);
         _toasts.Children.Add(toast);
+        Sound(Sfx.Notify);
+        Style.Enter(Skin, toast, Style.Entry.Toast);
         while (_toasts.Children.Count > 2) _toasts.Children.RemoveAt(0);
         DispatcherTimer.RunOnce(() => _toasts.Children.Remove(toast), TimeSpan.FromSeconds(4));
     }
