@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Gameview.Capture;
 using Gameview.Core;
+using Gameview.Core.Host;
 using Gameview.Core.Library;
 using SkiaSharp;
 
@@ -37,27 +39,34 @@ public sealed partial class UiTests
     {
         v.Open(3);
         await Settle();
+        // Bei Gameview stehen die Kategorien als Bücher nebeneinander, sonst untereinander
+        var books = skin == "gameview";
+        var (next, back, enter, leave) = books ? (PadAction.Right, PadAction.Left, PadAction.Down, PadAction.Up) : (PadAction.Down, PadAction.Up, PadAction.Right, PadAction.Left);
         for (var i = 0; i < SettingsPage.Categories.Length; i++)
         {
             Assert.Equal("cat:" + i, v.Nav.Current!.Key);
             if (skin is "xbox" || i == 2) await Shot(w, $"{skin}-neu-einstellungen-{i}");
-            Press(v, PadAction.Down);
+            Press(v, next);
+            await Settle(10);
         }
         v.Nav.FocusKey("cat:7"); // im Switch-Stil liegt darunter noch die Navigation
-        Press(v, [.. Enumerable.Repeat(PadAction.Up, 5)]);
+        for (var i = 0; i < 5; i++) { Press(v, back); await Settle(10); }
         Assert.Equal("cat:2", v.Nav.Current!.Key);
         await Settle();
-        Press(v, PadAction.Right);
+        Press(v, enter);
         Assert.Equal("Tastensymbole", v.Nav.Current!.Key);
-        Press(v, PadAction.Down, PadAction.Confirm); // Vibration umschalten
+        Press(v, skin is "xbox" or "gameview" ? PadAction.Right : PadAction.Down); // dort liegen die Einstellungen in zwei Spalten
         Assert.Equal("Vibration", v.Nav.Current!.Key);
+        var vibration = v.Model.Config.Vibration;
+        Press(v, PadAction.Confirm);
+        Assert.NotEqual(vibration, v.Model.Config.Vibration);
         await Shot(w, $"{skin}-neu-einstellungen-rechts");
         for (var i = 0; i < 9; i++) { Press(v, PadAction.Down); await Settle(10); } // rutscht nie in die Kategorien
         Assert.NotEqual("page", v.Nav.Current!.Group);
         if (v.Nav.Current!.Group == "nav") { Press(v, PadAction.Up); Assert.Equal("settings", v.Nav.Current!.Group); }
-        Press(v, PadAction.Left);
-        Assert.Equal("cat:2", v.Nav.Current!.Key);
-        Press(v, PadAction.Right, PadAction.Back);
+        for (var i = 0; i < 9 && v.Nav.Current!.Group == "settings"; i++) { Press(v, leave); await Settle(10); }
+        Assert.Equal("cat:2", v.Nav.Current!.Key); // landet beim offenen Buch, nicht beim nächstgelegenen
+        Press(v, enter, PadAction.Back);
         Assert.Equal("cat:2", v.Nav.Current!.Key);
         Press(v, PadAction.Back);
         Assert.IsType<HomePage>(v.Page);
@@ -172,6 +181,105 @@ public sealed partial class UiTests
         Assert.Null(v.Show);
         Assert.NotNull(v.Nav.Current);
     });
+
+    /// <summary>Knöpfe, zu denen vom ersten aus kein Weg mit dem Steuerkreuz führt.</summary>
+    private static List<string> Unreached(MainView v)
+    {
+        var seen = new HashSet<string>();
+        var open = new Queue<string>([v.Nav.Current!.Key]);
+        string Id(NavItem i) => i.Key;
+        while (open.TryDequeue(out var key))
+        {
+            if (!seen.Add(key)) continue;
+            foreach (var dir in new[] { PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right })
+            {
+                if (v.Nav.Items().FirstOrDefault(i => Id(i) == key) is not { } item) break;
+                v.Nav.Focus(item, false);
+                v.UpdateLayout();
+                v.Nav.Move(dir);
+                v.UpdateLayout();
+                if (!seen.Contains(Id(v.Nav.Current!))) open.Enqueue(Id(v.Nav.Current!));
+            }
+        }
+        return v.Nav.Items().Select(Id).Where(k => k.Length > 0 && !seen.Contains(k)).Distinct().ToList();
+    }
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Neu_in_jedem_Menue_ist_jeder_Knopf_erreichbar(string skin) => Run(async (v, w) =>
+    {
+        var game = v.Model.Games[0];
+        var missed = new List<string>();
+        var visited = 0;
+        async Task Check(string name, Action show, bool close = true)
+        {
+            show();
+            await Settle(150);
+            Assert.NotNull(v.Nav.Current);
+            visited++;
+            missed.AddRange(Unreached(v).Select(k => $"{name}: {k}"));
+            for (var i = 0; close && i < 4 && v.HasOverlay; i++) { Press(v, PadAction.Back); await Settle(30); }
+            Assert.Equal(!close, v.HasOverlay);
+        }
+        await Check("Start", () => v.Open(0));
+        await Check("Bibliothek", () => v.Open(1));
+        await Check("Leistung", () => v.Open(2));
+        await Check("Ausschalten", () => Press(v, PadAction.System));
+        await Check("Spielmenü", () => v.ShowGameMenu(game));
+        await Check("Spielseite", () => v.ShowDetails(game));
+        await Check("Trophäen", () => { v.ShowDetails(game); Choose(v, "trophies"); });
+        await Check("Ordner", () => v.ShowFolders(game));
+        await Check("Freunde", () => v.ShowFriends());
+        await Check("Profil", () => v.ShowProfile());
+        await Check("Profile", () => { v.Model.Store.Update(c => Profiles.Add(c, "Mia")); v.ShowProfiles(); });
+        await Check("Name", () => v.ShowKeyboard("Dein Name", "Mia", _ => { }));
+        await Check("Suche", () => { v.ShowSearch(); v.TypeText("n"); });
+        await Check("Galerie", () => v.ShowGallery());
+        v.Launch(game);
+        for (var i = 0; i < 100 && v.Model.Session.Phase != SessionPhase.Running; i++) await Settle(50);
+        await Check("Schnellmenü", () => { }, false);
+        v.Model.Session.StopWatching();
+        await Settle(200);
+        Assert.Equal(15, visited);
+        Assert.True(missed.Count == 0, $"{skin}: {string.Join(", ", missed)}");
+    }, skin);
+
+    /// <summary>Rückblick und Ruhemodus sind in jedem Skin anders gebaut, also muss auch jeder einmal ganz durch.</summary>
+    [Theory, InlineData("xbox"), InlineData("ps5"), InlineData("ps4"), InlineData("switch"), InlineData("gameview")]
+    public Task Neu_Dein_Jahr_und_Ruhemodus_je_Skin(string skin) => Run(async (v, w) =>
+    {
+        // Auch Titel, die kein Mensch mehr lesen will, dürfen nichts sprengen
+        typeof(Gameview.Core.Game).GetProperty("Title")!.SetValue(v.Model.Games[0], "Die Chroniken des ewigen Nordlichts IV: Königliche Sonderausgabe");
+        var now = 0.0;
+        async Task Let(double seconds) { for (var t = 0.0; t < seconds; t += 0.15) { now += 0.15; await Settle(4); } }
+        v.ShowYear(() => now);
+        for (var i = 0; i < 40 && v.Show is null; i++) await Settle(30);
+        var show = Assert.IsType<YearShow>(v.Show);
+        for (var i = 0; i < show.Slides; i++)
+        {
+            await Let(1.8);
+            Assert.Equal(i, show.Slide);
+            Assert.NotEmpty(show.TitleText);
+            await Shot(w, $"neu-jahr-{skin}-{i}");
+            // Alles, was Text trägt, liegt im Bild
+            foreach (var text in show.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && t.Bounds.Width > 1))
+                if (text.TransformToVisual(show) is { } to)
+                    Assert.True(new Rect(-2, -2, 1924, 1084).Contains(new Rect(text.Bounds.Size).TransformToAABB(to)), $"{skin} Seite {i}: {text.Text}");
+            if (i < show.Slides - 1) Press(v, PadAction.Confirm);
+        }
+        using (var image = show.Summary()) Assert.Equal(1350, image.PixelSize.Height);
+        Press(v, PadAction.Back);
+        for (var i = 0; i < 40 && v.Show is not null; i++) await Settle(40);
+        Assert.Null(v.Show);
+
+        v.StartDream();
+        Assert.IsType<Dream>(v.Show);
+        await Settle(200);
+        Assert.Contains(v.Show!.GetVisualDescendants().OfType<TextBlock>(), t => t.Text is { Length: > 0 } text && char.IsDigit(text[0]));
+        await Shot(w, "neu-ruhe-" + skin);
+        Press(v, PadAction.Confirm);
+        for (var i = 0; i < 40 && v.Show is not null; i++) await Settle(40);
+        Assert.Null(v.Show);
+    }, skin);
 
     [Fact]
     public Task Neu_Galerie_zeigt_Aufnahmen() => Run(async (v, w) =>

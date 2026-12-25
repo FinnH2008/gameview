@@ -75,6 +75,11 @@ public static class Ui
         ["lock"] = "M6 11 H18 V20 H6 Z M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11",
         ["globe"] = "M12 3.5 A8.5 8.5 0 1 0 12 20.5 A8.5 8.5 0 1 0 12 3.5 M3.5 12 H20.5 M12 3.5 C8 8 8 16 12 20.5 M12 3.5 C16 8 16 16 12 20.5",
         ["star"] = "M12 3.5 L14.6 9.2 L20.8 9.9 L16.2 14.1 L17.5 20.2 L12 17.1 L6.5 20.2 L7.8 14.1 L3.2 9.9 L9.4 9.2 Z",
+        ["sleep"] = "M4 6 H11 L4 14 H11 M13.5 11 H19.5 L13.5 18.5 H19.5",
+        ["again"] = "M19 12 A7 7 0 1 1 16.6 6.7 M17 2.8 V7.2 H12.6",
+        ["back"] = "M20 6 H9.5 L4 12 L9.5 18 H20 Z M12 9.5 L17 14.5 M17 9.5 L12 14.5",
+        ["space"] = "M4 10 V15 H20 V10",
+        ["close"] = "M6 6 L18 18 M18 6 L6 18",
         ["moon"] = "M19.5 14.5 A8 8 0 1 1 9.5 4.5 A6.5 6.5 0 0 0 19.5 14.5 Z",
         ["trash"] = "M5 7 H19 M9.5 7 V4.5 H14.5 V7 M7 7 L8 20 H16 L17 7",
         ["left"] = "M14.5 5.5 L8 12 L14.5 18.5",
@@ -125,47 +130,14 @@ public static class Ui
         return item;
     }
 
-    /// <summary>Zeile mit Beschreibung links und Wert oder Schalter rechts.</summary>
+    /// <summary>Zeile mit Beschreibung und Wert oder Schalter. Im Xbox-Stil eine Kachel.</summary>
     public static NavItem Setting(Skin skin, string label, string description, Func<object> value, Action confirm, string group = "page")
     {
-        var item = new NavItem
-        {
-            Key = label, Group = group, CornerRadius = new CornerRadius(Math.Min(skin.Radius, 16)), BorderThickness = new Thickness(3), Padding = new Thickness(24, 14)
-        };
-        item.Look = on =>
-        {
-            item.Background = skin.Flat ? on ? Brush(skin.Light ? Colors.White : skin.Text, skin.Light ? 1 : 0.10) : Brushes.Transparent : Brush(skin.Panel);
-            item.BorderBrush = on ? Brush(skin.Ring) : Brushes.Transparent;
-            // Trennlinie nach unten, wie in den Listen der Vorbilder
-            item.BoxShadow = skin.Flat && !on ? new BoxShadows(new BoxShadow { OffsetY = 1.5, Color = Color.FromArgb(70, skin.Muted.R, skin.Muted.G, skin.Muted.B) }) : default;
-            var left = Column(3, Text(label, 24, skin.Text, FontWeight.Medium));
-            if (description.Length > 0)
-            {
-                var d = Text(description, 18.5, skin.Muted);
-                d.TextWrapping = TextWrapping.Wrap;
-                left.Children.Add(d);
-            }
-            left.VerticalAlignment = VerticalAlignment.Center;
-            Control right = value() is bool b ? Switch(skin, b) : Text(value().ToString()!, 22, skin.Text, FontWeight.SemiBold);
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24, Children = { left, right } };
-            Grid.SetColumn(right, 1);
-            item.Child = grid;
-        };
+        var item = new NavItem { Key = label, Group = group };
+        item.Look = on => Style.Setting(skin, item, label, description, value(), on);
         item.Confirm = () => { confirm(); item.Look(item.Focused); };
         item.Look(false);
         return item;
-    }
-
-    private static Border Switch(Skin skin, bool on)
-    {
-        // Im PS5-Stil ist die Akzentfarbe weiß, der Knopf muss sich davon abheben.
-        var knob = on ? skin.OnAccent : skin.Light ? Colors.White : skin.Text;
-        return new Border
-        {
-            Width = 66, Height = 36, CornerRadius = new CornerRadius(18), VerticalAlignment = VerticalAlignment.Center,
-            Background = on ? Brush(skin.Accent) : Brush(skin.Muted, 0.45),
-            Child = new Ellipse { Width = 26, Height = 26, Fill = Brush(knob), Margin = new Thickness(5), HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left }
-        };
     }
 
     /// <summary>Aufdruck der kleinen Tasten in der Mitte: Create und Options, Ansicht und Menü.</summary>

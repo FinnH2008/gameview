@@ -1,0 +1,29 @@
+// Die Kamera: Verzerrung der Druckwelle, Farbsaum, Leuchten, dunkler Rand, Korn
+uniform float2 R;
+uniform float2 S;
+uniform float T;
+uniform float4 W;
+uniform float4 X;
+uniform float2 G;
+uniform shader I;
+uniform shader H;
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y;
+    float2 d = p - W.xy;
+    float r = length(d);
+    float ring = exp(-pow((r - W.z) * 5.5, 2.0)) * W.w;
+    float2 off = d / max(r, 0.001) * ring * 0.09 * R.y;
+    float far = dot(p, p);
+    float2 ca = p * (X.x * (0.35 + far) + ring * 3.0) * R.y * 0.0011;
+    float2 q = xy - off;
+    float3 c = float3(I.eval((q - ca) * S).r, I.eval(q * S).g, I.eval((q + ca) * S).b);
+    float3 h = H.eval(q * S * G).rgb;
+    // Leuchten legt sich wie ein zweites Dia darüber und kann nie alles weiß machen
+    float3 b = clamp(h * h * X.y * 1.1 + h * X.y * 0.10, 0.0, 0.85);
+    c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - b);
+    c *= 1.0 - X.z * smoothstep(0.7, 2.3, sqrt(far));
+    float g = fract(sin(dot(floor(xy) + fract(T) * 61.0, float2(12.9898, 78.233))) * 43758.547) - 0.5;
+    c += g * 0.018;
+    c = mix(c, float3(1.0), X.w);
+    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+}

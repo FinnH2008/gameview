@@ -1,0 +1,55 @@
+uniform float2 R;
+uniform float T;
+uniform float3 A;
+uniform float3 B;
+uniform float4 P;
+uniform float4 Q;
+uniform float4 V;
+uniform float4 F;
+uniform shader N;
+
+const float PI = 3.14159265;
+
+float2x2 rot(float a) { float s = sin(a), c = cos(a); return float2x2(c, -s, s, c); }
+float hash(float n) { return fract(sin(n * 12.9898) * 43758.547); }
+float hash2(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.547); }
+float noise2(float2 p) {
+    float2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return N.eval(i + f + 0.5).r;
+}
+float noise3(float3 p) {
+    float3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float2 g = N.eval(i.xy + float2(37.0, 239.0) * i.z + f.xy + 0.5).rg;
+    return mix(g.x, g.y, f.z);
+}
+float around(float a, float cells, float z) { float k = cells / 6.2832; return noise3(float3(cos(a) * k + 40.0, sin(a) * k + 40.0, z)); }
+float fbm2(float2 p) {
+    float s = 0.5 * noise2(p); p = p * 2.03 + 17.1;
+    s += 0.25 * noise2(p); p = p * 2.01 + 9.7;
+    s += 0.125 * noise2(p); p = p * 2.02 + 3.3;
+    return s + 0.0625 * noise2(p);
+}
+float3 stars(float2 p, float density) {
+    float3 sum = float3(0.0);
+    for (int k = 0; k < 2; k++) {
+        float2 g = p * (14.0 + 17.0 * float(k));
+        float2 id = floor(g);
+        float2 f = fract(g) - 0.5;
+        float h = hash2(id + float(k) * 31.0);
+        float2 off = (float2(hash2(id + 3.1), hash2(id + 7.7)) - 0.5) * 0.7;
+        float d = length(f - off);
+        float lit = step(1.0 - density, h);
+        float tw = 0.6 + 0.4 * sin(T * (1.0 + 3.0 * h) + h * 80.0);
+        sum += lit * tw * mix(float3(0.7, 0.8, 1.0), float3(1.0, 0.85, 0.7), hash2(id + 5.0)) * (0.0012 / (d * d + 0.0012)) * smoothstep(0.5, 0.1, d);
+    }
+    return sum;
+}
+half4 paint(float3 c, float2 p) {
+    c = max(c, 0.0);
+    c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
+    c = pow(c, float3(0.4545));
+    c += (hash2(p * 531.0 + fract(T) * 17.0) - 0.5) * 0.012;
+    return half4(half3(clamp(c, 0.0, 1.0)), 1.0);
+}

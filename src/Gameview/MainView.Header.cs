@@ -216,7 +216,7 @@ public sealed partial class MainView
 
     private NavItem ProfileItem(bool withName)
     {
-        var item = new NavItem { Key = "nav:profile", Group = "nav", Confirm = ShowProfile, BorderThickness = new Thickness(4), CornerRadius = new CornerRadius(34), Padding = new Thickness(2) };
+        var item = new NavItem { Key = "nav:profile", Group = Skin.BottomNav ? "me" : "nav", Confirm = ShowProfile, BorderThickness = new Thickness(4), CornerRadius = new CornerRadius(34), Padding = new Thickness(2) };
         var row = Ui.Row(16, Avatar(52));
         if (withName)
         {

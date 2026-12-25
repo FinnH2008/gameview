@@ -412,7 +412,10 @@ public sealed partial class UiTests
         await Settle();
         Assert.Equal("friend:2", v.Nav.Current!.Key); // Jonas spielt, alphabetisch vorne
         await Shot(w, skin + "-8-freunde");
-        Press(v, PadAction.Down, PadAction.Confirm);
+        // Je nach Skin liegt der nächste Freund darunter oder daneben
+        Press(v, skin is "xbox" or "ps4" ? PadAction.Down : PadAction.Right);
+        Assert.Equal("friend:1", v.Nav.Current!.Key);
+        Press(v, PadAction.Confirm);
         await Shot(w, skin + "-9-freund");
         Choose(v, "Sternenfracht auch spielen");
         Assert.Equal("Sternenfracht", v.Model.Session.Game?.Title);
@@ -494,7 +497,7 @@ public sealed partial class UiTests
             Press(v, PadAction.Right);
             Assert.NotEqual(PerformancePage.TempKey, v.Nav.Current!.Key);
         }
-    });
+    }, "ps5");
 
     [Fact]
     public Task Update_fragt_erst_und_startet_nur_auf_Wunsch() => Run(async (v, w) =>
@@ -643,6 +646,12 @@ public sealed partial class UiTests
         Assert.NotNull(v.Nav.Current);
         Assert.Equal(1, v.Backdrop.Opacity);
         await Snap(w, $"intro-{pad}-11-start");
+        // Funke macht das Licht an, hält aber niemanden auf
+        Assert.NotNull(v.Arrival);
+        var first = v.Nav.Current;
+        Press(v, PadAction.Right);
+        Assert.NotSame(first, v.Nav.Current);
+        await Until(() => v.Arrival is null);
     }, w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
 
     [Fact]
@@ -697,6 +706,20 @@ public sealed partial class UiTests
         Press(v, PadAction.Confirm);
         await Wait(700);
 
+        Assert.Equal(Trial.Sticks, intro.Trial);
+        intro.Feel(new PadFeel { LeftRaw = 0.02, RightRaw = 0.11 });
+        await Wait(1500);
+        for (var i = 0; i < 200 && intro.TitleText != "Rundum gesund."; i++)
+        {
+            var (c, d) = (Math.Cos(i * 0.17), Math.Sin(i * 0.17));
+            intro.Feel(new PadFeel { LeftX = c, LeftY = d, RightX = d, RightY = c, Touchpad = dualSense });
+            await Step();
+            if (i == 22) await Snap(w, $"intro-demo-sticks-{dualSense}");
+        }
+        Assert.Equal("Rundum gesund.", intro.TitleText);
+        Feel();
+        await Until(() => intro.Trial != Trial.Sticks);
+
         if (dualSense)
         {
             Assert.Equal(Trial.Motion, intro.Trial);
@@ -712,6 +735,20 @@ public sealed partial class UiTests
                 await Step();
             }
             (x, y) = (0, 0);
+            Feel();
+        }
+        if (dualSense)
+        {
+            await Until(() => intro.Trial == Trial.Paint);
+            await Wait(900);
+            for (var i = 0; i < 300 && intro.TitleText != "Ein Kunstwerk."; i++)
+            {
+                intro.Feel(new PadFeel { Touchpad = true, Touch = (0.5 + 0.4 * Math.Sin(i * 0.19), 0.5 + 0.4 * Math.Sin(i * 0.29)) });
+                await Step();
+                if (i == 14) await Snap(w, "intro-demo-malen");
+            }
+            Feel();
+            await Until(() => intro.Trial == Trial.Bow);
         }
         Assert.Equal(Trial.Bow, intro.Trial); // ohne Sensor gleich zum Bogen
         Assert.Equal(TriggerMode.Bow, intro.Triggers);
@@ -747,31 +784,20 @@ public sealed partial class UiTests
         await Wait(500);
         await Snap(w, $"intro-demo-bremse-{dualSense}");
         await Until(() => intro.TitleText == "Steht.");
-
-        if (dualSense)
+        Feel();
+        await Until(() => intro.Trial == Trial.Fly);
+        Assert.True(intro.World.Funke.Shown);
+        for (var i = 0; i < 700 && !intro.TitleText.StartsWith("Zwölf"); i++)
         {
-            await Until(() => intro.Trial == Trial.Paint);
-            await Wait(900);
-            for (var i = 0; i < 300 && intro.TitleText != "Ein Kunstwerk."; i++)
-            {
-                intro.Feel(new PadFeel { Touchpad = true, Touch = (0.5 + 0.4 * Math.Sin(i * 0.19), 0.5 + 0.4 * Math.Sin(i * 0.29)) });
-                await Step();
-                if (i == 14) await Snap(w, "intro-demo-malen");
-            }
-            intro.Feel(new PadFeel { Touchpad = true });
-        }
-        await Until(() => intro.Trial == Trial.Sticks);
-        intro.Feel(new PadFeel { LeftRaw = 0.02, RightRaw = 0.11 });
-        await Wait(1500);
-        for (var i = 0; i < 200 && intro.TitleText != "Rundum gesund."; i++)
-        {
-            var (c, d) = (Math.Cos(i * 0.17), Math.Sin(i * 0.17));
-            intro.Feel(new PadFeel { LeftX = c, LeftY = d, RightX = d, RightY = c, Touchpad = dualSense });
+            // Immer auf den nächsten Ring zu
+            var (gx, gy) = intro.NextGate;
+            intro.Feel(new PadFeel { LeftX = Math.Clamp(gx * 3, -1, 1), LeftY = Math.Clamp(gy * 4, -1, 1), R = 0.4 });
             await Step();
-            if (i == 22) await Snap(w, $"intro-demo-sticks-{dualSense}");
+            if (i == 45) await Snap(w, $"intro-demo-flug-{dualSense}");
         }
-        Assert.Equal("Rundum gesund.", intro.TitleText);
+        Assert.Equal(12, intro.Hits);
         await Until(() => intro.Leaving);
+        Assert.Equal(dualSense ? 7 : 5, intro.World.Funke.Stars); // je geschaffter Probe einer
         await Gone(v);
         Assert.Equal("ps5", v.Skin.Id); // die Demo allein ändert nichts
     }, "ps5", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
@@ -786,9 +812,9 @@ public sealed partial class UiTests
         await Wait(1500);
         Press(v, PadAction.Confirm);
         await Wait(1400);
-        Assert.Equal(Trial.Bow, intro.Trial);
+        Assert.Equal(Trial.Sticks, intro.Trial);
         Press(v, PadAction.Confirm);
-        Assert.Equal(Trial.Fire, intro.Trial);
+        Assert.Equal(Trial.Bow, intro.Trial); // ohne Sensor und Touchfeld gleich zum Bogen
         await Wait(800);
         Press(v, PadAction.Back);
         Assert.Equal(Trial.Meet, intro.Trial);
@@ -933,6 +959,87 @@ public sealed partial class UiTests
         double a = Light(true, middle), b = Light(false, middle);
         Assert.InRange(a / b, 0.5, 2);
         Assert.True(a > 3 * Light(true, corner) && b > 3 * Light(false, corner));
+    }
+
+    [Fact]
+    public Task Einfuehrung_kennt_alle_Welten() => Run((v, w) =>
+    {
+        // Ein Tippfehler in einer Welt fiele sonst erst mit echter Grafikkarte auf
+        Assert.All([.. Worlds.All, "_blend", "_lens"], name => Assert.Null(Worlds.Check(name)));
+        // Jede malt etwas, und zwar jede etwas anderes
+        var seen = new HashSet<long>();
+        foreach (var name in Worlds.All)
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(64, 36);
+            using var canvas = new SkiaSharp.SKCanvas(bitmap);
+            Assert.True(Worlds.Paint(canvas, name, new Worlds.Scene { Time = 3, A = new SkiaSharp.SKColor(0x40, 0x50, 0x90), P = (1, 0, 0, 0.5f), V = (0, 0, 1, 1) }, 64, 36));
+            var light = bitmap.Pixels.Sum(c => (long)c.Red + c.Green * 3 + c.Blue * 7);
+            Assert.True(light > 64 * 36 * 20, $"{name}: {light}");
+            Assert.True(seen.Add(light), name);
+        }
+        return Task.CompletedTask;
+    }, w: 640, h: 360);
+
+    [Fact]
+    public void Einfuehrung_Funke_kommt_an_und_ueberlebt_Ruckler()
+    {
+        var funke = new Funke { Shown = true };
+        funke.Place(0, 0);
+        funke.Goal = (1, -0.5);
+        foreach (var tight in new[] { false, true })
+        {
+            (funke.Tight, funke.Goal) = (tight, (-funke.Goal.X, funke.Goal.Y));
+            for (var i = 0; i < 60; i++) funke.Step(i * 0.1f, 0.1f); // zehn Bilder pro Sekunde
+            Assert.InRange(Math.Abs(funke.X - funke.Goal.X), 0, 0.1);
+            Assert.InRange(Math.Abs(funke.Y - funke.Goal.Y), 0, 0.1);
+        }
+        using var bitmap = new SkiaSharp.SKBitmap(400, 400);
+        using var canvas = new SkiaSharp.SKCanvas(bitmap);
+        canvas.Translate(200, 200);
+        foreach (var mood in Enum.GetValues<Mood>()) { funke.Mood = mood; funke.Draw(canvas, 200, 6); }
+        Assert.Contains(bitmap.Pixels, c => c.Alpha > 0);
+    }
+
+    [Fact]
+    public void Einfuehrung_Kaleidoskop_spiegelt_und_Sterne_kommen_dazu()
+    {
+        using var world = new IntroWorld(() => _time);
+        world.Spark = false;
+        world.Morph(Shape.Void, 0.1);
+        int Lit(int count)
+        {
+            world.Fold = (count, 0, 1);
+            world.Lines([(0.2f, -0.2f, 0.4f, -0.1f, 1, 200), (0.4f, -0.1f, 0.5f, 0.1f, 1, 200)]);
+            using var bitmap = new SkiaSharp.SKBitmap(640, 360);
+            using var canvas = new SkiaSharp.SKCanvas(bitmap);
+            for (var i = 0; i < 8; i++) { _time += 0.1; canvas.Clear(); world.Draw(canvas, 640, 360, false); }
+            return bitmap.Pixels.Count(c => c.Blue > 170);
+        }
+        Lit(1);
+        int one = Lit(1), many = Lit(6);
+        Assert.True(one > 50 && many > one * 5, $"{one} {many}");
+
+        var funke = new Funke();
+        Assert.Equal(0, funke.Stars);
+        foreach (var color in new[] { SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Lime }) funke.Award(color, 1);
+        Assert.Equal([SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Lime], funke.StarColors);
+    }
+
+    [Fact]
+    public void Einfuehrungsmusik_waechst_mit_dem_Geschehen()
+    {
+        double Loud(Action<IntroScore> set)
+        {
+            var score = new IntroScore { Heartbeat = false };
+            set(score);
+            var buffer = new float[44100 * 2 * 4];
+            score.Read(buffer, 0, buffer.Length);
+            Assert.All(buffer, x => Assert.True(float.IsFinite(x) && Math.Abs(x) <= 0.71f));
+            return Math.Sqrt(buffer.Skip(buffer.Length / 2).Average(x => (double)x * x));
+        }
+        var calm = Loud(_ => { });
+        Assert.True(Loud(s => s.Energy = 1) > calm * 1.2); // Bass und Schlagzeug
+        Assert.True(Loud(s => s.Play(IntroScore.Theme.Full)) > calm * 1.2); // das Thema
     }
 
     [Fact]

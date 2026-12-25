@@ -234,6 +234,7 @@ public sealed partial class MainView : Panel
     {
         Touched();
         if (SkipBoot()) return;
+        _arrival?.Hurry();
         if (_show is { Leaving: false } show && !HasOverlay) { show.Handle(action); return; }
         // Auch beim Ausblenden noch schlucken, sonst startet ein Druck zu viel gleich ein Spiel
         if (_intro is { } intro && !HasOverlay) { intro.Handle(action); return; }
@@ -349,10 +350,30 @@ public sealed partial class MainView : Panel
     /// <summary>Auswahl anzeigen. Der Dialog schließt sich vor der Aktion.</summary>
     public void Ask(string title, string text, params (string Label, Action Action)[] options) => Menu(title, text, options.Select(o => (o.Label, (string?)null, o.Action)));
 
-    private void Menu(string title, string text, IEnumerable<(string Label, string? Icon, Action Action)> options, double width = 680)
+    private void Menu(string title, string text, IEnumerable<(string Label, string? Icon, Action Action)> options, double width = 680, Game? about = null)
     {
         Overlay? me = null;
-        me = Push(Card(title, text, width, options.Select(o => (Control)Option(o.Label, o.Icon, () => { Remove(me!); o.Action(); })).ToArray()));
+        me = Push(Style.Dialog(Skin, title, text, width, options.Select(o => (Control)Option(o.Label, o.Icon ?? Sign(o.Label), () => { Remove(me!); o.Action(); })).ToArray(), about is null ? null : Thumb(about)));
+    }
+
+    /// <summary>Das übliche Zeichen zu einer Antwort, damit jede Zeile eines hat.</summary>
+    private static string Sign(string label) =>
+        label.Contains("löschen") || label.Contains("entfernen") ? "trash"
+        : label is "Schließen" or "Abbrechen" or "Später" || label.StartsWith("Nicht") ? "close"
+        : label.Contains("beenden", StringComparison.CurrentCultureIgnoreCase) || label.Contains("herunterfahren", StringComparison.CurrentCultureIgnoreCase) ? "power"
+        : label.Contains("neu starten", StringComparison.CurrentCultureIgnoreCase) ? "again"
+        : label.Contains("Controller") ? "pad"
+        : label.Contains("installieren", StringComparison.CurrentCultureIgnoreCase) || label.Contains("laden", StringComparison.CurrentCultureIgnoreCase) || label.Contains("einrichten", StringComparison.CurrentCultureIgnoreCase) ? "download"
+        : label is "OK" or "Ja" || label.StartsWith("Fertig") ? "check" : "right";
+
+    /// <summary>Kleines Cover für den Kopf eines Dialogs.</summary>
+    private Control Thumb(Game g)
+    {
+        var size = Skin.Id == "switch" ? 150 : 118;
+        var art = new GameArt(g, size, size, 240) { Named = false };
+        art.Show(true);
+        var frame = new Border { Width = size, Height = size, ClipToBounds = true, CornerRadius = new CornerRadius(Skin.Id switch { "ps5" => 22, "ps4" => 0, "gameview" => 3, _ => 6 }), Child = art };
+        return Skin.Id != "gameview" ? frame : new Border { Padding = new Thickness(8, 8, 8, 20), Background = Ui.Brush(Color.Parse("#FBF6EA")), CornerRadius = new CornerRadius(4), RenderTransform = new RotateTransform(-4), BoxShadow = BoxShadows.Parse("0 8 18 0 #90000000"), Child = frame };
     }
 
     public void ShowGameMenu(Game g)
@@ -365,7 +386,7 @@ public sealed partial class MainView : Panel
             (string, string?, Action) install = Model.Installing.TryGetValue(g.Id, out var running)
                 ? ("Installation abbrechen", "stop", running.Cancel.Cancel)
                 : ("Installieren", "download", () => Install(g));
-            Menu(g.Title, InstallState(g), [install, shop, ("Schließen", null, () => { })]);
+            Menu(g.Title, InstallState(g), [install, shop, ("Schließen", null, () => { })], about: g);
             return;
         }
         var watched = !Model.Config.NoDetect.Contains(g.Id);
@@ -389,7 +410,7 @@ public sealed partial class MainView : Panel
         }));
         if (g.Store == "Eigene") options.Add(("Aus Gameview entfernen", null, () => _ = Model.RemoveManual(g)));
         options.Add(("Schließen", null, () => { }));
-        Menu(g.Title, $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}", options);
+        Menu(g.Title, $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}", options, about: g);
     }
 
     public void ToggleFavorite(Game g)
@@ -414,33 +435,25 @@ public sealed partial class MainView : Panel
             await Task.Run(Model.Optimizer.Stop); // erst den Energieplan zurückstellen
             action();
         };
-        Menu("Menü", "", [
-            ("Skin wechseln", "image", ChooseSkin),
-            ("Einführung und Controller-Test", "pad", ShowWizard),
-            ("Profil wechseln", "friends", ShowProfiles),
+        List<Deed> play =
+        [
+            new("Skin wechseln", "Skin wechseln", "image", ChooseSkin),
+            new("Einführung und Controller-Test", "Einführung und Test", "pad", ShowWizard),
+            new("Profil wechseln", "Profil wechseln", "friends", ShowProfiles),
             // Aufnahmen gibt es nur unter Windows, dort steht stattdessen das Installieren
-            Model.Unix is null ? ("Galerie", "camera", () => ShowGallery()) : ("Spiele installieren", "download", ShowInstallMenu),
-            ($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear),
-            ("Ruhemodus", "moon", StartDream),
-            ("Gameview beenden", "home", () => Quit?.Invoke()),
-            ("Zum Desktop", "grid", () => Minimize?.Invoke()),
-            ("Energie sparen", "power", Pc(WindowsTools.Sleep)),
-            ("PC neu starten", "power", () => Ask("PC neu starten?", "Nicht gespeicherte Arbeit in anderen Programmen geht verloren.", ("Neu starten", Pc(WindowsTools.Restart)), ("Abbrechen", () => { }))),
-            ("PC herunterfahren", "power", () => Ask("PC herunterfahren?", "Nicht gespeicherte Arbeit in anderen Programmen geht verloren.", ("Herunterfahren", Pc(WindowsTools.Shutdown)), ("Abbrechen", () => { }))),
-            ("Schließen", null, () => { })
-        ]);
-    }
-
-    private NavItem KeyCap(string label, double width, Action action)
-    {
-        var item = Option(label, null, action);
-        item.Width = width;
-        item.Height = 62;
-        var look = item.Look!;
-        // Der Skin setzt bei jedem Wechsel seinen Zeilenabstand; in eine Taste passt der nicht
-        item.Look = on => { look(on); item.Padding = default; item.Child!.HorizontalAlignment = HorizontalAlignment.Center; item.Child.VerticalAlignment = VerticalAlignment.Center; };
-        item.Look(false);
-        return item;
+            Model.Unix is null ? new("Galerie", "Galerie", "camera", () => ShowGallery()) : new("Spiele installieren", "Spiele installieren", "download", ShowInstallMenu),
+            new($"Dein Jahr {YearReview.Current(DateTime.Now)}", $"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear),
+            new("Ruhemodus", "Ruhemodus", "moon", StartDream)
+        ];
+        List<Deed> pc =
+        [
+            new("Gameview beenden", "Gameview beenden", "home", () => Quit?.Invoke()),
+            new("Zum Desktop", "Zum Desktop", "grid", () => Minimize?.Invoke()),
+            new("Energie sparen", "Energie sparen", "sleep", Pc(WindowsTools.Sleep)),
+            new("PC neu starten", "PC neu starten", "again", () => Ask("PC neu starten?", "Nicht gespeicherte Arbeit in anderen Programmen geht verloren.", ("Neu starten", Pc(WindowsTools.Restart)), ("Abbrechen", () => { }))),
+            new("PC herunterfahren", "PC herunterfahren", "power", () => Ask("PC herunterfahren?", "Nicht gespeicherte Arbeit in anderen Programmen geht verloren.", ("Herunterfahren", Pc(WindowsTools.Shutdown)), ("Abbrechen", () => { })))
+        ];
+        PowerMenu(play, pc);
     }
 
     // ---------- Spielsitzung ----------
@@ -474,7 +487,7 @@ public sealed partial class MainView : Panel
         var running = session.Phase == SessionPhase.Running;
         if (running) CountTrophies(g);
         _sessionOverlay = running ? QuickMenu(g)
-            : Push(Card(g.Title, $"Wird über {g.Launcher} gestartet …", 720, Option("Nicht mehr warten", null, session.StopWatching)), CloseSession, dim: 0.75);
+            : Push(LaunchStage(g, session.StopWatching), CloseSession, dim: 0.75);
         if (!running || fromUser) return;
         _wasOpen = TopLevel.GetTopLevel(this) is not Window { WindowState: WindowState.Minimized };
         Minimize?.Invoke();

@@ -17,7 +17,10 @@ namespace Gameview;
 
 public enum Chapter { Spark, Bang, Device, Games, Skins, Name, Leaving }
 
-/// <summary>Einführung beim ersten Start: ein Funke, ein Knall, und daraus entsteht deine eigene Konsole.</summary>
+/// <summary>
+/// Einführung beim ersten Start. Man weckt einen Funken, mit einem Knall wird daraus ein kleines Wesen, und das begleitet einen durch alles:
+/// zeigt den Controller, spielt jede Probe mit, holt die Spiele herbei und fliegt am Ende in die Oberfläche.
+/// </summary>
 public sealed partial class Intro : Panel
 {
     private sealed class Stage(IntroWorld world) : Control
@@ -43,7 +46,7 @@ public sealed partial class Intro : Panel
     private readonly StackPanel _hints = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 62));
     private readonly StackPanel _dots = Ui.Row(12).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 122));
     /// <summary>Tacho der Fahrprobe.</summary>
-    private readonly TextBlock _meter = Ui.Text("0 km/h", 120, Colors.White, FontWeight.Light).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 120, 0, 0));
+    private readonly Tacho _meter = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 50, 50) };
     private readonly Control _arrows;
     private readonly bool _solo;
     private int _loop;
@@ -74,7 +77,7 @@ public sealed partial class Intro : Panel
     {
         var watch = Stopwatch.StartNew();
         _clock = clock ?? (() => watch.Elapsed.TotalSeconds);
-        World = new IntroWorld(_clock);
+        World = new IntroWorld(_clock) { Preload = true };
         _view = view;
         _glyphs = glyphs;
         _skin = Math.Max(0, Skin.All.ToList().FindIndex(s => s.Id == view.Model.Config.Skin));
@@ -103,14 +106,19 @@ public sealed partial class Intro : Panel
                 GradientStops = { new GradientStop(Color.Parse("#00000004"), 0), new GradientStop(Color.Parse("#B0000004"), 1) }
             }
         };
-        Children.AddRange([_stage, shade, _arrows, _meter, _title, _sub, _dots, _hints]);
+        Children.AddRange([_stage, shade, _arrows, _meter, _title, _sub, _dots, _hints, _bubble]);
         // Beim Skinwechsel wird die Einführung kurz aus- und wieder eingehängt: alte Schleife beenden
         AttachedToVisualTree += (_, _) => Loop(++_loop);
         PointerPressed += OnPress;
         PointerReleased += OnRelease;
         PointerMoved += (_, e) => _mouse = At(e);
         view.Model.GamesChanged += OnGames;
-        if (_solo) (Score.Heartbeat, Score.Pulse) = (false, true);
+        if (_solo)
+        {
+            (Score.Heartbeat, Score.Pulse) = (false, true);
+            World.Funke.Place(-1.9, -0.9);
+            World.Funke.Shown = true;
+        }
         Enter(start);
     }
 
@@ -148,6 +156,7 @@ public sealed partial class Intro : Panel
         World.Charge = Chapter == Chapter.Spark ? _charge : 0;
         Score.Charge = _charge;
         if (!Leaving) Play(now, dt);
+        Lead(now, dt);
         UpdateLight(now);
         _stage.InvalidateVisual();
     }
@@ -164,7 +173,7 @@ public sealed partial class Intro : Panel
             Chapter.Device => Trial switch
             {
                 Trial.Motion => Color.FromRgb(40, 230, 200), Trial.Paint => Color.FromRgb(180, 80, 255), Trial.Sticks => Color.FromRgb(40, 170, 255), Trial.Bow => Color.FromRgb(255, 150, 50), Trial.Fire => Color.FromRgb(255, 60, 70),
-                Trial.Drive => _l > 0.2 ? Color.FromRgb(255, 20, 20) : Color.FromRgb((byte)(60 + _speed * 0.6), 60, 255), _ => Color.FromRgb(70, 130, 255)
+                Trial.Fly => Color.FromRgb(255, 140, 70), Trial.Drive => _l > 0.2 ? Color.FromRgb(255, 20, 20) : Color.FromRgb((byte)(60 + _speed * 0.6), 60, 255), _ => Color.FromRgb(70, 130, 255)
             },
             _ => Color.FromRgb(70, 130, 255)
         };
@@ -192,12 +201,14 @@ public sealed partial class Intro : Panel
         _meter.Opacity = 0;
         _peak = 0;
         if (chapter != Chapter.Skins) _peek = false;
+        _act = null;
         if (before == Chapter.Games && chapter != Chapter.Games) World.DropCovers();
         switch (chapter)
         {
             case Chapter.Spark:
                 Title("");
                 Hints();
+                _woke = false;
                 After(1.6, () => Title("Da ist etwas."));
                 After(3.4, () => Hints((PadAction.Confirm, "gedrückt halten")));
                 break;
@@ -207,21 +218,26 @@ public sealed partial class Intro : Panel
                 World.Bang();
                 Score.Heartbeat = false;
                 Score.Impact();
-                Score.Chord(0, 7, 12, 16);
-                (Score.Pad, Score.Brightness, Score.Pulse) = (0.8, 0.8, true);
+                Score.Play(IntroScore.Theme.Box);
+                (Score.Pad, Score.Brightness, Score.Pulse, Score.Energy) = (0.8, 0.8, false, 0.3);
                 _view.Vibrate(1, 900);
                 Title("");
                 Hints();
                 _covers ??= LoadCovers();
-                After(2.0, () => World.Form(IntroFigure.Text("GAMEVIEW", new SKColor(150, 200, 255), new SKColor(255, 150, 220)), 2.2, 0.9));
-                After(2.6, () => { for (var i = 0; i < 5; i++) Score.Ring(i + 3, 0.13, i * 0.4 - 0.8); });
-                After(3.4, () => { Title("Dein PC ist jetzt eine Konsole."); Hints((PadAction.Confirm, "Weiter"), (PadAction.System, "Überspringen")); });
+                Birth();
+                After(3.5, () =>
+                {
+                    World.Form(IntroFigure.Text("GAMEVIEW", new SKColor(150, 200, 255), new SKColor(255, 150, 220)), 1.9, 0.9);
+                    WriteName();
+                    Title("Und er macht aus deinem PC eine Konsole.");
+                    Hints((PadAction.Confirm, "Weiter"), (PadAction.System, "Überspringen"));
+                });
                 break;
 
             case Chapter.Device:
                 World.Tint(Color.Parse("#173A8A"), Color.Parse("#050A1E"));
                 Score.Chord(-3, 4, 9, 12);
-                (Score.Pad, Score.Brightness) = (0.7, 0.45);
+                (Score.Pad, Score.Brightness, Score.Energy, Score.Pulse) = (0.7, 0.45, 0.25, true);
                 StartTrial(Trial.Meet);
                 break;
 
@@ -229,7 +245,9 @@ public sealed partial class Intro : Panel
                 World.Tint(Color.Parse("#5A2390"), Color.Parse("#08081E"));
                 World.Morph(Shape.Galaxy, 2, 0.8);
                 Score.Chord(-7, 5, 9, 12);
-                (Score.Pad, Score.Brightness) = (0.75, 0.6);
+                (Score.Pad, Score.Brightness, Score.Energy, Score.Pulse) = (0.75, 0.6, 0.45, true);
+                World.Funke.Coat = Funke.Warm;
+                After(0.3, () => Say(Funke.Stars > 1 ? $"{Funke.Stars} Sterne! Kommt alle her!" : "Kommt alle her!", Mood.Happy, 2.4));
                 Hints((PadAction.Confirm, "Weiter"), (PadAction.Back, "Zurück"), (PadAction.System, "Überspringen"));
                 ShowGames();
                 break;
@@ -248,7 +266,9 @@ public sealed partial class Intro : Panel
                 Hints();
                 World.Tint(Color.Parse("#3C6BE0"), Color.Parse("#0A0F2C"));
                 World.Warp();
-                Score.Pulse = false;
+                (Score.Pulse, Score.Energy) = (false, 0);
+                Say("Mir nach!", Mood.Happy, 1.2);
+                Score.Whoosh(0, 0.5, 2.1, true);
                 Score.Chord(0, 7, 12, 19);
                 for (var i = 0; i < 6; i++)
                 {
@@ -366,7 +386,10 @@ public sealed partial class Intro : Panel
         Score.Chord(world.Chord);
         (Score.Pad, Score.Brightness) = (0.8, world.Bright);
         for (var i = 0; i < 4; i++) Score.Ring(i + 2, 0.12, i * 0.5 - 0.75);
+        Score.Energy = 0.55;
+        Score.Whoosh(side, 0.35);
         Title(Chosen.Name, Chosen.Blurb);
+        Greet(side);
         _dots.Children.Clear();
         for (var i = 0; i < Skin.All.Count; i++)
             _dots.Children.Add(new Border { Width = i == _skin ? 34 : 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Ui.Brush(Colors.White, i == _skin ? 1 : 0.35) });
@@ -377,8 +400,11 @@ public sealed partial class Intro : Panel
         var c = Bright(Color.Parse(Worlds[Chosen.Id].A));
         World.Tint(Color.Parse(Worlds[Chosen.Id].A), Color.Parse(Worlds[Chosen.Id].B));
         World.Form(IntroFigure.Text(_name.ToUpperInvariant(), SKColors.White, new SKColor(c.R, c.G, c.B)), 2, 0.9);
-        Score.Chord(5, 12, 16, 21);
+        Score.Play(IntroScore.Theme.Box);
+        (Score.Energy, Score.Pulse) = (0.35, false);
         for (var i = 0; i < 5; i++) Score.Ring(i + 4, 0.12, i * 0.4 - 0.8);
+        WriteName();
+        After(2.3, () => Say(_name == new Config().ProfileName ? "Wie heißt du?" : $"Hallo {_name}!", Mood.Happy));
         Title("Das hier ist jetzt deins.");
         Hints((PadAction.Confirm, "Los geht’s"), (PadAction.Menu, "Name ändern"), (PadAction.Back, "Zurück"));
     }
@@ -405,14 +431,22 @@ public sealed partial class Intro : Panel
             case Chapter.Device:
                 if (Trial != Trial.Meet) { HandleTrial(action); return; }
                 if (action == PadAction.System && _feel is not null) { LeaveDevice(); return; }
-                if (IntroFigure.Device(_glyphs()).Buttons.TryGetValue(action, out var at)) World.Pulse(at.X, at.Y);
+                if (IntroFigure.Device(_glyphs()).Buttons.TryGetValue(action, out var at)) { World.Pulse(at.X, at.Y); Hop(at.X * 0.9, at.Y * 0.9 - 0.24); }
                 Score.Ring((int)action, 0.15, at.X);
                 _view.Vibrate(0.35, 70);
-                if (action == PadAction.Confirm && Now - _entered > 1.2 && _plan.Count == 0) After(0.55, () => StartTrial(Trial.Motion));
+                if (action == PadAction.Confirm && Now - _entered > 1.2 && _plan.Count == 0) After(0.55, () => StartTrial(Trial.Meet + 1));
                 return;
             case Chapter.Games:
                 if (!ready) return;
                 if (action == PadAction.Confirm) { Click(); Enter(Chapter.Skins); }
+                else if (action is PadAction.Left or PadAction.Right or PadAction.PrevTab or PadAction.NextTab)
+                {
+                    var way = action is PadAction.Right or PadAction.NextTab ? 1 : -1;
+                    World.Whirl(way);
+                    World.Funke.Push(way * 1.6, 0);
+                    Score.Whoosh(way, 0.2, 0.4);
+                    _view.Vibrate(0.2, 50);
+                }
                 else if (action == PadAction.Back) Enter(Chapter.Device);
                 else if (action == PadAction.System) Skip();
                 return;
@@ -444,6 +478,7 @@ public sealed partial class Intro : Panel
     private void Choose()
     {
         Burst(0, -0.2);
+        World.Funke.Spin();
         World.Flash();
         Score.Impact();
         After(0.12, () => { Apply?.Invoke(); Close(900, true); });

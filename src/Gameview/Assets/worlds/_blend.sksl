@@ -1,0 +1,28 @@
+// Die neue Welt bricht als Lichtring aus der Figur hervor. K: Fortschritt, C: Mitte
+uniform float2 R;
+uniform float2 S;
+uniform float2 C;
+uniform float K;
+uniform float T;
+uniform shader X;
+uniform shader Y;
+uniform shader N;
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y;
+    float2 d = p - C;
+    float r = length(d);
+    float2 u = d / max(r, 0.001);
+    float n = N.eval(float2(u * 9.0 + 60.0) + T * 1.3).r - 0.5;
+    float n2 = N.eval(float2(u * 31.0 + 90.0) - T * 2.1).r - 0.5;
+    float front = K * 3.6 - 0.15;
+    float e = r + n * 0.22 + n2 * 0.07 - front;
+    float inside = smoothstep(0.02, -0.02, e);
+    float rim = exp(-e * e * 180.0) + 0.45 * exp(-abs(e) * 7.0);
+    float2 push = u * exp(-e * e * 30.0) * 0.10 * R.y * 0.5;
+    float2 q = (xy - push) * S;
+    float4 a = X.eval(q), b = Y.eval(q);
+    float3 c = mix(a.rgb, b.rgb, inside);
+    float fade = smoothstep(1.0, 0.75, K) * smoothstep(0.0, 0.06, K);
+    c += (float3(1.0, 0.80, 0.52) * rim + float3(0.5, 0.6, 1.0) * exp(-abs(e + 0.08) * 16.0) * 0.4) * fade;
+    return half4(half3(c), 1.0);
+}

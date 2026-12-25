@@ -2,29 +2,41 @@
 
 Macht aus einem PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native Programmdatei für Windows, Linux und macOS (C#/.NET, Avalonia), ohne Browser und ohne Installation.
 
-![Startseite im Xbox-Stil](docs/xbox.png)
+![Startseite im Xbox-Stil](docs/xbox.jpg)
 
-| PS5-Stil | PS4-Stil | Switch-Stil |
-|---|---|---|
-| ![PS5-Stil](docs/ps5.png) | ![PS4-Stil](docs/ps4.png) | ![Switch-Stil](docs/switch.png) |
+| PS5-Stil | PS4-Stil | Switch-Stil | Gameview |
+|---|---|---|---|
+| ![PS5-Stil](docs/ps5.jpg) | ![PS4-Stil](docs/ps4.jpg) | ![Switch-Stil](docs/switch.jpg) | ![Gameview](docs/gameview.jpg) |
 
 ## Der erste Start
 
-![Einführung: Funke, Controller, Spiele und Skins aus Lichtpunkten](docs/intro.png)
+![Einführung: Funke erwacht, macht das Licht an und zeigt dir die Skins](docs/intro.jpg)
 
-Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein Funke explodiert. Aus bis zu 15.000 Lichtpunkten entstehen in Echtzeit dein Controller, deine Spiele und jeder Skin als eigene Welt. Die Musik dazu wird live berechnet. Noch einmal ansehen: Einstellungen › „Einführung ansehen“.
+Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein Funke explodiert. Heraus kommt Funke, der dich von da an begleitet. Räumliche Welten, bis zu 15.000 Lichtpunkte und die Musik werden in Echtzeit berechnet. Zum Schluss fliegt Funke durch die dunkle Oberfläche und macht das Licht an. Noch einmal ansehen: Einstellungen › „Einführung ansehen“.
 
-![Controller-Demo und Skins zum Anfassen](docs/demo.png)
+![Controller-Demo: Galaxien, Kaleidoskop, Bogen, Dauerfeuer, Nachtfahrt und Flug](docs/demo.jpg)
 
-- **Controller-Demo:** Lichter fangen durch Neigen und Drehen (DualSense, DualShock 4, Switch), einen Bogen spannen, Dauerfeuer, Gas und Bremse, mit dem Finger auf dem Touchfeld Licht malen (DualSense, DualShock 4) und ein Stick-Test, der Reichweite und Drift zeigt. Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
+- **Controller-Demo:** Acht Stationen und sieben Sterne zum Sammeln.
+  1. Dein Controller aus Licht: kippen und Tasten drücken
+  2. Mit den Sticks zwei Galaxien drehen, bis sie verschmelzen. Dabei siehst du Reichweite und Drift
+  3. Lichter fangen durch Neigen und Drehen (DualSense, DualShock 4, Switch)
+  4. Mit dem Finger ein Kaleidoskop malen (DualSense, DualShock 4)
+  5. Den Bogen spannen, Funke ist der Pfeil
+  6. Dauerfeuer im Tunnel
+  7. Gas und Bremse auf der Nachtstraße
+  8. Über den Wolken durch zwölf Ringe fliegen
+
+  Die adaptiven Trigger der DualSense machen mit, andere Controller vibrieren.
 - **Skins zum Anfassen:** Jede Welt reagiert auf Stick, Bewegung und Trigger. „Hineinsehen“ öffnet ein Fenster zur echten Oberfläche in diesem Skin.
-- **Alles im Skin:** Dialoge, Menüs, Meldungen, Auswahlrahmen, Übergänge, Hintergrund und Töne sehen und klingen in jedem Skin anders. Die Töne berechnet Gameview selbst, in Stereo mit Raumklang.
+- **Alles im Skin:** Startseite, Trophäen, Freunde, Galerie, Einstellungen, Tastatur, Dialoge, Spielstart, Jahresrückblick und Ruhemodus sind in jedem Skin anders gebaut, auch Übergänge und Töne. Die Töne berechnet Gameview selbst, in Stereo mit Raumklang.
 - **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Mit Menü-Taste › „Einführung und Controller-Test“ siehst du die ganze Einführung oder nur die Demo noch einmal, etwa mit einem neuen Controller.
+
+![Trophäen in jedem Skin anders, dazu der Jahresrückblick](docs/menus.jpg)
 
 ## Was es kann
 
 - **Findet Spiele** aus Steam, Epic Games, Xbox/Game Pass, GOG, Ubisoft Connect, EA App und Battle.net. Andere fügst du als `.exe` hinzu.
-- **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Jeder mit eigenem Aufbau, eigenen Tönen und eigener Startanimation. Umschalten unter Einstellungen.
+- **Fünf Skins**: Xbox-, PS5-, PS4-, Switch-Stil und ein eigener. Jeder mit eigenem Aufbau, eigenen Menüs, eigenen Tönen und eigener Startanimation. Umschalten unter Einstellungen.
 - **Spielseite, Ordner, eigene Bilder**: Cover und Hintergrund je Spiel austauschen, Spiele in Ordner sortieren, Profil mit Name und Bild.
 - **Cover, Hintergründe und Beschreibungen** kommen automatisch aus dem Steam-Shop, auch für Spiele anderer Launcher.
 - **Titelmusik** wie auf der PS5: aus dem Spielordner, als Hörprobe von iTunes oder deine eigene Datei.
@@ -32,8 +44,8 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“, dazu Tonausgabe wechseln, Akkustand, FPS, Temperatur der Grafikkarte und Auslastung.
 - **Trophäen**: Steam-Erfolge auf der Spielseite, mit Fortschritt und Seltenheit. Gelesen aus den lokalen Steam-Dateien, ohne Schlüssel und ohne öffentliches Profil.
 - **Screenshots und Clips** per Share-Taste, Tastatur oder Schnellmenü, mit Galerie und eingebautem Player.
-- **Dein Jahr**: animierter Rückblick mit Spielzeit, Rangliste und Trophäen, auf Wunsch als Bild zum Teilen.
-- **Ruhemodus**: Nach ein paar Minuten ohne Eingabe schweben deine Spiele durch die Lichtpunkt-Welt.
+- **Dein Jahr**: animierter Rückblick mit Spielzeit, Rangliste und Trophäen, in jedem Skin eine eigene Schau, auf Wunsch als Bild zum Teilen.
+- **Ruhemodus**: Nach ein paar Minuten ohne Eingabe schweben deine Spiele durch die Welt des Skins, mit passender Uhr.
 - **Retro-Spiele**: findet installierte Emulatoren und deine Spieldateien dazu. Emulatoren und Spiele bringt Gameview nicht mit.
 - **Bis zu sechs Profile**, jedes mit eigenem Skin, eigenen Favoriten, Ordnern und eigener Spielzeit.
 - **Controller**: Xbox, DualShock 4, DualSense, Switch Pro. Mit Vibration, die Tastensymbole passen sich an.

@@ -32,150 +32,7 @@ public sealed partial class MainView
 
     private void CloseKeyboard() { _typed = null; _submit = null; _typedLast = false; }
 
-    public void ShowSearch()
-    {
-        if (!Model.Games.Any() || Typing) return;
-        var results = Ui.Column(8);
-        Overlay? me = null;
-        me = Keyboard("Spiel suchen", "", results, query =>
-        {
-            results.Children.Clear();
-            if (query.Length == 0) return;
-            var hits = Model.Visible.Concat(Model.NotInstalled).Where(g => g.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .OrderBy(g => !g.Installed).ThenBy(g => !g.Title.StartsWith(query, StringComparison.CurrentCultureIgnoreCase)).ThenBy(g => g.Title).Take(5).ToList();
-            foreach (var g in hits) results.Children.Add(Option(g.Title, g.Installed ? "play" : "download", () => { CloseKeyboard(); Remove(me!); Launch(g); }));
-            if (hits.Count == 0) results.Children.Add(Ui.Text("Keine Treffer", 23, Skin.Muted));
-        }, _ => { }, () =>
-        {
-            _typedLast = false;
-            if (results.Children.OfType<NavItem>().FirstOrDefault() is { } first) Nav.Focus(first);
-        });
-    }
-
-    /// <summary>Text eingeben. Leere Eingaben zählen als Abbruch.</summary>
-    public void ShowKeyboard(string title, string initial, Action<string> done)
-    {
-        if (!Typing) Keyboard(title, initial, null, _ => { }, done, null);
-    }
-
-    private Overlay Keyboard(string placeholder, string initial, StackPanel? side, Action<string> changed, Action<string> done, Action? submit)
-    {
-        var query = initial;
-        var field = Ui.Text("", 34, Skin.Text, FontWeight.Medium);
-        Overlay? me = null;
-        void Close() { CloseKeyboard(); Remove(me!); }
-        void Finish() { Close(); if (query.Trim().Length > 0) done(query.Trim()); }
-        void Update()
-        {
-            field.Text = query.Length == 0 ? placeholder : query + "|";
-            field.Foreground = Ui.Brush(query.Length == 0 ? Skin.Muted : Skin.Text);
-            changed(query);
-        }
-        void Type(string s) { if (query.Length < 24) query = (query + s).TrimStart(); Update(); }
-        // Namen beginnen mit einem Großbuchstaben, bei der Suche ist es egal
-        void Key(char c) => Type(side is null && (query.Length == 0 || query[^1] == ' ') ? char.ToUpper(c).ToString() : c.ToString());
-        void Delete() { if (query.Length > 0) query = query[..^1]; Update(); }
-
-        var keys = Ui.Column(8);
-        foreach (var line in new[] { "1234567890", "qwertzuiop", "asdfghjklö", "yxcvbnmäüß" })
-        {
-            var row = Ui.Row(8);
-            foreach (var c in line) row.Children.Add(KeyCap(c.ToString().ToUpper(), 72, () => Key(c)));
-            keys.Children.Add(row);
-        }
-        keys.Children.Add(Ui.Row(8, KeyCap("Leerzeichen", 312, () => Type(" ")), KeyCap("Löschen", 232, Delete), KeyCap("Fertig", 232, Finish)));
-        var box = new Border { Background = Ui.Brush(Skin.Muted, 0.14), CornerRadius = new CornerRadius(10), Padding = new Thickness(20, 12), Child = field };
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 34, Children = { keys } };
-        if (side is not null)
-        {
-            side.Height = 330;
-            Grid.SetColumn(side, 1);
-            body.Children.Add(side);
-        }
-        Update();
-        _typed = s => { if (s == "\b") Delete(); else Type(s); };
-        _submit = submit ?? Finish;
-        me = Push(Card("", "", side is null ? 872 : 1480, box, body), Close, a =>
-        {
-            if (a != PadAction.Favorite) return false;
-            Delete();
-            return true;
-        }, 0.62, (PadAction.Confirm, "Eingeben"), (PadAction.Favorite, "Löschen"), (PadAction.Back, "Schließen"));
-        return me;
-    }
-
-    // ---------- Spielseite ----------
-
-    public void ShowDetails(Game g, string? focus = null)
-    {
-        Overlay? me = null;
-        void Reopen(string key) { Remove(me!); Rebuild(); ShowDetails(g, key); }
-
-        var cover = new GameArt(g, 300, 450, 420);
-        var hero = new Panel { VerticalAlignment = VerticalAlignment.Stretch, Opacity = 0.85 };
-        var (a, b, _) = GameArt.Colors(g);
-        hero.Background = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(1, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(a, 0), new GradientStop(b, 0.7) }
-        };
-        if (g.HeroImage is { } image) LoadInto(hero, image, 1920);
-        var bg = Skin.BgBottom;
-        var shade = new Panel
-        {
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.FromArgb(40, bg.R, bg.G, bg.B), 0), new GradientStop(Color.FromArgb(225, bg.R, bg.G, bg.B), 0.5), new GradientStop(bg, 0.75) }
-            }
-        };
-
-        var first = Ui.Row(14,
-            Ui.Button(Skin, "Spielen", () => { Remove(me!); Launch(g); }, "play", true, group: "overlay"),
-            Ui.Button(Skin, g.Favorite ? "Kein Favorit mehr" : "Favorit", () => { Model.ToggleFavorite(g); Reopen("fav"); }, "heart", key: "fav", group: "overlay"),
-            Ui.Button(Skin, "Ordner", () => ShowFolders(g, () => Reopen("folder")), "folder", key: "folder", group: "overlay"));
-        var second = Ui.Row(14,
-            Ui.Button(Skin, "Cover ändern", () => ChangeArt(g, false, () => Reopen("cover")), "image", key: "cover", group: "overlay"),
-            Ui.Button(Skin, "Hintergrund ändern", () => ChangeArt(g, true, () => Reopen("hero")), "image", key: "hero", group: "overlay"),
-            Ui.Button(Skin, "Musik", () => ChooseMusic(g, () => Reopen("music")), "music", key: "music", group: "overlay"),
-            Ui.Button(Skin, "Trigger", () => ChooseTriggers(g, () => Reopen("trigger")), "pad", key: "trigger", group: "overlay"));
-
-        var facts = new WrapPanel { ItemSpacing = 50, LineSpacing = 18 };
-        void Fact(string label, string value) => facts.Children.Add(Ui.Column(2, Ui.Text(label, 19, Skin.Muted), Ui.Text(value, 24, Skin.Text, FontWeight.Medium, 620)));
-        Fact("Spielzeit", Ui.PlayTime(g.PlaySeconds));
-        Fact("Zuletzt gespielt", g.LastPlayed is { } last ? Ui.Ago(last) : "noch nie");
-        Fact(g.Emulator is null ? "Launcher" : "Konsole", g.Emulator is null ? g.Store : $"{g.Store}, läuft mit {g.Emulator}");
-        var folders = Model.Config.Folders.Where(f => f.Games.Contains(g.Id)).Select(f => f.Name).ToList();
-        if (folders.Count > 0) Fact("Ordner", string.Join(", ", folders));
-        if (g.Folders.Count > 0) Fact("Installiert in", g.Folders[0]);
-
-        first.Children.Add(Ui.Button(Skin, "Galerie", () => ShowGallery(g), "camera", key: "gallery", group: "overlay"));
-        if (Model.TuneKindOf(g) != Core.Compat.TuneKind.None)
-            first.Children.Add(Ui.Button(Skin, "Leistung", () => ShowTuning(g, () => Reopen("tune")), "bolt", key: "tune", group: "overlay"));
-        AddTrophies(g, first, facts);
-
-        var title = Ui.Text(g.Title, 68, Skin.Text, Skin.TitleWeight, 1300);
-        title.TextWrapping = TextWrapping.Wrap;
-        title.MaxLines = 2;
-        var about = Ui.Text(Model.Info.Get(g)?.Description ?? "", 23, Skin.Text, maxWidth: 1150);
-        about.TextWrapping = TextWrapping.Wrap;
-        about.LineHeight = 32;
-        about.MaxLines = 4;
-        about.IsVisible = about.Text!.Length > 0;
-        var right = Ui.Column(26, title, about, facts, Ui.Column(14, first, second)).At(HorizontalAlignment.Left, VerticalAlignment.Bottom);
-        Grid.SetColumn(right, 1);
-        var layout = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 60, Margin = new Thickness(100, 0, 100, 130), VerticalAlignment = VerticalAlignment.Bottom,
-            Children = { new Border { Width = 300, Height = 450, CornerRadius = new CornerRadius(Skin.Radius), ClipToBounds = true, Child = cover, VerticalAlignment = VerticalAlignment.Bottom, BoxShadow = BoxShadows.Parse("0 20 60 0 #80000000") }, right }
-        };
-        var hints = Ui.Row(12, Ui.Glyph(PadAction.Confirm, Glyphs, Skin), Ui.Text("Auswählen", 21, Skin.Text), Ui.Glyph(PadAction.Back, Glyphs, Skin), Ui.Text("Zurück", 21, Skin.Text))
-            .At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 100, 20));
-        me = Push(new Panel { Background = Ui.Brush(bg), Children = { hero, shade, new Ambient(Skin), layout, hints } });
-        cover.Show(true);
-        Music?.Want(g);
-        if (focus is not null) Nav.FocusKey(focus);
-    }
+    // ---------- Eigene Bilder ----------
 
     private void ChangeArt(Game g, bool hero, Action done)
     {
@@ -201,7 +58,7 @@ public sealed partial class MainView
             else Toggle(name);
         })));
         options.Add(("Abbrechen", null, () => { }));
-        Menu("In Ordner legen", g.Title, options);
+        Menu("In Ordner legen", g.Title, options, about: g);
     }
 
     /// <param name="done">Bekommt den neuen Namen oder null, wenn der Ordner gelöscht wurde.</param>
@@ -276,41 +133,13 @@ public sealed partial class MainView
     {
         if (_boot is not null) return;
         Sound(Sfx.Boot);
-        var front = Colors.White;
-        // Das Gameview-Zeichen: ein großes Cover, dahinter zwei Karten, die ausfächern
-        Border Slab(double w, double h, double opacity) => new()
-        {
-            Width = w, Height = h, CornerRadius = new CornerRadius(w * 0.16), Background = Ui.Brush(front, opacity), Opacity = 0,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, RenderTransform = Ui.Translate(0),
-            Transitions = [Ui.Number(OpacityProperty, 500), Ui.Move(700)]
-        };
-        Border main = Slab(150, 190, 1), middle = Slab(42, 144, 0.7), last = Slab(30, 104, 0.4);
-        main.Child = new Viewbox { Width = 74, Height = 74, Child = new Canvas { Width = 24, Height = 24, Children = { new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M7 4 L20 12 L7 20 Z"), Fill = Ui.Brush(Skin.Boot) } } } };
-        var ring = new Ellipse
-        {
-            Width = 420, Height = 420, Stroke = Ui.Brush(front, 0.5), StrokeThickness = 2, Opacity = 0, RenderTransform = Ui.Scale(0.4),
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Transitions = [Ui.Number(OpacityProperty, 900), Ui.Move(1300)]
-        };
-        var name = Ui.Text("Gameview", 52, front, Skin.TitleWeight).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 360, 0, 0));
-        name.Opacity = 0;
-        name.Transitions = [Ui.Number(OpacityProperty, 500)];
-        var dark = Color.FromRgb((byte)(Skin.Boot.R / 4), (byte)(Skin.Boot.G / 4), (byte)(Skin.Boot.B / 4));
-        var boot = _boot = new Panel
-        {
-            Children = { ring, last, middle, main, name }, Transitions = [Ui.Number(OpacityProperty, 450)],
-            Background = new RadialGradientBrush
-            {
-                RadiusX = new RelativeScalar(0.8, RelativeUnit.Relative), RadiusY = new RelativeScalar(0.9, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Skin.Boot, 0), new GradientStop(dark, 1) }
-            }
-        };
+        var funke = new FunkeSprite(BootFx.Flight, BootFx.Coat(Skin)) { Steady = true };
+        var logo = new BootFx(Skin) { Steady = true };
+        var boot = _boot = new Panel { Children = { logo, funke }, Transitions = [Ui.Number(OpacityProperty, 450)] };
         _surface.Children.Add(boot);
-        void At(int ms, Action action) => DispatcherTimer.RunOnce(() => { if (_boot == boot) action(); }, TimeSpan.FromMilliseconds(ms));
-        At(60, () => { main.Opacity = 1; main.RenderTransform = Ui.Translate(-44); ring.Opacity = 1; ring.RenderTransform = Ui.Scale(1.5); });
-        At(300, () => { middle.Opacity = 1; middle.RenderTransform = Ui.Translate(66); });
-        At(420, () => { last.Opacity = 1; last.RenderTransform = Ui.Translate(114); });
-        At(700, () => { name.Opacity = 1; ring.Opacity = 0; });
-        At(2000, () => SkipBoot());
+        void End() { if (_boot == boot) SkipBoot(); }
+        logo.Done += End;
+        DispatcherTimer.RunOnce(End, TimeSpan.FromSeconds(3 * BootFx.Length)); // falls gar keine Bilder kommen, etwa im Hintergrund
     }
 
     /// <summary>Jede Taste überspringt die Animation.</summary>
@@ -327,6 +156,8 @@ public sealed partial class MainView
     // ---------- Einführung ----------
 
     private Intro? _intro;
+    private FunkeArrival? _arrival;
+    internal FunkeArrival? Arrival => _arrival;
     public Intro? Introduction => _intro;
 
     /// <param name="clock">Eigene Uhr für Tests.</param>
@@ -345,6 +176,14 @@ public sealed partial class MainView
             _tab = 0;
             if (Skin == intro.Chosen) BuildAll(); else SetSkin(intro.Chosen);
             Curtain(false);
+            if (start != Chapter.Spark) return;
+            // Funke kommt mit und wird zum Licht der Auswahl
+            var funke = new FunkeArrival(() => Nav.Current is { } item && item.TranslatePoint(default, _surface) is { } at ? new Rect(at, item.Bounds.Size) : null, intro.World.Funke.Coat, intro.World.Funke.StarColors, clock);
+            _arrival = funke;
+            funke.Landed += () => { Glow.Press(); Sound(Sfx.Open); };
+            funke.Lit += i => { Sound(Sfx.Move); if (i % 2 == 0) Vibrate(0.18, 40); };
+            funke.Gone += () => { _surface.Children.Remove(funke); if (_arrival == funke) _arrival = null; };
+            _surface.Children.Add(funke);
         };
         intro.Peek += skin =>
         {

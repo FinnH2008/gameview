@@ -16,6 +16,9 @@ public sealed class GameArt : Panel
     private readonly Image _image = new() { Stretch = Stretch.UniformToFill, Opacity = 0, Transitions = [Ui.Number(OpacityProperty, 250)] };
     private readonly bool _wide;
     private bool _wanted;
+    private readonly Control _label;
+    /// <summary>Steht der Titel ohnehin daneben, bleibt das gemalte Cover ohne Schrift.</summary>
+    public bool Named { init => _label.IsVisible = value; }
 
     /// <param name="wide">Querformat mit dem Hintergrundbild und dem Titel darüber.</param>
     public GameArt(Game game, double width, double height, int decode, bool wide = false)
@@ -48,8 +51,15 @@ public sealed class GameArt : Panel
         title.MaxLines = 4;
         title.VerticalAlignment = VerticalAlignment.Bottom;
         title.Margin = new Thickness(13, 10);
-        var label = new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = wide ? 330 : 190, Height = (wide ? 330 : 190) * height / width, Child = title } };
-        if (!wide) { Children.Add(label); Children.Add(_image); return; }
+        var label = _label = new Viewbox { Stretch = Stretch.Uniform, Child = new Border { Width = wide ? 330 : 190, Height = (wide ? 330 : 190) * height / width, Child = title } };
+        if (!wide)
+        {
+            // Etwas Schatten unter die Schrift, sonst verschwindet sie auf hellen Farben
+            Children.Add(new Panel { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#66000000"), 1) } } });
+            Children.Add(label);
+            Children.Add(_image);
+            return;
+        }
         Children.Add(_image);
         Children.Add(new Panel
         {
