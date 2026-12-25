@@ -35,8 +35,7 @@ internal static class Program
         }
         App.ShowSignal = show;
         var builder = AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont();
-        // Notausgang für PCs mit kaputtem Grafiktreiber
-        if (args.Contains("--software")) builder = builder.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] });
+        builder = Graphics.Setup(builder, false, args.Contains("--software"));
         return builder.StartWithClassicDesktopLifetime(args);
     }
 }
@@ -179,6 +178,7 @@ public sealed partial class MainWindow : Window
             Model.Updater?.CleanUp();
             _view.HintYear();
         };
+        Opened += (_, _) => GpuTest.Start(this, _view, Environment.GetCommandLineArgs());
         Closed += (_, _) => { _poll.Stop(); _tower?.Dispose(); _recorder?.Dispose(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
     }
 

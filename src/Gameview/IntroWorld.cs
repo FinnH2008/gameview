@@ -691,6 +691,7 @@ public sealed class IntroWorld : IDisposable
             else flash = 0; // die Kamera blendet selbst
             canvas.Restore();
             if (portal is not null) Rim(canvas, portal, t);
+            GpuTest.Note(_place);
 
             if (flash > 0.01f)
             {

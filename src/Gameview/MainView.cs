@@ -104,7 +104,7 @@ public sealed partial class MainView : Panel
         if (_intro is not null) _surface.Children.Add(_intro);
         if (_show is not null) _surface.Children.Add(_show);
         Glow = new FocusGlow(() => Skin, () => _intro is null && _show is null || HasOverlay ? Nav.Current : null);
-        _surface.Children.AddRange([_layers, Glow, _toasts]);
+        _surface.Children.AddRange([_layers, Glow, _toasts, new Graphics.Watch()]);
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
