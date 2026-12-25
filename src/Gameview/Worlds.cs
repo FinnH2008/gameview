@@ -24,7 +24,7 @@ internal sealed class Worlds
     private static SKImage? _noise;
     private static GRContext? _warmFor;
 
-    public static readonly string[] All = ["void", "nebula", "dunes", "tunnel", "road", "clouds", "orb", "silk", "sea", "blocks", "hall", "warp"];
+    public static readonly string[] All = ["void", "nebula", "road", "clouds", "orb", "silk", "sea", "blocks", "hall", "warp"];
 
     private static string Read(string name)
     {

@@ -18,7 +18,7 @@ public sealed partial class UiTests
         var minimized = 0;
         v.Front += front.Add;
         v.Minimize += () => minimized++;
-        (DemoSystem.Window, MainView.Doubt) = (false, 0.8);
+        (DemoSystem.Window, DemoSystem.Delay, MainView.Doubt) = (false, 1e9, 0.8);
         try
         {
             v.Launch(v.Model.Games.First(g => g.Store == "Steam"));
@@ -28,6 +28,8 @@ public sealed partial class UiTests
             Assert.Contains(v.GetVisualDescendants().OfType<NavItem>(), i => i.Key == "Steam zeigen");
             await Until(() => Texts().Any(t => t.StartsWith("Das dauert.")), "Hinweis auf den Launcher");
             await Shot(w, skin + "-start-wartet");
+            Assert.Equal(SessionPhase.Starting, v.Model.Session.Phase);
+            DemoSystem.Delay = 0;
             await Until(() => v.Model.Session.Phase == SessionPhase.Running, "Prozess läuft");
             await Settle(700);
             // Ohne Fenster kein Schnellmenü und kein Desktop
@@ -45,7 +47,7 @@ public sealed partial class UiTests
         }
         finally
         {
-            (DemoSystem.Window, MainView.Doubt) = (null, 18);
+            (DemoSystem.Window, DemoSystem.Delay, MainView.Doubt) = (null, 2, 18);
             v.Model.Session.StopWatching();
             await Settle(200);
         }
@@ -65,8 +67,14 @@ public sealed partial class UiTests
             Choose(v, "Steam zeigen");
             Assert.False(v.Waiting);
             Assert.Equal(1, minimized);
-            v.Model.Session.StopWatching();
+            // Ungeduldiges Drücken bricht nichts ab, erst die Antwort auf die Rückfrage
+            Choose(v, "Nicht mehr warten");
+            Press(v, PadAction.Confirm);
             await Settle(300);
+            Assert.NotEqual(SessionPhase.Idle, v.Model.Session.Phase);
+            Choose(v, "Nicht mehr warten", "Nicht mehr warten");
+            await Settle(300);
+            Assert.Equal(SessionPhase.Idle, v.Model.Session.Phase);
             Assert.False(v.HasOverlay);
         }
         finally { DemoSystem.Window = null; }

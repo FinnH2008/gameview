@@ -80,6 +80,7 @@ public sealed partial class MainView
         _handover?.Stop();
         _handover = null;
         _launchStatus = null;
+        if (_question is { } q) { _question = null; Remove(q); }
         StayInFront(false);
     }
 
@@ -109,6 +110,15 @@ public sealed partial class MainView
 
     /// <summary>Etwas anderes als Startbühne oder Schnellmenü ist offen, der Spieler benutzt Gameview also gerade.</summary>
     private bool HasOtherOverlay => _overlays.Count > 0 && _overlays[^1] != _sessionOverlay || _overlays.Count == 0;
+
+    private Overlay? _question;
+
+    /// <summary>Wer ungeduldig auf die Taste drückt, soll den Start nicht aus Versehen abbrechen.</summary>
+    private void AskCancel(Game g, Action cancel)
+    {
+        Ask($"Nicht mehr auf {g.Title} warten?", "Das Spiel startet trotzdem weiter. Gameview optimiert dann nur nicht und zählt keine Spielzeit.", ("Weiter warten", () => { }), ("Nicht mehr warten", cancel));
+        _question = _overlays[^1];
+    }
 
     private static string? LauncherOf(Game g) => g.Emulator is null && g.Store is not ("Eigene" or "Retro") ? g.Store : null;
 

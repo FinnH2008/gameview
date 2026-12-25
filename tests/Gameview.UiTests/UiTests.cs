@@ -217,10 +217,15 @@ public sealed partial class UiTests
         int minimized = 0, restored = 0;
         v.Minimize += () => minimized++;
         v.Restore += () => restored++;
-        Press(v, PadAction.Confirm);
-        await Settle();
-        Assert.Equal(SessionPhase.Starting, v.Model.Session.Phase);
-        await Shot(w, "sitzung-start");
+        DemoSystem.Delay = 1e9;
+        try
+        {
+            Press(v, PadAction.Confirm);
+            await Settle();
+            Assert.Equal(SessionPhase.Starting, v.Model.Session.Phase);
+            await Shot(w, "sitzung-start");
+        }
+        finally { DemoSystem.Delay = 2; }
         async Task Until(Func<bool> ok) { for (var i = 0; i < 200 && !ok(); i++) await Settle(50); Assert.True(ok()); }
         await Until(() => minimized == 1);
         Assert.True(v.Model.Optimizer.Active);
@@ -778,7 +783,7 @@ public sealed partial class UiTests
         Assert.Equal(TriggerMode.Pedals, intro.Triggers);
         (x, y) = (0.15, 0);
         Feel(0, 1);
-        await Until(() => intro.TitleText.Contains("bremsen"), 15000);
+        await Until(() => intro.TitleText.Contains("bremsen"), 30000);
         await Snap(w, $"intro-demo-fahrt-{dualSense}");
         Feel(1);
         await Wait(500);
@@ -801,6 +806,31 @@ public sealed partial class UiTests
         await Gone(v);
         Assert.Equal("ps5", v.Skin.Id); // die Demo allein ändert nichts
     }, "ps5", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
+
+    [Fact]
+    public Task Lichtrennen_beginnt_auf_Wunsch_neu_und_geht_nach_einem_Crash_weiter() => Run(async (v, w) =>
+    {
+        v.SetController(GlyphSet.Xbox);
+        v.PlayIntro(() => _time, Chapter.Device);
+        var intro = v.Introduction!;
+        intro.Feel(new PadFeel());
+        await Wait(1500);
+        for (var i = 0; i < 9 && intro.Trial != Trial.Drive; i++) { Press(v, PadAction.Confirm); await Wait(700); }
+        Assert.Equal(Trial.Drive, intro.Trial);
+        intro.Feel(new PadFeel { R = 1 });
+        // Gleich nach dem Durchbruch neu starten: vom alten Lauf darf kein Text mehr kommen
+        await Until(() => intro.TitleText.StartsWith("Da vorn"), 30000);
+        await Until(() => intro.TitleText == "", 15000);
+        Press(v, PadAction.Back);
+        await Wait(1500);
+        Assert.Equal(Trial.Drive, intro.Trial);
+        Assert.Equal("Lichtrennen.", intro.TitleText);
+        // Ungebremst durch die Wand
+        await Until(() => intro.TitleText == "Rums.", 45000);
+        await Wait(900);
+        await Snap(w, "intro-demo-crash");
+        await Until(() => intro.Trial == Trial.Fly);
+    }, "xbox", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
 
     [Fact]
     public Task Controller_Demo_laesst_sich_ueberspringen_und_neu_beginnen() => Run(async (v, w) =>

@@ -55,6 +55,8 @@ public sealed class IntroWorld : IDisposable
     private SKColor[] _bloomColors = [];
     private int _soften = SoftH;
     private float _smooth;
+    /// <summary>Lichtpunkte, die sich im Fahrtwind zu Strichen ziehen: Länge als Stufe, Mitte, Richtung mal Größe.</summary>
+    private (byte Kind, float X, float Y, float Cos, float Sin)[] _trails = [];
     private SKRect[] _rects = [];
     private SKRotationScaleMatrix[] _places = [];
     private SKColor[] _colors = [];
@@ -238,13 +240,13 @@ public sealed class IntroWorld : IDisposable
         var (share, x, y, z, size) = shape switch
         {
             Shape.Orb => (0.10f, 0.02f, -0.16f, 0f, 0.008f), Shape.Ribbons => (0.09f, 0.07f, 0.02f, 0f, 0.006f), Shape.Waves => (0.05f, 0.05f, -0.03f, 0f, 0.007f), Shape.Halves => (0.03f, 0.03f, 0.22f, 0f, 0.016f),
-            Shape.Shelf => (0.07f, 0.03f, -0.02f, -0.12f, 0.006f), Shape.Barrel => (0.10f, 0f, 0f, -(1.2f + 5 * _r), 0.009f), Shape.Road => (0.07f, 0f, 0f, 0f, 0.007f), _ => (0.06f, 0f, 0f, 0f, 0.006f)
+            Shape.Shelf => (0.07f, 0.03f, -0.02f, -0.12f, 0.006f), _ => (0.06f, 0f, 0f, 0f, 0.006f)
         };
         if (i >= _count * share) return default;
         var p = new P { Size = size * (0.5f + d) };
         // Wer am Rand hinausweht, kommt auf der anderen Seite wieder herein
         static float Wrap(float v) => v - MathF.Floor(v);
-        var run = shape is Shape.Road or Shape.Sky ? _run * 0.12f : 0;
+        var run = shape is Shape.Sky ? _run * 0.12f : 0;
         (p.X, p.Y) = ((Wrap(a + x * t * (0.5f + c)) - 0.5f) * 6.4f, (Wrap(b + y * t * (0.5f + d)) - 0.5f) * 3.8f);
         p.Z = Wrap(c + z * t * 0.12f - run) * 7.2f - 2.4f;
         p.X += 0.10f * MathF.Sin(t * 0.7f + d * 40); p.Y += 0.08f * MathF.Sin(t * 0.9f + a * 40);
@@ -261,8 +263,6 @@ public sealed class IntroWorld : IDisposable
             case Shape.Waves: Paint(ref p, 0.45f, 0.85f, 1, light * (p.Y < 0.35f ? 1 : 0.2f)); break;
             case Shape.Halves: { var tone = i % 4; Paint(ref p, tone is 0 or 1 ? 1 : 0.1f, tone == 1 ? 0.75f : tone == 0 ? 0.25f : 0.8f, tone is 2 or 3 ? 1 : 0.2f, 0.55f * (0.4f + 0.6f * light)); break; }
             case Shape.Shelf: Paint(ref p, 1, 0.72f, 0.36f, light * 0.8f); break;
-            case Shape.Barrel: Paint(ref p, 1, 0.55f, 0.28f, light); break;
-            case Shape.Road: Paint(ref p, 0.6f, 0.75f, 1, light * Math.Clamp((float)Speed / 5, 0, 1)); break;
             default: Paint(ref p, 1, 0.85f, 0.7f, light * 0.6f); break;
         }
         return p;
@@ -273,12 +273,127 @@ public sealed class IntroWorld : IDisposable
     {
         Shape.Galaxy or Shape.Figure when Ground is not null => Ground,
         Shape.Void or Shape.Twins => "void", Shape.Galaxy or Shape.Figure => "nebula", Shape.Orb => "orb", Shape.Ribbons => "silk", Shape.Waves => "sea", Shape.Halves => "blocks", Shape.Shelf => "hall",
-        Shape.Bow => "dunes", Shape.Barrel => "tunnel", Shape.Road => "road", Shape.Sky => "clouds", Shape.Warp => "warp", _ => null
+        Shape.Bow => "nebula", Shape.Barrel or Shape.Road => "road", Shape.Sky => "clouds", Shape.Warp => "warp", _ => null
     };
+
+    /// <summary>Stand des Rennens, solange die Straße zu sehen ist.</summary>
+    internal Track? Track { get; set; }
+
+    /// <summary>Straße, Tore, Turboringe und Wände des Lichtrennens. Alles ist aus Lichtpunkten, die am Wagen vorbeischießen.</summary>
+    private P Drive(int i, float t)
+    {
+        float a = _a[i], b = _b[i], c = _c[i], d = _d[i];
+        var p = new P { Size = 0.008f + 0.004f * d };
+        if (Track is not { } k) return Star(i, t);
+        if (i % 11 == 0)
+        {
+            // Sterne über der Straße, in Kurven wandern sie mit
+            var star = Star(i, t);
+            star.X = (star.X - k.Heading * 3.6f + 40 * 9.2f) % 9.2f - 4.6f;
+            if (star.Y > 0) star.Y = -star.Y;
+            star.Z = 4;
+            return star;
+        }
+        const float Length = Track.Far - Track.Near;
+        // Feste Plätze entlang der Strecke: sie kommen näher und tauchen hinten wieder auf
+        float Ahead(float place, float length) { var z = (place - k.Way) % length; return (z < 0 ? z + length : z) + Track.Near; }
+        float x, y = Track.Ground, z, power;
+        var zone = k.Zone;
+        if (k.Wall < Track.Far + 2 && (c > 0.90f || i % 5 == 1))
+        {
+            // Die Wand: ein Gitter aus Licht quer über die Straße
+            if (k.Wall < Track.Near) return default;
+            z = k.Wall;
+            var across = i % 2 == 0;
+            x = ((across ? a : MathF.Round(a * 16) / 16) - 0.5f) * 5.2f;
+            y = Track.Ground - (across ? MathF.Round(b * 8) / 8 : b) * 2.1f;
+            var wave = 0.5f + 0.5f * MathF.Sin(t * 5 - x * 3 + y * 4);
+            var close = Math.Clamp(1.25f - z / Track.Far, 0, 1);
+            if (k.Final) Paint(ref p, 1, 0.16f + 0.15f * wave, 0.10f, (0.35f + 0.75f * wave) * close); else Paint(ref p, 1, 0.86f, 0.55f + 0.4f * wave, (0.35f + 0.65f * wave) * close);
+            p.Size = 0.013f;
+            (p.X, p.Y, p.Z) = k.Place(x, y, z);
+            return p;
+        }
+        if (c < 0.30f)
+        {
+            // Landschaft: Wellen aus Licht links und rechts
+            var side = i % 2 == 0 ? 1 : -1;
+            float far;
+            if (i % 3 != 0) { far = MathF.Floor(a * 11) * 0.52f; z = Ahead(b * Length, Length); }
+            else { far = a * 5.6f; z = Ahead(MathF.Floor(b * 24), 24); }
+            var s = k.Way + z;
+            var hill = Ease(far / 3.4f) * (0.55f + 0.45f * MathF.Sin(s * 0.42f + far * 0.9f) * MathF.Cos(s * 0.17f + side * 2)) * 1.25f;
+            (x, y, power) = (side * (Half + 0.42f + far), y - hill, 0.42f + 0.85f * hill * hill);
+        }
+        else if (c < 0.50f)
+        {
+            // Rand und gestrichelte Mitte
+            var lane = i % 3 - 1;
+            x = lane * Half + (a - 0.5f) * 0.035f;
+            z = lane == 0 ? Ahead(MathF.Floor(b * 12) * 2 + d * 0.8f, 24) : Ahead(b * Length, Length);
+            power = lane == 0 ? 0.75f * Math.Clamp(z * 0.8f, 0.12f, 1) : 1; // unten steht die Schrift
+            // Wer den Rand streift, bringt ihn zum Glühen
+            if (lane != 0 && k.X * lane > Half - 0.16f && z < 5) { zone = 0.85f; power = 1.8f; p.Size = 0.014f; }
+        }
+        else if (c < 0.80f || k.Rings.Length == 0)
+        {
+            // Tore, alle sechs in einer anderen Form
+            const int Count = 9;
+            z = Ahead(i % Count * (float)Race.GateGap, Count * (float)Race.GateGap);
+            var gate = (int)MathF.Round((k.Way + z) / (float)Race.GateGap);
+            var corners = (gate / 6 % 4) switch { 0 => 4, 1 => 6, 2 => 40, _ => 3 };
+            var round = a * corners;
+            var (s0, c0) = MathF.SinCos((MathF.Floor(round) + 0.5f) * MathF.Tau / corners);
+            var (s1, c1) = MathF.SinCos((MathF.Floor(round) + 1.5f) * MathF.Tau / corners);
+            var f = round % 1;
+            var size = corners == 3 ? 2.5f : corners == 4 ? 2.35f : 1.85f;
+            (x, y) = ((s0 + (s1 - s0) * f) * size * 1.12f, -0.22f + (c0 + (c1 - c0) * f) * size * (corners == 4 ? 0.62f : corners == 3 ? 0.72f : 0.78f));
+            (x, y) = (x + (b - 0.5f) * 0.03f, y + (d - 0.5f) * 0.03f);
+            zone += 0.16f * MathF.Sin(gate * 1.3f);
+            power = 1.05f + 0.5f * k.Boost;
+            p.Size = 0.011f;
+        }
+        else
+        {
+            // Turboringe mit Pfeilen auf der Straße davor
+            var which = i % 3;
+            if (which >= k.Rings.Length) return default;
+            var (rz, rx, gone) = k.Rings[which];
+            var beat = 0.75f + 0.25f * MathF.Sin(t * 9 - rz);
+            if (d < 0.68f)
+            {
+                var (sin, cos) = MathF.SinCos(a * MathF.Tau + t * 1.5f);
+                var size = 0.36f + 0.03f * (b < 0.5f ? 0 : 1) + gone * 0.5f;
+                (x, y, z) = (rx + sin * size, Track.Ground - 0.40f + cos * size, rz);
+                power = 1.5f * beat * (1 - 0.6f * gone);
+            }
+            else
+            {
+                var arrow = MathF.Floor(b * 3);
+                z = rz - 1.1f - arrow * 0.7f + 0.34f * (1 - 2 * Math.Abs(a - 0.5f));
+                x = rx + (a - 0.5f) * 0.62f;
+                power = gone > 0 ? 0 : 0.5f + 0.9f * Math.Max(0, MathF.Sin(t * 10 + arrow * 1.4f));
+            }
+            var fade = Math.Clamp(1.2f - z * 0.045f, 0, 1);
+            Paint(ref p, 1, 0.78f, 0.28f, power * fade);
+            p.Size = 0.013f;
+            (p.X, p.Y, p.Z) = k.Place(x, y, z);
+            return p;
+        }
+        if (k.Warp > 0.01f) zone += k.Warp * 0.6f * MathF.Sin(z * 1.7f + t * 9 + i % 3 * 2);
+        var (r, g, bl) = Track.Tone(zone);
+        // In der Ferne leiser, ganz hinten blendet es ein statt aufzutauchen
+        power *= Math.Clamp(1.10f - z * 0.044f, 0.04f, 1) * Math.Clamp((Track.Far - z) * 0.6f, 0, 1);
+        Paint(ref p, r, g, bl, power);
+        (p.X, p.Y, p.Z) = k.Place(x, y, z);
+        return p;
+    }
+
+    private const float Half = (float)Race.Half;
 
     private P At(Shape shape, int i, float t)
     {
-        if (_film && shape is (>= Shape.Orb and <= Shape.Shelf) or Shape.Barrel or Shape.Road or Shape.Sky) return Dust(shape, i, t);
+        if (_film && shape is (>= Shape.Orb and <= Shape.Shelf) or Shape.Sky) return Dust(shape, i, t);
         float a = _a[i], b = _b[i], c = _c[i], d = _d[i];
         var p = new P { Size = 0.007f + d * d * 0.012f };
         switch (shape)
@@ -537,53 +652,22 @@ public sealed class IntroWorld : IDisposable
             {
                 // Tunnel aus sechs verdrehten Schienen, der Zeiger ist das Visier
                 if (i % 6 == 0) return Star(i, t);
-                var z = (b * 10 - _run * 0.6f - t * 0.35f) % 10;
-                if (z < 0) z += 10;
-                var ring = c < 0.4f;
-                if (ring) z = MathF.Floor(z * 1.2f) / 1.2f;
+                const float Deep = 14;
+                var ring = c < 0.45f;
+                // Die Ringe haben feste Plätze und kommen als Ganzes näher
+                var z = ((ring ? MathF.Floor(b * 16) / 16 : b) * Deep - _run * 0.6f - t * 0.35f) % Deep;
+                if (z < 0) z += Deep;
                 var angle = (ring ? a : MathF.Floor(a * 6) / 6 + 0.012f * (d - 0.5f)) * MathF.Tau + z * 0.16f + _wind * 0.35f;
                 var r = 1.55f + 0.05f * MathF.Sin(z * 3 + t * 2);
                 (p.X, p.Y, p.Z) = (MathF.Cos(angle) * r, MathF.Sin(angle) * r * 0.8f - 0.2f, z - 1.6f);
                 p.X += _aimX * -0.03f * z; p.Y += _aimY * -0.03f * z;
-                Paint(ref p, 0.45f + 0.55f * _r, 0.4f + 0.2f * _r, 1 - 0.7f * _r, (ring ? 0.35f : 0.75f) * Math.Clamp(1.2f - z * 0.1f, 0.1f, 1));
-                return p;
-            }
-            case Shape.Road:
-            {
-                // Nächtliche Straße aus Licht, rechts Gas, links Bremse
-                if (i % 9 == 0) return Star(i, t);
-                var fast = Math.Clamp((float)Speed / 8, 0, 1);
-                var z = (b * 12 - _run) % 12;
-                if (z < 0) z += 12;
-                float x, y = 0.52f, power;
-                if (c < 0.42f) { x = (MathF.Floor(a * 23) - 11) * 0.42f; power = 0.32f; } // Längslinien
-                else if (c < 0.68f) { z = (MathF.Floor(b * 20) * 0.6f - _run) % 12; if (z < 0) z += 12; x = (a - 0.5f) * 9.6f; power = 0.32f; } // Querlinien
-                else if (c < 0.82f)
-                {
-                    // Fahrbahnrand und gestrichelte Mitte
-                    var lane = i % 3 - 1;
-                    x = lane * 0.92f + (a - 0.5f) * 0.03f;
-                    if (lane == 0) { z = (MathF.Floor(b * 10) * 1.2f + d * 0.55f - _run) % 12; if (z < 0) z += 12; }
-                    power = 1;
-                }
-                else
-                {
-                    // Lichtmasten
-                    z = (MathF.Floor(b * 8) * 1.5f - _run) % 12;
-                    if (z < 0) z += 12;
-                    var side = i % 2 == 0 ? 1 : -1;
-                    if (a < 0.7f) { x = side * 1.5f; y = 0.52f - a / 0.7f * 1.15f; } else { x = side * (1.5f - (a - 0.7f) / 0.3f * 0.45f); y = -0.63f; }
-                    power = 0.9f;
-                }
-                // In die Kurve legen
-                (p.X, p.Y, p.Z) = (x - _aimX * 0.5f + _aimX * 0.05f * z * z, y, z - 1.9f);
-                var (rs, rc) = MathF.SinCos(_aimX * 0.12f);
-                (p.X, p.Y) = (p.X * rc - p.Y * rs, p.X * rs + p.Y * rc);
-                var braking = _l * Math.Min(1, fast * 3);
-                Paint(ref p, 0.15f + 0.85f * Math.Max(fast * d, braking), 0.6f - 0.35f * Math.Max(fast * c, braking), 1 - 0.7f * braking, power * Math.Clamp(1.15f - z * 0.085f, 0.05f, 1));
+                // Jeder Schuss läuft als helle Welle durch den Tunnel
+                var shot = _r * MathF.Exp(-MathF.Pow((t * 9 % Deep - z) * 0.9f, 2));
+                Paint(ref p, 0.45f + 0.55f * _r, 0.4f + 0.2f * _r, 1 - 0.7f * _r, ((ring ? 0.60f : 0.85f * Math.Clamp(z * 0.5f, 0.3f, 1)) + 1.1f * shot) * Math.Clamp(1.2f - z * 0.075f, 0.08f, 1) * Math.Clamp((Deep - z) * 0.7f, 0, 1));
                 p.Size = 0.010f;
                 return p;
             }
+            case Shape.Road: return Drive(i, t);
             case Shape.Sky:
             {
                 // Wolkenmeer aus Licht: weiche Hügel, die unter einem wegziehen
@@ -718,6 +802,7 @@ public sealed class IntroWorld : IDisposable
     public double Progress => _progress;
     /// <summary>Alles übersetzt und ein paar Bilder zur Probe gezeichnet. Ohne Grafikkarte sofort.</summary>
     public bool Prepared => _warm >= 3;
+    private float _floor, _groundAt;
     private float _placeAt = -100, _orbit, _whirl;
     private (float X, float Y) _birth;
 
@@ -762,11 +847,23 @@ public sealed class IntroWorld : IDisposable
             {
                 "void" => (0, _middle, 0, Spark ? 0.10f + 0.90f * _charge : -1),
                 "clouds" => (_run * 0.5f, (float)Flight.Height, 0, 0.15f),
-                "tunnel" or "dunes" => (_run * 0.6f, _r, 0, 0),
-                "road" => (_run * 0.5f, _r, _l * Math.Min(1, (float)Speed), Math.Clamp((float)Speed / 8.5f, 0, 1)),
+                "road" when _to == Shape.Road && Track is { } k => (k.Way % 1000, k.Boost, k.Brake, k.Fast),
+                "road" => (_run * 0.6f % 1000, 0.5f * _r * MathF.Pow(0.5f + 0.5f * MathF.Sin(t * 75), 2), 0, 0.30f + 0.45f * _r), // im Takt der Schüsse
                 _ => (_wind, _r, _l, Ground is null ? 0 : 1)
             }
         };
+        if (place == "road")
+        {
+            // Im Schießtunnel gibt es keinen Boden, erst zum Rennen zieht er ein
+            _floor += ((_to == Shape.Road ? 1 : 0) - _floor) * Math.Min(1, (t - _groundAt) * 2.5f);
+            _groundAt = t;
+            if (_to == Shape.Road && Track is { } road)
+            {
+                scene.Q = (road.End.X, -road.End.Y, road.Lean, road.Zone);
+                scene.F = (road.Warp, road.Heading, _floor, 0);
+            }
+            else (scene.Q, scene.F) = ((-_aimX * 0.12f, 0.24f - _aimY * 0.12f, 0, 0.62f + 0.38f * _r), (0, _aimX * 0.15f, _floor, 0));
+        }
         if (place == "clouds") scene.Q = ((float)Flight.X, (float)Flight.Y, 0, 0);
         if (!Worlds.Paint(world.Canvas, place, scene, w, h)) return false;
         if (_worlds.Surface(context, "mix", w, h) is not { } mix) return false;
@@ -805,7 +902,7 @@ public sealed class IntroWorld : IDisposable
         var lens = new Worlds.Lens
         {
             Shock = age < 2.2f ? (0, 0, age * 1.9f, 3.2f * MathF.Exp(-age * 1.7f)) : ring,
-            Fringe = 0.55f + 5 * MathF.Exp(-Math.Max(0, age) * 3) + 1.6f * _burst + (_warpAt < 0 ? 0 : 3.5f * Math.Clamp((t - _warpAt) / 2, 0, 1)) + (_to == Shape.Road ? Math.Clamp((float)Speed / 9, 0, 1) * 1.6f : 0),
+            Fringe = 0.55f + 5 * MathF.Exp(-Math.Max(0, age) * 3) + 1.6f * _burst + (_warpAt < 0 ? 0 : 3.5f * Math.Clamp((t - _warpAt) / 2, 0, 1)) + (_to == Shape.Road && Track is { } fast ? 0.7f * fast.Fast * fast.Fast + 1.6f * fast.Boost * fast.Boost + 3.5f * fast.Warp : 0),
             Glow = place == "blocks" ? 0.10f : place == "clouds" ? 0.42f : 0.55f, Vignette = place == "blocks" ? 0.22f : 0.42f, Flash = flash
         };
         Worlds.Show(canvas, picture, halo, lens, t % 100, width, height);
@@ -838,6 +935,7 @@ public sealed class IntroWorld : IDisposable
         _rects = new SKRect[_count];
         _places = new SKRotationScaleMatrix[_count];
         _colors = new SKColor[_count];
+        _trails = new (byte, float, float, float, float)[_count];
         Array.Fill(_rects, new SKRect(0, 0, 32, 32));
     }
 
@@ -853,6 +951,9 @@ public sealed class IntroWorld : IDisposable
         var skin = _to is >= Shape.Orb and <= Shape.Shelf;
         var frame = Ease((float)Portal);
         float frameX = _aspect * (float)PortalScale * Ease((float)Portal * 1.6f), frameY = (float)PortalScale * Ease((float)Portal * 1.6f - 0.6f);
+        // Belichtungszeit der Fahrt: je schneller, desto länger die Striche
+        var blur = _to == Shape.Road && !moving && Track is { } track ? track.Pace * (0.020f + 0.05f * track.Warp + 0.012f * track.Boost)
+            : _to == Shape.Barrel && !moving ? ((float)Speed * 0.6f + 0.35f) * 0.045f : 0;
         for (var i = 0; i < _count; i++)
         {
             var p = At(_to, i, t);
@@ -910,11 +1011,26 @@ public sealed class IntroWorld : IDisposable
             var dim = 1 - near * 0.85f;
             var scale = Math.Max(size, 1.1f) / 9f; // im Bildchen ist der helle Kern etwa 9 Punkte breit
             _places[i] = new SKRotationScaleMatrix(scale, 0, p.X * s - 16 * scale, p.Y * s - 16 * scale);
+            _trails[i].Kind = 0;
+            if (blur > 0 && _gpu)
+            {
+                // Wo der Punkt beim letzten Bild war, dorthin zieht er sich lang
+                var back = unit / (depth + blur);
+                float x0 = p.X * back, y0 = p.Y * back, dx = p.X * s - x0, dy = p.Y * s - y0;
+                var length = MathF.Sqrt(dx * dx + dy * dy);
+                var ratio = length / (scale * 17);
+                if (ratio > 1.3f)
+                {
+                    var kind = ratio < 2.8f ? 1 : ratio < 5.6f ? 2 : ratio < 11 ? 3 : 4;
+                    _trails[i] = ((byte)kind, x0 + dx / 2, y0 + dy / 2, dx / length * scale, dy / length * scale);
+                    dim *= 1 / MathF.Pow(ratio, 0.30f);
+                }
+            }
             if (_film)
             {
                 // Die Welt leuchtet selbst, die Punkte setzen nur noch Glanzlichter. Wo sie dicht liegen, werden sie zarter
                 var middle = MathF.Exp(-(p.X * p.X + p.Y * p.Y) * 3.5f);
-                dim *= _to switch { Shape.Void => 0.50f * (1 - 0.88f * _charge * middle) * (1 - 0.45f * _charge), Shape.Galaxy => 0.42f * (1 - 0.72f * middle), Shape.Figure => 0.46f, Shape.Warp => 0.5f, Shape.Bow => 0.20f, Shape.Twins => 0.55f, _ => 0.85f };
+                dim *= _to switch { Shape.Void => 0.50f * (1 - 0.88f * _charge * middle) * (1 - 0.45f * _charge), Shape.Galaxy => 0.42f * (1 - 0.72f * middle), Shape.Figure => 0.46f, Shape.Warp => 0.5f, Shape.Bow => 0.46f, Shape.Twins => 0.55f, _ => 0.85f };
             }
             _colors[i] = new SKColor(Byte(p.R * dim), Byte(p.G * dim), Byte(p.B * dim));
         }
@@ -1127,12 +1243,21 @@ public sealed class IntroWorld : IDisposable
     {
         if (_sprite is null)
         {
-            using var surface = SKSurface.Create(new SKImageInfo(64, 64, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var surface = SKSurface.Create(new SKImageInfo(512, 192, SKColorType.Rgba8888, SKAlphaType.Premul));
             using var glow = new SKPaint();
             glow.IsAntialias = true;
             glow.Shader = SKShader.CreateRadialGradient(new SKPoint(32, 32), 32,
                 [SKColors.White, new SKColor(255, 255, 255, 210), new SKColor(255, 255, 255, 46), new SKColor(255, 255, 255, 0)], [0, 0.18f, 0.42f, 1], SKShaderTileMode.Clamp);
             surface.Canvas.DrawRect(0, 0, 64, 64, glow);
+            // Darunter derselbe Punkt als Strich: zwei, vier, acht und sechzehn Mal so lang wie hoch
+            for (var k = 1; k <= 4; k++)
+            {
+                surface.Canvas.Save();
+                surface.Canvas.Translate(0, 32 + 32 * k);
+                surface.Canvas.Scale((1 << k) * 0.5f, 0.5f);
+                surface.Canvas.DrawRect(0, 0, 64, 64, glow);
+                surface.Canvas.Restore();
+            }
             _sprite = surface.Snapshot();
         }
         using var paint = new SKPaint { BlendMode = SKBlendMode.Plus };
@@ -1149,7 +1274,14 @@ public sealed class IntroWorld : IDisposable
         for (var i = 0; i < _places.Length; i++)
         {
             var p = _places[i];
-            _fine[i] = new SKRotationScaleMatrix(p.SCos / 2, 0, p.TX, p.TY);
+            var trail = _trails[i];
+            if (trail.Kind == 0) { _fine[i] = new SKRotationScaleMatrix(p.SCos / 2, 0, p.TX, p.TY); if (_sharp[i].Right != 64 || _sharp[i].Top != 0) _sharp[i] = new SKRect(0, 0, 64, 64); }
+            else
+            {
+                var half = 16 << trail.Kind;
+                _sharp[i] = new SKRect(0, 32 + 32 * trail.Kind, half * 2, 64 + 32 * trail.Kind);
+                _fine[i] = new SKRotationScaleMatrix(trail.Cos, trail.Sin, trail.X - trail.Cos * half + trail.Sin * 16, trail.Y - trail.Sin * half - trail.Cos * 16);
+            }
             if (i % Every != 0) continue;
             // Derselbe Punkt, vier Mal so groß und ganz zart: das gibt das Leuchten
             var grow = p.SCos * 2;
