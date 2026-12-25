@@ -140,7 +140,7 @@ Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern ver
 ## Release veröffentlichen
 
 1. Version in `Directory.Build.props` erhöhen und den Text in `docs/release.md` anpassen.
-2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.9.0`, und veröffentlichen. Alternativ `git tag v0.9.0 && git push origin v0.9.0`.
+2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.10.0`, und veröffentlichen. Alternativ `git tag v0.10.0 && git push origin v0.10.0`.
 3. GitHub baut und testet die App und hängt die Programme für Windows, Linux und Mac an. Das dauert etwa zehn Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
 
 Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build › Run workflow* mit dem Haken bei „Danach als Release veröffentlichen“.
