@@ -173,6 +173,17 @@ public static class Style
 
     public enum Entry { Page, Dialog, Toast }
 
+    /// <summary>Lässt Elemente nacheinander erscheinen.</summary>
+    public static void Cascade(Skin skin, IReadOnlyList<Control> items)
+    {
+        for (var i = 0; i < items.Count && i < 24; i++)
+        {
+            var (item, wait) = (items[i], TimeSpan.FromMilliseconds(70 + 55 * i));
+            item.Opacity = 0;
+            DispatcherTimer.RunOnce(() => Enter(skin, item, Entry.Page), wait);
+        }
+    }
+
     /// <summary>Womit etwas erscheint: Xbox steigt auf, PS5 schwebt heran, PS4 gleitet seitlich, Switch hüpft, Gameview rollt auf.</summary>
     public static void Enter(Skin skin, Control c, Entry kind)
     {

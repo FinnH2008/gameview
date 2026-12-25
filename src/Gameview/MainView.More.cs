@@ -130,6 +130,7 @@ public sealed partial class MainView
                 head.Margin = new Thickness(0, shelves.Children.Count == 0 ? 0 : 18, 0, 0);
                 var grid = new WrapPanel { ItemSpacing = 16, LineSpacing = 16 };
                 foreach (var t in items.Take(room)) grid.Children.Add(TrophyTile(t, () => Tell(t)));
+                Style.Cascade(Skin, grid.Children);
                 shelves.Children.AddRange([head, grid]);
                 if (items.Count > room) shelves.Children.Add(Ui.Text($"und {items.Count - room} weitere", 21, Skin.Muted));
             }
@@ -153,7 +154,7 @@ public sealed partial class MainView
             Background = Ui.Brush(bg),
             Children =
             {
-                hero, shade,
+                hero, shade, new Ambient(Skin),
                 new Grid { ColumnDefinitions = new ColumnDefinitions("400,*"), ColumnSpacing = 60, Margin = new Thickness(100, 70, 95, 90), ClipToBounds = true, Children = { left, right } },
                 OverlayHints((PadAction.Back, "Zurück"))
             }
@@ -448,7 +449,7 @@ public sealed partial class MainView
             var text = Ui.Text(label, 27, Skin.Text, FontWeight.Medium, 220);
             text.HorizontalAlignment = picture.HorizontalAlignment = HorizontalAlignment.Center;
             var ring = new Border { CornerRadius = new CornerRadius(110), BorderThickness = new Thickness(7), Padding = new Thickness(6), Child = picture, HorizontalAlignment = HorizontalAlignment.Center, RenderTransform = Ui.Scale(1), Transitions = [Ui.Move()] };
-            var item = new NavItem { Key = key, Group = "overlay", Width = 240, Confirm = confirm, Child = Ui.Column(16, ring, text) };
+            var item = new NavItem { Key = key, Group = "overlay", Width = 240, CornerRadius = new CornerRadius(Skin.Id == "ps4" ? 2 : 34), Padding = new Thickness(0, 14), Confirm = confirm, Child = Ui.Column(16, ring, text) };
             item.Look = on => { ring.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent; ring.RenderTransform = Ui.Scale(on ? 1.06 : 0.94); text.Opacity = on ? 1 : 0.7; };
             item.Look(false);
             return item;
@@ -473,7 +474,7 @@ public sealed partial class MainView
         me = Push(new Panel
         {
             Background = Ui.Brush(Color.FromRgb(Skin.BgBottom.R, Skin.BgBottom.G, Skin.BgBottom.B)),
-            Children = { Ui.Column(12, title, note, row).At(HorizontalAlignment.Center, VerticalAlignment.Center), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Menu, "Löschen"), (PadAction.Back, "Schließen")) }
+            Children = { new Ambient(Skin), Ui.Column(12, title, note, row).At(HorizontalAlignment.Center, VerticalAlignment.Center), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Menu, "Löschen"), (PadAction.Back, "Schließen")) }
         }, handle: a =>
         {
             if (a != PadAction.Menu || profiles.FirstOrDefault(p => "profile:" + p.Id == Nav.Current?.Key) is not { } p) return false;
@@ -483,6 +484,7 @@ public sealed partial class MainView
             return true;
         });
         Nav.FocusKey("profile:" + Model.Config.ProfileId);
+        Style.Cascade(Skin, row.Children);
     }
 
     private void UseProfile(string id)

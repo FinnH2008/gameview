@@ -171,7 +171,7 @@ public sealed partial class MainView
         };
         var hints = Ui.Row(12, Ui.Glyph(PadAction.Confirm, Glyphs, Skin), Ui.Text("Auswählen", 21, Skin.Text), Ui.Glyph(PadAction.Back, Glyphs, Skin), Ui.Text("Zurück", 21, Skin.Text))
             .At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 100, 20));
-        me = Push(new Panel { Background = Ui.Brush(bg), Children = { hero, shade, layout, hints } });
+        me = Push(new Panel { Background = Ui.Brush(bg), Children = { hero, shade, new Ambient(Skin), layout, hints } });
         cover.Show(true);
         Music?.Want(g);
         if (focus is not null) Nav.FocusKey(focus);

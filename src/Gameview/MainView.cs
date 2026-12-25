@@ -436,9 +436,9 @@ public sealed partial class MainView : Panel
         var item = Option(label, null, action);
         item.Width = width;
         item.Height = 62;
-        item.Padding = default;
         var look = item.Look!;
-        item.Look = on => { look(on); item.Child!.HorizontalAlignment = HorizontalAlignment.Center; };
+        // Der Skin setzt bei jedem Wechsel seinen Zeilenabstand; in eine Taste passt der nicht
+        item.Look = on => { look(on); item.Padding = default; item.Child!.HorizontalAlignment = HorizontalAlignment.Center; item.Child.VerticalAlignment = VerticalAlignment.Center; };
         item.Look(false);
         return item;
     }
