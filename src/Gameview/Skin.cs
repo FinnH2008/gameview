@@ -61,7 +61,7 @@ public sealed record Skin
         new()
         {
             Id = "switch", Name = "Switch-Stil", Blurb = "Hell, große Kacheln in der Mitte", Layout = HomeLayout.Center, Glyphs = GlyphSet.Switch,
-            BgTop = C("#EDEDED"), BgBottom = C("#E4E4E4"), Text = C("#2B2B2B"), Muted = C("#66696C"), Panel = C("#FFFFFF"),
+            BgTop = C("#EDEDED"), BgBottom = C("#E4E4E4"), Text = C("#2B2B2B"), Muted = C("#5F6265"), Panel = C("#FFFFFF"),
             Ring = C("#12A5C4"), Accent = C("#2C53E8"), OnAccent = Colors.White, Radius = 4, Light = true, Header = HeaderStyle.Switch, Flat = true, TitleWeight = FontWeight.Medium, Boot = C("#D7263D")
         },
         new()

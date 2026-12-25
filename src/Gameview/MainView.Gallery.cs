@@ -140,11 +140,11 @@ public sealed partial class MainView
             (item.CornerRadius, item.OnFocus, item.Transitions) = (new CornerRadius(14), () => Tell(c), [Ui.Number(WidthProperty, 220), Ui.Number(HeightProperty, 220)]);
             strip.Add(item);
         }
-        var words = Ui.Column(4, Ui.Text(a.Title, 24, Skin.Muted), name, fact);
+        var words = Ui.Column(4, Ui.Text(a.Title, 24, Skin.Text, FontWeight.Medium), name, fact);
         foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
         return
         [
-            stage, new Panel { VerticalAlignment = VerticalAlignment.Bottom, Height = 640, Background = Decor.Fade(Color.Parse("#0005060A"), Color.Parse("#F005060A")) },
+            stage, new Panel { VerticalAlignment = VerticalAlignment.Bottom, Height = 760, Background = Decor.Fade(Color.Parse("#0005060A"), Color.Parse("#F005060A")) },
             words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(104, 0, 0, 318)), strip.At(HorizontalAlignment.Stretch, VerticalAlignment.Bottom, new Thickness(100, 0, 0, 100))
         ];
     }

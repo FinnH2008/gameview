@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace Gameview;
 
-public enum Shape { Frozen, Void, Galaxy, Figure, Orb, Ribbons, Waves, Halves, Shelf, Bow, Barrel, Road, Sky, Warp }
+public enum Shape { Frozen, Void, Galaxy, Figure, Orb, Ribbons, Waves, Halves, Shelf, Bow, Barrel, Road, Sky, Warp, Twins }
 
 /// <summary>
 /// Die Lichtpunkte der Einführung. Jede Form ist eine Rechenvorschrift "Punkt i zur Zeit t",
@@ -88,6 +88,17 @@ public sealed class IntroWorld : IDisposable
 
     private (float X1, float Y1, float X2, float Y2, float Power, float Hue)[] _lines = [];
     private (float X, float Y, float Radius, float Power, float Hue, float Turn)[] _rings = [];
+
+    /// <summary>Die beiden Galaxien der Stickprobe: Drehung und Neigung je Seite.</summary>
+    public (double Turn, double X, double Y) LeftTwin { get; set; }
+    public (double Turn, double X, double Y) RightTwin { get; set; }
+    /// <summary>Wie hell sie brennen, 0 bis 1, und wie weit sie schon verschmolzen sind.</summary>
+    public double TwinPower { get; set; }
+    public double TwinMerge { get; set; }
+    /// <summary>Striche als Kaleidoskop: Zahl der Spiegelungen, Drehung und Größe. 1 heißt einfach nur die Striche.</summary>
+    public (int Count, double Turn, double Scale) Fold { get; set; } = (1, 0, 1);
+    /// <summary>Mitte des Kaleidoskops.</summary>
+    public const float FoldY = -0.24f;
 
     /// <summary>Der Begleiter. Zu sehen, sobald <see cref="Funke.Shown"/> gesetzt ist.</summary>
     public Funke Funke { get; } = new();
@@ -253,7 +264,7 @@ public sealed class IntroWorld : IDisposable
     /// <summary>Welche räumliche Welt zu einer Form gehört.</summary>
     private static string? Place(Shape shape) => shape switch
     {
-        Shape.Void => "void", Shape.Galaxy or Shape.Figure => "nebula", Shape.Orb => "orb", Shape.Ribbons => "silk", Shape.Waves => "sea", Shape.Halves => "blocks", Shape.Shelf => "hall",
+        Shape.Void or Shape.Twins => "void", Shape.Galaxy or Shape.Figure => "nebula", Shape.Orb => "orb", Shape.Ribbons => "silk", Shape.Waves => "sea", Shape.Halves => "blocks", Shape.Shelf => "hall",
         Shape.Bow => "dunes", Shape.Barrel => "tunnel", Shape.Road => "road", Shape.Sky => "clouds", Shape.Warp => "warp", _ => null
     };
 
@@ -290,6 +301,29 @@ public sealed class IntroWorld : IDisposable
                 p.Y += 0.12f;
                 var core = MathF.Exp(-r * 1.6f);
                 Paint(ref p, 0.45f + 0.55f * core + 0.4f * (c > 0.8f ? 1 : 0), 0.45f + 0.4f * core, 1 - 0.35f * core, 0.45f + 0.5f * core);
+                return p;
+            }
+            case Shape.Twins:
+            {
+                var side = i % 2;
+                var twin = side == 0 ? LeftTwin : RightTwin;
+                var merge = (float)TwinMerge;
+                var r = 0.02f + 0.50f * MathF.Pow(b, 0.75f) * (1 + 0.75f * merge);
+                var arm = MathF.Floor(a * 2) * MathF.PI;
+                var angle = arm - r * 7.5f + (a * 2 % 1 - 0.5f) * (0.5f + 1.1f * c * c) + (float)twin.Turn * (0.45f + 0.35f / (0.35f + r));
+                (p.X, p.Y) = (MathF.Cos(angle) * r, MathF.Sin(angle) * r);
+                p.Z = (d - 0.5f) * 0.14f * MathF.Exp(-r * 4);
+                // Die Scheibe kippt dorthin, wohin der Stick zeigt
+                Turn(ref p, (float)twin.X * 0.75f + (side == 0 ? 0.25f : -0.25f), -(float)twin.Y * 0.75f + 0.35f);
+                // Beim Verschmelzen kreisen beide umeinander und fallen in die Mitte
+                var (os, oc) = MathF.SinCos(side * MathF.PI + MathF.PI + merge * merge * 5.5f);
+                var away = 0.72f * (1 - merge * merge);
+                p.X += oc * away;
+                p.Y += os * away * 0.6f + _middle;
+                var core = MathF.Exp(-r * 9);
+                var power = (0.32f + 0.68f * (float)TwinPower) * (0.55f + 0.9f * core);
+                if (side == 0) Paint(ref p, 0.20f + 0.8f * core, 0.72f + 0.2f * core, 1, power); else Paint(ref p, 1, 0.26f + 0.6f * core, 0.78f + 0.1f * core, power);
+                if (c > 0.93f) { p.Size *= 1.7f; p.R += 0.3f; p.G += 0.3f; p.B += 0.3f; }
                 return p;
             }
             case Shape.Figure:
@@ -883,7 +917,7 @@ public sealed class IntroWorld : IDisposable
             {
                 // Die Welt leuchtet selbst, die Punkte setzen nur noch Glanzlichter. Wo sie dicht liegen, werden sie zarter
                 var middle = MathF.Exp(-(p.X * p.X + p.Y * p.Y) * 3.5f);
-                dim *= _to switch { Shape.Void => 0.50f * (1 - 0.88f * _charge * middle) * (1 - 0.45f * _charge), Shape.Galaxy => 0.42f * (1 - 0.72f * middle), Shape.Figure => 0.46f, Shape.Warp => 0.5f, Shape.Bow => 0.42f, _ => 0.85f };
+                dim *= _to switch { Shape.Void => 0.50f * (1 - 0.88f * _charge * middle) * (1 - 0.45f * _charge), Shape.Galaxy => 0.42f * (1 - 0.72f * middle), Shape.Figure => 0.46f, Shape.Warp => 0.5f, Shape.Bow => 0.20f, Shape.Twins => 0.55f, _ => 0.85f };
             }
             _colors[i] = new SKColor(Byte(p.R * dim), Byte(p.G * dim), Byte(p.B * dim));
         }
@@ -924,17 +958,56 @@ public sealed class IntroWorld : IDisposable
             canvas.DrawCircle(x, y, radius, paint);
         }
         using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, BlendMode = SKBlendMode.Plus };
-        foreach (var (x1, y1, x2, y2, power, hue) in _lines)
+        // Zusammenhängende Striche als ein Zug, sonst leuchten die Nahtstellen auf
+        var runs = new List<(SKPath Path, float Power, float Hue)>();
+        bool Joined(int i) => i > 0 && i < _lines.Length && (_lines[i - 1].X2, _lines[i - 1].Y2) == (_lines[i].X1, _lines[i].Y1);
+        SKPoint Half(int i) => new((_lines[i].X1 + _lines[i].X2) / 2 * unit, (_lines[i].Y1 + _lines[i].Y2) / 2 * unit);
+        for (var i = 0; i < _lines.Length;)
         {
-            var color = SKColor.FromHsv(hue, 75, 100);
-            SKPoint from = new(x1 * unit, y1 * unit), to = new(x2 * unit, y2 * unit);
-            foreach (var (stroke, alpha, tone) in ((float, float, SKColor)[])[(34, 0.10f, color), (16, 0.28f, color), (6, 0.95f, color), (2.2f, 0.85f, SKColors.White)])
+            // Von Mitte zu Mitte gerundet, die Stützpunkte ziehen nur daran
+            var (first, path) = (_lines[i], new SKPath());
+            if (Joined(i)) path.MoveTo(Half(i));
+            else { path.MoveTo(first.X1 * unit, first.Y1 * unit); path.LineTo(Half(i)); }
+            for (var k = 0; ; k++)
             {
-                line.StrokeWidth = stroke * height / 1080 * Math.Max(1, power);
-                line.Color = tone.WithAlpha(Byte(alpha * Math.Min(1, power)));
-                canvas.DrawLine(from, to, line);
+                var l = _lines[i++];
+                if (!Joined(i)) { path.LineTo(l.X2 * unit, l.Y2 * unit); break; }
+                path.QuadTo(new SKPoint(l.X2 * unit, l.Y2 * unit), Half(i));
+                if (k == 9 || Math.Abs(_lines[i].Hue - first.Hue) > 12 || Math.Abs(_lines[i].Power - first.Power) > 0.2f) break;
             }
+            runs.Add((path, first.Power, first.Hue));
         }
+        void Strokes(float strength, bool rich)
+        {
+            line.StrokeJoin = SKStrokeJoin.Round;
+            line.StrokeCap = Fold.Count > 1 ? SKStrokeCap.Butt : SKStrokeCap.Round;
+            foreach (var (path, power, hue) in runs)
+            {
+                var color = SKColor.FromHsv(hue, 75, 100);
+                foreach (var (stroke, alpha, tone, always) in ((float, float, SKColor, bool)[])[(34, 0.10f, color, false), (16, 0.28f, color, true), (6, 0.95f, color, true), (2.2f, 0.85f, SKColors.White, false)])
+                {
+                    if (!rich && !always) continue;
+                    line.StrokeWidth = stroke * height / 1080 * Math.Max(1, power);
+                    line.Color = tone.WithAlpha(Byte(alpha * Math.Min(1, power) * strength));
+                    canvas.DrawPath(path, line);
+                }
+            }
+            line.StrokeCap = SKStrokeCap.Round;
+        }
+        if (Fold.Count <= 1) Strokes(1, true);
+        else
+            for (var k = 0; k < Fold.Count * 2; k++)
+            {
+                // Jede zweite Kopie ist gespiegelt, so wird aus jedem Gekritzel ein Muster
+                canvas.Save();
+                canvas.Translate(0, FoldY * unit);
+                canvas.RotateRadians((float)Fold.Turn + k / 2 * MathF.Tau / Fold.Count);
+                canvas.Scale((float)Fold.Scale, (float)(k % 2 == 0 ? Fold.Scale : -Fold.Scale));
+                canvas.Translate(0, -FoldY * unit);
+                Strokes(k == 0 ? 1 : 0.8f, k == 0);
+                canvas.Restore();
+            }
+        foreach (var run in runs) run.Path.Dispose();
         for (var i = 0; i < _targets.Length; i++)
         {
             var (x, y, power) = _targets[i];

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Input;
 using Avalonia.Media;
 using Gameview.Core;
+using SkiaSharp;
 
 namespace Gameview;
 
@@ -29,6 +30,7 @@ public sealed partial class Intro
     private double _l, _r, _peak, _tapUntil = -1, _pressedAt, _speed, _shotAt, _trialAt, _touchAt, _nearAt, _glow;
     private int _count;
     private bool _won, _topSpeed, _snapped;
+    private double _wonAt;
 
     public Trial Trial { get; private set; }
     /// <summary>Gefangene Lichter oder Treffer in der laufenden Probe.</summary>
@@ -117,6 +119,8 @@ public sealed partial class Intro
         (_painted, _finger) = (0, null);
         World.Lines([]);
         World.Rings([]);
+        World.Fold = (1, 0, 1);
+        (_twist, _merge) = ([(0, 0, 0), (0, 0, 0)], 0);
         _act = null;
         (Funke.Shown, Funke.Coat) = (true, Funke.Warm);
         if (trial != Trial.Meet) Score.Whoosh(1, 0.3);
@@ -136,10 +140,10 @@ public sealed partial class Intro
         {
             case Trial.Meet: ShowDevice(); return;
             case Trial.Sticks:
-                World.Tint(Color.Parse("#0C5A8A"), Color.Parse("#040C1A"));
-                World.Morph(Shape.Void, 1.2, 0.4);
+                World.Tint(Color.Parse("#1C4A8A"), Color.Parse("#0C0618"));
+                World.Morph(Shape.Twins, 1.6, 0.7);
                 Score.Chord(-4, 3, 8, 15);
-                Title("Bring Funke auf Touren.", "Zieh mit beiden Sticks große Kreise. So siehst du auch, ob sie überall hinkommen.");
+                Title("Dreh zwei Galaxien.", "Zieh mit beiden Sticks große Kreise. So siehst du auch, ob sie überall hinkommen.");
                 break;
             case Trial.Motion:
                 World.Tint(Color.Parse("#0E6A66"), Color.Parse("#04101E"));
@@ -152,7 +156,7 @@ public sealed partial class Intro
                 World.Tint(Color.Parse("#5A1E8C"), Color.Parse("#070518"));
                 World.Morph(Shape.Void, 1.2, 0.4);
                 Score.Chord(-2, 5, 10, 17);
-                Title("Malt zusammen.", "Streich mit dem Finger über das Touchfeld. Funke zieht die Farbe hinterher.");
+                Title("Malt zusammen.", "Streich mit dem Finger über das Touchfeld. Es kann gar nicht schiefgehen.");
                 break;
             case Trial.Bow:
                 World.Tint(Color.Parse("#7A3A12"), Color.Parse("#0A0818"));
@@ -192,7 +196,7 @@ public sealed partial class Intro
     private void Win(string title)
     {
         if (_won) return;
-        _won = true;
+        (_won, _wonAt) = (true, Now);
         Title(title);
         Score.Impact();
         for (var i = 0; i < 5; i++) Score.Ring(i + 4, 0.14, i * 0.4 - 0.8);
@@ -200,12 +204,26 @@ public sealed partial class Intro
         _glow = 1;
         Say(Trial switch { Trial.Sticks => "Huiiii!", Trial.Paint => "Schön!", Trial.Bow => "Nochmal!", Trial.Drive => "Uff …", Trial.Fly => "Wir fliegen!", _ => "Ja!" }, Trial is Trial.Sticks or Trial.Drive ? Mood.Dizzy : Mood.Happy);
         if (Trial != Trial.Drive) Funke.Spin();
+        // Für jede geschaffte Probe ein Stern, aber nur einmal
+        if (_earned.Add(Trial))
+        {
+            Funke.Award(StarColor(Trial), Now + 0.35); // gleich vergeben, auch wer sofort weiterdrückt behält ihn
+            After(0.35, () => { Score.Ring(9 + Funke.Stars, 0.2, 0); _view.Vibrate(0.35, 60); });
+        }
         var next = Trial + 1;
-        After(2.1, () => StartTrial(next));
+        After(Trial is Trial.Sticks or Trial.Paint ? 3 : 2.3, () => StartTrial(next));
     }
+
+    private readonly HashSet<Trial> _earned = [];
+    private static SKColor StarColor(Trial trial) => trial switch
+    {
+        Trial.Sticks => new(90, 200, 255), Trial.Motion => new(70, 240, 200), Trial.Paint => new(200, 110, 255), Trial.Bow => new(255, 170, 60),
+        Trial.Fire => new(255, 90, 90), Trial.Drive => new(255, 90, 210), _ => new(255, 225, 90)
+    };
 
     private void LeaveDevice()
     {
+        World.Fold = (1, 0, 1);
         World.Speed = Score.Engine = Score.Wind = 0;
         World.Targets([]);
         World.Lines([]);
@@ -326,19 +344,22 @@ public sealed partial class Intro
             }
 
             case Trial.Paint: PlayPaint(now, age); return;
-            case Trial.Sticks: PlaySticks(now, age); return;
+            case Trial.Sticks: PlaySticks(now, age, dt); return;
             case Trial.Fly: PlayFlight(now, dt, age); return;
         }
     }
 
     // ---------- Malen und Sticks ----------
 
-    private const double InkNeeded = 3.2;
+    private const double InkNeeded = 2.6;
     private const int Sectors = 32;
-    private readonly List<(float X1, float Y1, float X2, float Y2, double At)> _strokes = [];
+    private readonly List<(float X1, float Y1, float X2, float Y2, double At, float Hue)> _strokes = [];
     private readonly bool[] _round = new bool[Sectors * 2];
     private double _painted;
     private (double X, double Y)? _finger;
+
+    /// <summary>Die Farbe wandert mit dem Strich durch den Regenbogen.</summary>
+    private float InkHue => (float)((190 + _painted * 130) % 360);
 
     /// <summary>Wie viel vom Kreis beide Sticks schon abgefahren sind, 0 bis 1.</summary>
     internal double Circled => _round.Count(x => x) / (double)_round.Length;
@@ -347,13 +368,13 @@ public sealed partial class Intro
     {
         if (_feel?.Touch is { } touch && age > 0.5)
         {
-            (double X, double Y) at = ((touch.X - 0.5) * 2.4, -0.3 + (touch.Y - 0.5) * 1.05);
+            (double X, double Y) at = ((touch.X - 0.5) * 1.5, IntroWorld.FoldY + (touch.Y - 0.5) * 1.0);
             if (_finger is { } from)
             {
                 var length = Math.Sqrt(Math.Pow(at.X - from.X, 2) + Math.Pow(at.Y - from.Y, 2));
-                if (length > 0.008)
+                if (length > 0.012)
                 {
-                    _strokes.Add(((float)from.X, (float)from.Y, (float)at.X, (float)at.Y, now));
+                    _strokes.Add(((float)from.X, (float)from.Y, (float)at.X, (float)at.Y, now, InkHue));
                     _painted += length;
                     _finger = at;
                     if (now >= _nearAt)
@@ -371,17 +392,51 @@ public sealed partial class Intro
             }
         }
         else _finger = null;
-        _strokes.RemoveAll(s => now - s.At > 6);
-        if (_strokes.Count > 500) _strokes.RemoveRange(0, _strokes.Count - 500);
+        // Fertige Bilder bleiben stehen
+        if (!_won) _strokes.RemoveAll(s => now - s.At > 9);
+        if (_strokes.Count > 260) _strokes.RemoveRange(0, _strokes.Count - 260);
         // Die Farbe wandert beim Malen durch den Regenbogen
-        World.Lines(_strokes.Select((s, i) => (s.X1, s.Y1, s.X2, s.Y2, (float)Math.Min(1, (6 - (now - s.At)) / 2), (float)((s.At * 70) % 360))));
+        World.Lines(_strokes.Select((s, i) => (s.X1, s.Y1, s.X2, s.Y2, (float)(_won ? 1 : Math.Min(1, (9 - (now - s.At)) / 2)), s.Hue)));
+        // Sechsfach gespiegelt. Zum Schluss dreht sich das Bild und wächst auf den Betrachter zu
+        var done = _won ? now - _wonAt : 0;
+        World.Fold = (6, age * 0.05 + 0.55 * done * done, 1 + 0.10 * done * done);
         Dots(5, (int)Math.Min(5, _painted / InkNeeded * 5));
         if (_painted >= InkNeeded) Win("Ein Kunstwerk.");
     }
 
-    private void PlaySticks(double now, double age)
+    /// <summary>Je Galaxie: Drehung, Schwung und letzter Winkel des Sticks.</summary>
+    private (double Turn, double Speed, double Angle)[] _twist = [(0, 0, 0), (0, 0, 0)];
+    private double _merge;
+
+    /// <summary>Die Sticks schubsen zwei Galaxien an. Der Schwung bleibt eine Weile.</summary>
+    private void Spin(PadFeel f, double now, double dt)
+    {
+        for (var side = 0; side < 2; side++)
+        {
+            var (x, y) = side == 0 ? (f.LeftX, f.LeftY) : (f.RightX, f.RightY);
+            var (turn, speed, angle) = _twist[side];
+            var push = Math.Min(1, Math.Sqrt(x * x + y * y));
+            if (push > 0.4 && dt > 0)
+            {
+                var at = Math.Atan2(y, x);
+                var way = Math.IEEERemainder(at - angle, Math.Tau);
+                if (Math.Abs(way) < 1.6) speed += (Math.Clamp(way / dt, -14, 14) - speed) * Math.Min(1, dt * 5);
+                angle = at;
+            }
+            speed += ((side == 0 ? 0.35 : -0.35) - speed) * Math.Min(1, dt * 0.55);
+            _twist[side] = (turn + speed * dt, speed, angle);
+        }
+        _merge = _won ? Math.Clamp((now - _wonAt - 0.2) / 1.9, 0, 1) : 0;
+        World.TwinMerge = _merge;
+        World.LeftTwin = (_twist[0].Turn, f.LeftX * (1 - _merge), f.LeftY * (1 - _merge));
+        World.RightTwin = (_twist[1].Turn, f.RightX * (1 - _merge), f.RightY * (1 - _merge));
+        World.TwinPower = _won ? 1 : Circled;
+    }
+
+    private void PlaySticks(double now, double age, double dt)
     {
         if (_feel is not { } f) return;
+        Spin(f, now, dt);
         var lines = new List<(float, float, float, float, float, float)>();
         const float radius = 0.4f, middle = -0.26f;
         var fresh = false;
@@ -400,16 +455,16 @@ public sealed partial class Intro
             {
                 var (a, b) = (i * Math.Tau / Sectors - Math.PI, (i + 0.72) * Math.Tau / Sectors - Math.PI);
                 lines.Add((cx + radius * (float)Math.Cos(a), middle + radius * (float)Math.Sin(a), cx + radius * (float)Math.Cos(b), middle + radius * (float)Math.Sin(b),
-                    _round[side * Sectors + i] ? 1 : 0.22f, hue));
+                    (_round[side * Sectors + i] ? 0.8f : 0.13f) * (float)Math.Max(0, 1 - 3 * _merge), hue));
             }
             var length = Math.Max(1, push);
             var (tx, ty) = (cx + radius * (float)(x / length), middle + radius * (float)(y / length));
-            lines.Add((cx, middle, tx, ty, 0.55f, hue));
+            if (_won) continue;
             lines.Add((tx, ty, tx + 0.001f, ty, 1.6f, hue));
         }
         World.Lines(lines);
         // Je mehr geschafft ist, desto heller glüht die Mitte
-        World.Charge = _won ? 0.15 : 0.62 * Circled;
+        World.Charge = _won ? 0.45 * _merge : 0;
         Score.Charge = _won ? 0 : 0.5 * Circled;
         if (fresh)
         {
@@ -515,7 +570,7 @@ public sealed partial class Intro
             {
                 // Er hängt am Stick, der weiter ausschlägt
                 double l = f.LeftX * f.LeftX + f.LeftY * f.LeftY, r = f.RightX * f.RightX + f.RightY * f.RightY;
-                if (_won || Math.Max(l, r) < 0.05) { Funke.Goal = (0, -0.26); Funke.Size = 1.2; return; }
+                if (_won || Math.Max(l, r) < 0.05) { Funke.Goal = (0, -0.26); Funke.Size = _won ? 1.6 : 1.2; if (_won) Funke.Mood = Mood.Wow; return; }
                 var left = l >= r - 0.1 && (l > r + 0.1 || Math.Sin(now * 1.1) > 0);
                 var (x, y) = left ? (f.LeftX, f.LeftY) : (f.RightX, f.RightY);
                 var length = Math.Max(1, Math.Sqrt(Math.Max(l, r)));
@@ -530,7 +585,7 @@ public sealed partial class Intro
             case Trial.Paint:
                 if (_finger is not { } at) { Funke.Goal = (0.9 * Math.Sin(now * 0.7), -0.72); Funke.Look = (0, -0.2); return; }
                 (Funke.Tight, Funke.Goal, Funke.Mood) = (true, at, Mood.Happy);
-                Funke.Coat = SKColor(now * 70 % 360);
+                Funke.Coat = SKColor(InkHue);
                 return;
             case Trial.Bow:
             {

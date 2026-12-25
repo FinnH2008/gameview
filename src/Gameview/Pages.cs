@@ -6,7 +6,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Gameview.Core;
+using Gameview.Capture;
 using Gameview.Core.Host;
+using Gameview.Core.Library;
+using Gameview.Core.Online;
 
 namespace Gameview;
 
@@ -50,6 +53,10 @@ public sealed class HomePage(MainView view) : Page(view)
     private TextBlock _title = new(), _meta = new(), _label = new(), _time = new(), _last = new();
     private Shelf? _main;
     private Game? _selected;
+    // Was zum gewählten Spiel erst nachgeladen wird
+    private Panel _cups = new(), _shots = new();
+    private TextBlock _friends = new(), _friendsMore = new();
+    private int _asked;
 
     public override Control Build()
     {
@@ -65,6 +72,7 @@ public sealed class HomePage(MainView view) : Page(view)
         _meta = Ui.Text("", 24, Skin.Muted);
         _label = Ui.Text("", 26, Skin.Text, FontWeight.Medium, 900);
         (_time, _last) = (Ui.Text("", 26, Skin.Text, FontWeight.Medium), Ui.Text("", 26, Skin.Text, FontWeight.Medium));
+        (_cups, _shots, _friends, _friendsMore) = (new(), new(), Ui.Text("", 38, Skin.Text, Skin.TitleWeight, 370), Ui.Text("", 21, Skin.Muted, maxWidth: 370));
         var page = Skin.Layout switch
         {
             HomeLayout.Rows => Rows(games),
@@ -84,14 +92,76 @@ public sealed class HomePage(MainView view) : Page(view)
         var played = game is null ? "" : Ui.PlayTime(game.PlaySeconds);
         var last = game?.LastPlayed is { } l ? "Zuletzt " + Ui.Ago(l) : null;
         _meta.Text = game is null ? $"{Model.Visible.Count()} Spiele in deiner Bibliothek"
-            : Skin.Layout == HomeLayout.Spotlight ? game.Store
-            : string.Join("   ·   ", new[] { game.Store, played, last }.OfType<string>());
+            : Skin.Layout == HomeLayout.Spotlight ? string.Join("   ·   ", new[] { game.Store, Playing(game) }.OfType<string>())
+            : string.Join("   ·   ", new[] { game.Store, played, last, Skin.Layout == HomeLayout.Strip ? null : Playing(game) }.OfType<string>());
         _time.Text = game is null ? "–" : played;
-        _last.Text = game?.LastPlayed is { } d ? Ui.Ago(d) : "–";
+        _last.Text = game?.LastPlayed is { } d ? (Skin.Layout == HomeLayout.Strip ? "Zuletzt " : "") + Ui.Ago(d) : Skin.Layout == HomeLayout.Strip ? "Noch nicht gespielt" : "–";
         // Im Switch-Stil wandert der Name mit der Kachel mit
         if (Skin.Layout == HomeLayout.Center && _main is not null) _title.Margin = new Thickness(Edge + 10 + Math.Min(_main.SelectedX, 1000), 0, 0, 0);
         View.Backdrop.Show(game);
         View.Music?.Want(game);
+        More(game);
+    }
+
+    /// <summary>Wer von den Freunden das Spiel gerade spielt.</summary>
+    private string? Playing(Game game)
+    {
+        var who = View.Playing(game).Select(f => f.Name).ToList();
+        return who.Count switch { 0 => null, 1 => who[0] + " spielt gerade", 2 => $"{who[0]} und {who[1]} spielen gerade", _ => $"{who[0]} und {who.Count - 1} weitere spielen gerade" };
+    }
+
+    /// <summary>Trophäen und Aufnahmen liegen auf der Platte. Beim schnellen Blättern wird nicht jedes Spiel gelesen.</summary>
+    private async void More(Game? game)
+    {
+        var number = ++_asked;
+        if (Skin.Layout is HomeLayout.Dashboard or HomeLayout.Center) return;
+        var online = Model.Friends.Where(f => f.State is FriendState.Online or FriendState.InGame).ToList();
+        _friends.Text = online.Count == 0 ? "Niemand da" : $"{online.Count} online";
+        _friendsMore.Text = (game is null ? null : Playing(game)) ?? (online.FirstOrDefault(f => f.Game is not null) is { } f ? $"{f.Name} spielt {f.Game}" : online.Count == 0 ? "Schau später wieder vorbei" : "Gerade spielt niemand");
+        if (_cups.Children.Count == 0) { Cups([]); Shots([]); }
+        await Task.Delay(220);
+        if (number != _asked) return;
+        var list = game is null ? [] : await Model.Trophies(game);
+        if (number != _asked) return;
+        Cups(list);
+        if (Skin.Layout != HomeLayout.Strip) return;
+        var shots = Model.Demo && Captures.Root is null ? [] : await Task.Run(() => Captures.List(game?.Title));
+        if (number == _asked) Shots(shots);
+    }
+
+    private void Cups(IReadOnlyList<Trophy> list)
+    {
+        _cups.Children.Clear();
+        var won = list.Count(t => t.Unlocked is not null);
+        var share = list.Count == 0 ? 0 : (double)won / list.Count;
+        var count = list.Count == 0 ? "Keine" : $"{won} von {list.Count}";
+        Cup Sign(double size) => new(size, share >= 1 ? Metal.Platinum : Metal.Gold, won > 0, Skin.Muted);
+        switch (Skin.Layout)
+        {
+            case HomeLayout.Spotlight:
+                _cups.Children.Add(Ui.Text("Trophäen", 20, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Top));
+                _cups.Children.Add(Ui.Text(count, 26, Skin.Text, FontWeight.Medium).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
+                _cups.Children.Add(Decor.Ring(92, 7, share, Brushes.White, Ui.Brush(Colors.White, 0.18), Sign(42)).At(HorizontalAlignment.Right, VerticalAlignment.Center));
+                break;
+            case HomeLayout.Strip:
+                _cups.Children.Add(Ui.Text(count, 38, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top));
+                _cups.Children.Add(Decor.Bar(300, 6, share, Brushes.White, Ui.Brush(Colors.White, 0.25), 0).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 10)));
+                break;
+            default:
+                if (list.Count == 0) break;
+                var words = Ui.Column(0, Ui.Text(count, 28, Skin.Text, FontWeight.Bold), Ui.Text("Trophäen", 21, Skin.Muted));
+                words.VerticalAlignment = VerticalAlignment.Center;
+                foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Right;
+                _cups.Children.Add(Ui.Row(22, words, Decor.Ring(104, 9, share, Decor.Fade(Color.Parse("#FFE2A8"), Color.Parse("#D08A30")), Ui.Brush(Colors.White, 0.14), Sign(50))));
+                break;
+        }
+    }
+
+    private void Shots(IReadOnlyList<CaptureItem> list)
+    {
+        _shots.Children.Clear();
+        _shots.Children.Add(Ui.Text(list.Count == 0 ? "Keine" : list.Count == 1 ? "1 Bild" : list.Count.ToString(), 38, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top));
+        _shots.Children.Add(Ui.Text(list.Count == 0 ? "Share-Taste im Spiel drücken" : "Neueste: " + Ui.Ago(list[0].Taken), 21, Skin.Muted, maxWidth: 370).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
     }
 
     private GameTile Tile(Game game, string row, double w, double h, bool grow, bool wide = false) =>
@@ -131,21 +201,27 @@ public sealed class HomePage(MainView view) : Page(view)
         return label;
     }
 
+    /// <summary>Echte Bretter: die Spiele stehen darauf, der Name des Regals ist ins Holz gesetzt.</summary>
     private Control Rows(List<Game> games)
     {
-        const double w = 210, h = 315;
-        var rows = new StackPanel { Spacing = 34, Margin = new Thickness(0, 14, 0, 60) };
+        const double w = 200, h = 300;
+        var rows = new StackPanel { Spacing = 20, Margin = new Thickness(0, 14, 0, 60) };
         foreach (var (title, list) in Groups(games).Prepend(("Zuletzt gespielt", games.Where(g => g.LastPlayed is not null).ToList())))
         {
             if (list.Count == 0) continue;
             var shelf = NewShelf(w, w, h / w, 14, VerticalAlignment.Top);
             foreach (var g in list.Take(20)) shelf.Add(Tile(g, title, w, h, true));
-            rows.Children.Add(Ui.Column(12, Heading(title), shelf));
+            var plank = MainView.Plank(1880, 38);
+            (plank.Margin, plank.CornerRadius) = (new Thickness(Edge - 42, 0, 0, 0), new CornerRadius(4, 0, 0, 4));
+            plank.Child = Ui.Text(title, 20, Color.Parse("#FFE9C4"), FontWeight.SemiBold).At(HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 118, 2));
+            rows.Children.Add(Ui.Column(0, shelf, plank));
         }
-        var info = Ui.Column(8, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge + 8, 0, 0, 26));
+        var info = Ui.Column(6, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(Edge, 0, 0, 16));
+        // Rechts hängt der Stand der Trophäen
+        _cups.At(HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, Edge, 16));
         var scroll = Scroll(rows);
         Grid.SetRow(scroll, 1);
-        return new Grid { RowDefinitions = new RowDefinitions("230,*"), ClipToBounds = true, Children = { info, scroll } };
+        return new Grid { RowDefinitions = new RowDefinitions("164,*"), ClipToBounds = true, Children = { info, _cups, scroll } };
     }
 
     /// <summary>Quadratische Kacheln über dem Hintergrundbild, darunter breite Karten.</summary>
@@ -171,6 +247,7 @@ public sealed class HomePage(MainView view) : Page(view)
             Ui.Button(Skin, "Spielen", () => { if (_selected is { } g) View.Launch(g); else View.Open(1); }, "play", true, "play"),
             Ui.Button(Skin, "Mehr", () => { if (_selected is { } g) View.ShowGameMenu(g); }, "more", key: "more"));
         buttons.Margin = new Thickness(0, 26, 0, 0);
+        Border Glass(double w, Control inside) => new() { Width = w, Height = 130, CornerRadius = new CornerRadius(16), Background = Ui.Brush(Skin.Panel), Padding = new Thickness(24, 20), Child = inside };
         Control Fact(string label, TextBlock value) => new Border
         {
             Width = 300, Height = 130, CornerRadius = new CornerRadius(16), Background = Ui.Brush(Skin.Panel), Padding = new Thickness(24, 20),
@@ -185,7 +262,7 @@ public sealed class HomePage(MainView view) : Page(view)
                 Single(games, 112, 168, 14, VerticalAlignment.Top).At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(Edge, 22, 0, 0)),
                 _label,
                 Ui.Column(10, _title, _meta, buttons).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge, 0, 0, 60)),
-                Ui.Row(16, Fact("Spielzeit", _time), Fact("Zuletzt gespielt", _last)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, Edge, 60))
+                Ui.Row(16, Glass(330, _cups), Fact("Spielzeit", _time), Fact("Zuletzt gespielt", _last)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, Edge, 60))
             }
         };
     }
@@ -198,13 +275,42 @@ public sealed class HomePage(MainView view) : Page(view)
             Width = 330, Height = 58, Background = Ui.Brush(Skin.Ring, 0.92),
             Child = Ui.Text("Start", 26, Color.Parse("#0A3C8C"), FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center)
         };
+        // Darunter vier Felder zum gewählten Spiel
+        const double cell = 430;
+        var row = Ui.Row(0);
+        NavItem Field(string key, string icon, string label, Control value, Action run)
+        {
+            var item = new NavItem
+            {
+                Key = key, Width = cell, Height = 214, BorderThickness = new Thickness(0, 2, 0, 0), Padding = new Thickness(28, 24, 20, 24), Confirm = run,
+                Child = new Panel { Children = { Ui.Row(14, Ui.Icon(icon, 27, Skin.Text), Ui.Text(label, 23, Skin.Text)).At(HorizontalAlignment.Left, VerticalAlignment.Top), value.At(HorizontalAlignment.Stretch, VerticalAlignment.Bottom) } }
+            };
+            var first = row.Children.Count == 0;
+            item.Look = on =>
+            {
+                item.Background = on ? Decor.Fade(Color.Parse("#F01976D2"), Color.Parse("#D00D4DA6")) : Decor.Fade(Color.Parse("#70082B63"), Color.Parse("#30082B63"));
+                item.BorderBrush = Ui.Brush(Colors.White, on ? 1 : 0.45);
+            };
+            item.Look(false);
+            item.Margin = new Thickness(first ? 0 : 4, 0, 0, 0);
+            return item;
+        }
+        Panel Two(TextBlock big, TextBlock small) => new() { Height = 92, Children = { big.At(HorizontalAlignment.Left, VerticalAlignment.Top), small.At(HorizontalAlignment.Left, VerticalAlignment.Bottom) } };
+        (_cups.Height, _shots.Height) = (92, 92);
+        (_time.FontSize, _time.FontWeight, _last.FontSize, _last.Foreground) = (38, Skin.TitleWeight, 21, Ui.Brush(Skin.Muted));
+        void With(Action<Game> run) { if (_selected is { } g) run(g); else View.Open(1); }
+        row.Children.Add(Field("home:trophies", "trophy", "Trophäen", _cups, () => With(View.OpenTrophies)));
+        row.Children.Add(Field("home:time", "gauge", "Spielzeit", Two(_time, _last), () => With(g => View.ShowDetails(g))));
+        row.Children.Add(Field("home:friends", "friends", "Freunde", Two(_friends, _friendsMore), View.ShowFriends));
+        row.Children.Add(Field("home:gallery", "camera", "Aufnahmen", _shots, () => View.ShowGallery(_selected)));
         return new Panel
         {
             Children =
             {
                 Single(games, 200, 330, 12, VerticalAlignment.Top).At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(Edge, 60, 0, 0)),
                 start.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge, 390, 0, 0)),
-                Ui.Column(6, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge + 362, 290, 0, 0))
+                Ui.Column(6, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge + 362, 290, 0, 0)),
+                row.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge, 0, 0, 56))
             }
         };
     }
@@ -227,5 +333,6 @@ public sealed class HomePage(MainView view) : Page(view)
     public override bool Handle(PadAction action) => HandleGame(action, FocusedGame ?? (View.Nav.Current?.Key is "play" or "more" ? _selected : null));
 
     public override IEnumerable<(PadAction, string)> Hints() =>
+        View.Nav.Current?.Key.StartsWith("home:") == true ? [(PadAction.Confirm, "Öffnen"), (PadAction.Search, "Suche")] :
         Model.Visible.Any() ? [(PadAction.Confirm, "Starten"), (PadAction.Favorite, "Favorit"), (PadAction.Menu, "Mehr"), (PadAction.Search, "Suche")] : [(PadAction.Confirm, "Auswählen")];
 }

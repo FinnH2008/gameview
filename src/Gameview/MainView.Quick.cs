@@ -103,6 +103,106 @@ public sealed partial class MainView
 
     private TextBlock Value(Dial d, double size, Color? color = null) { (d.Value.FontSize, d.Value.Foreground) = (size, Ui.Brush(color ?? Skin.Text)); return d.Value; }
 
+    // ---------- Bausteine, auch für das Ein/Aus-Menü ----------
+
+    private static readonly string[] Tones = ["#D32F28", "#0E8FAA", "#8A4FC4", "#B86E00", "#33833F", "#2C53E8", "#C2438A", "#2C78C8", "#5A6470", "#D32F28"];
+
+    /// <summary>Xbox: Kachel mit Zeichen oben und Namen unten.</summary>
+    private NavItem GuideTile(Deed d, double w, double h, bool primary = false)
+    {
+        var item = Thing(d, w, h, 7, 3);
+        item.Look = on =>
+        {
+            item.Background = on || primary ? Ui.Brush(Skin.Accent) : Ui.Brush(Color.Parse("#2B332D"));
+            item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
+            if (primary) { item.Child = Ui.Row(18, Ui.Icon(d.Icon, 32, Colors.White, true), Ui.Text(d.Label, 28, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(24, 0, 0, 0)); return; }
+            var words = Ui.Column(0, Wrapped(d.Label, 19, Skin.Text, 2, w - 34, FontWeight.SemiBold));
+            if (d.Value.Length > 0) words.Children.Add(Ui.Text(d.Value.Replace("Ton: ", ""), 16, on ? Skin.Text : Skin.Muted, maxWidth: w - 34));
+            foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
+            item.Child = new Panel { Margin = new Thickness(14, 12), Children = { Ui.Icon(d.Icon, 32, Skin.Text).At(HorizontalAlignment.Left, VerticalAlignment.Top), words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom) } };
+        };
+        item.Look(false);
+        return item;
+    }
+
+    /// <summary>PS5: runder Knopf, der Name steht in <paramref name="label"/>.</summary>
+    private NavItem RoundKey(Deed d, TextBlock label)
+    {
+        var item = Thing(d, 88, 88, 44, 3);
+        var text = d.Value.Length > 0 ? $"{d.Label}: {d.Value.Replace("Ton: ", "")}" : d.Label;
+        item.Look = on =>
+        {
+            item.Background = Ui.Brush(Colors.White, on ? 1 : 0.13);
+            item.Child = Ui.Icon(d.Icon, 36, on ? Skin.OnAccent : Skin.Text, d.Icon == "play").At(HorizontalAlignment.Center, VerticalAlignment.Center);
+            if (on) label.Text = text;
+        };
+        item.Look(false);
+        return item;
+    }
+
+    /// <summary>PS4: Zeile über die ganze Breite.</summary>
+    private NavItem SideLine(Deed d, double width)
+    {
+        var item = Thing(d, width, 66, 0, 0);
+        item.BorderThickness = new Thickness(0, 0, 0, 1.5);
+        item.Padding = new Thickness(46, 0, 30, 0);
+        item.Look = on =>
+        {
+            item.Background = on ? Decor.Fade(Color.Parse("#D01E88E5"), Color.Parse("#401E88E5"), 1, 0) : Brushes.Transparent;
+            item.BorderBrush = Ui.Brush(Colors.White, on ? 0.9 : 0.16);
+            item.Child = new Panel
+            {
+                Children =
+                {
+                    Ui.Row(22, Ui.Icon(d.Icon, 30, Skin.Text), Ui.Text(d.Label, 25, Skin.Text, on ? FontWeight.Medium : FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
+                    Ui.Text(d.Value.Replace("Ton: ", ""), 20, Skin.Muted, maxWidth: 230).At(HorizontalAlignment.Right, VerticalAlignment.Center)
+                }
+            };
+        };
+        item.Look(false);
+        return item;
+    }
+
+    /// <summary>Switch: runder Knopf, der beim Anwählen Farbe bekommt.</summary>
+    private NavItem CircleKey(Deed d, Color color)
+    {
+        var circle = new Border { Width = 104, Height = 104, CornerRadius = new CornerRadius(52), HorizontalAlignment = HorizontalAlignment.Center, RenderTransform = Ui.Scale(1), Transitions = [Ui.Move(200)] };
+        var words = Ui.Column(0, Ui.Text(d.Label, d.Label.Length > 15 ? 17.5 : 19, Skin.Text, FontWeight.Medium, 174));
+        words.Children.Add(Ui.Text(d.Value.Length > 0 ? d.Value.Replace("Ton: ", "") : " ", 16, Skin.Muted, maxWidth: 160));
+        foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Center;
+        var item = Thing(d, 176, 186, 14, 0);
+        item.Child = Ui.Column(10, circle, words).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+        item.Look = on =>
+        {
+            circle.Background = Ui.Brush(on ? color : Color.Parse("#EEF0F1"));
+            circle.Child = Ui.Icon(d.Icon, 44, on ? Colors.White : color).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+            circle.RenderTransform = Ui.Scale(on ? 1.06 : 1);
+        };
+        item.Look(false);
+        return item;
+    }
+
+    /// <summary>Gameview: eine dicke Taste, die sich eindrücken lässt.</summary>
+    private NavItem DeskKey(Deed d, double w, bool primary = false)
+    {
+        var item = Thing(d, w, 100, 16, 0);
+        item.Look = on =>
+        {
+            var lit = on || primary;
+            var fg = lit ? Skin.OnAccent : Skin.Text;
+            item.Background = lit ? Decor.Fade(Color.Parse("#FFD08A"), Color.Parse("#F0982C")) : Decor.Fade(Color.Parse("#35584E"), Color.Parse("#1D3A32"));
+            item.BoxShadow = BoxShadows.Parse(on ? "0 4 0 0 #7A4A10, 0 0 34 4 #80FFB454" : primary ? "0 9 0 0 #7A4A10" : "0 9 0 0 #0C1C18");
+            item.RenderTransform = TransformOperations.Parse(on ? "translate(0px,5px)" : "translate(0px,0px)");
+            var text = Ui.Column(0, Ui.Text(d.Label, d.Label.Length > 16 ? 19 : 21, fg, FontWeight.SemiBold, w - 58));
+            if (d.Value.Length > 0) text.Children.Add(Ui.Text(d.Value.Replace("Ton: ", ""), 16, on ? fg : Skin.Muted, maxWidth: w - 90));
+            foreach (var line in text.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
+            text.VerticalAlignment = VerticalAlignment.Center;
+            item.Child = Ui.Row(16, Ui.Icon(d.Icon, 32, fg, d.Icon == "play"), text).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+        };
+        item.Look(false);
+        return item;
+    }
+
     /// <summary>Xbox: Leiste links mit Kacheln.</summary>
     private Control QuickGuide(Board b)
     {
@@ -110,24 +210,8 @@ public sealed partial class MainView
         var stats = Ui.Row(12);
         foreach (var d in b.Dials)
             stats.Children.Add(new Border { Width = tile, Height = 96, CornerRadius = new CornerRadius(6), Background = Ui.Brush(Colors.Black, 0.35), ClipToBounds = true, Child = new Panel { Children = { d.Watch(new Gauge(Skin) { Opacity = 0.5 }), Ui.Column(0, Ui.Text(d.Label, 17, Skin.Muted), Value(d, 27)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(16, 0, 0, 0)) } } });
-        NavItem Tile(Deed d, double w, double h, bool primary = false)
-        {
-            var item = Thing(d, w, h, 7, 3);
-            item.Look = on =>
-            {
-                item.Background = on || primary ? Ui.Brush(Skin.Accent) : Ui.Brush(Color.Parse("#2B332D"));
-                item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
-                if (primary) { item.Child = Ui.Row(18, Ui.Icon(d.Icon, 32, Colors.White, true), Ui.Text(d.Label, 28, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(24, 0, 0, 0)); return; }
-                var words = Ui.Column(0, Wrapped(d.Label, 19, Skin.Text, 2, w - 34, FontWeight.SemiBold));
-                if (d.Value.Length > 0) words.Children.Add(Ui.Text(d.Value.Replace("Ton: ", ""), 16, on ? Skin.Text : Skin.Muted, maxWidth: w - 34));
-                foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-                item.Child = new Panel { Margin = new Thickness(14, 12), Children = { Ui.Icon(d.Icon, 32, Skin.Text).At(HorizontalAlignment.Left, VerticalAlignment.Top), words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom) } };
-            };
-            item.Look(false);
-            return item;
-        }
         var grid = new WrapPanel { ItemSpacing = 12, LineSpacing = 12, Width = 3 * tile + 24, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var d in b.Deeds) grid.Children.Add(Tile(d, tile, 134));
+        foreach (var d in b.Deeds) grid.Children.Add(GuideTile(d, tile, 134));
         Style.Cascade(Skin, grid.Children);
         var head = Ui.Column(4, Wrapped(b.Game.Title, 32, Skin.Text, 2, 400, Skin.TitleWeight), b.Info);
         foreach (var line in head.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
@@ -136,7 +220,7 @@ public sealed partial class MainView
         {
             HorizontalAlignment = HorizontalAlignment.Left, Width = width, Background = Decor.Fade(Color.Parse("#FF1D231F"), Color.Parse("#FF121613")), BorderBrush = Ui.Brush(Skin.Accent), BorderThickness = new Thickness(0, 0, 5, 0),
             BoxShadow = BoxShadows.Parse("0 0 80 0 #A0000000"), Padding = new Thickness(38, 46, 0, 30),
-            Child = Ui.Column(18, Ui.Row(24, new Border { Width = 128, Height = 128, CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = b.Art }, head), stats, Tile(b.Resume, 3 * tile + 24, 88, true).With(i => i.HorizontalAlignment = HorizontalAlignment.Left), grid, b.Battery)
+            Child = Ui.Column(18, Ui.Row(24, new Border { Width = 128, Height = 128, CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = b.Art }, head), stats, GuideTile(b.Resume, 3 * tile + 24, 88, true).With(i => i.HorizontalAlignment = HorizontalAlignment.Left), grid, b.Battery)
         };
     }
 
@@ -164,16 +248,7 @@ public sealed partial class MainView
         row.HorizontalAlignment = HorizontalAlignment.Center;
         foreach (var d in b.Deeds.Prepend(b.Resume))
         {
-            var item = Thing(d, 88, 88, 44, 3);
-            var text = d.Value.Length > 0 ? $"{d.Label}: {d.Value.Replace("Ton: ", "")}" : d.Label;
-            item.Look = on =>
-            {
-                item.Background = Ui.Brush(Colors.White, on ? 1 : 0.13);
-                item.Child = Ui.Icon(d.Icon, 36, on ? Skin.OnAccent : Skin.Text, d.Icon == "play").At(HorizontalAlignment.Center, VerticalAlignment.Center);
-                if (on) label.Text = text;
-            };
-            item.Look(false);
-            row.Children.Add(item);
+            row.Children.Add(RoundKey(d, label));
         }
         return new Panel
         {
@@ -189,24 +264,7 @@ public sealed partial class MainView
         var list = Ui.Column(0);
         foreach (var d in b.Deeds.Prepend(b.Resume))
         {
-            var item = Thing(d, width, 66, 0, 0);
-            item.BorderThickness = new Thickness(0, 0, 0, 1.5);
-            item.Padding = new Thickness(46, 0, 30, 0);
-            item.Look = on =>
-            {
-                item.Background = on ? Decor.Fade(Color.Parse("#D01E88E5"), Color.Parse("#401E88E5"), 1, 0) : Brushes.Transparent;
-                item.BorderBrush = Ui.Brush(Colors.White, on ? 0.9 : 0.16);
-                item.Child = new Panel
-                {
-                    Children =
-                    {
-                        Ui.Row(22, Ui.Icon(d.Icon, 30, Skin.Text), Ui.Text(d.Label, 25, Skin.Text, on ? FontWeight.Medium : FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
-                        Ui.Text(d.Value.Replace("Ton: ", ""), 20, Skin.Muted, maxWidth: 230).At(HorizontalAlignment.Right, VerticalAlignment.Center)
-                    }
-                };
-            };
-            item.Look(false);
-            list.Children.Add(item);
+            list.Children.Add(SideLine(d, width));
         }
         Style.Cascade(Skin, list.Children);
         var head = Ui.Column(4, Wrapped(b.Game.Title, 32, Skin.Text, 2, 360, Skin.TitleWeight), b.Info);
@@ -230,25 +288,10 @@ public sealed partial class MainView
     /// <summary>Switch: weißes Fenster mit bunten runden Knöpfen.</summary>
     private Control QuickCircles(Board b)
     {
-        string[] tones = ["#E0332C", "#12A5C4", "#8A4FC4", "#E08A00", "#3E9B4F", "#2C53E8", "#C2438A", "#2C78C8", "#5A6470", "#E0332C"];
         var grid = new WrapPanel { ItemSpacing = 6, LineSpacing = 12, Width = 5 * 176 + 24 };
         foreach (var (i, d) in b.Deeds.Index())
         {
-            var color = Color.Parse(tones[i % tones.Length]);
-            var circle = new Border { Width = 104, Height = 104, CornerRadius = new CornerRadius(52), HorizontalAlignment = HorizontalAlignment.Center, RenderTransform = Ui.Scale(1), Transitions = [Ui.Move(200)] };
-            var words = Ui.Column(0, Ui.Text(d.Label, d.Label.Length > 15 ? 17.5 : 19, Skin.Text, FontWeight.Medium, 174));
-            words.Children.Add(Ui.Text(d.Value.Length > 0 ? d.Value.Replace("Ton: ", "") : " ", 16, Skin.Muted, maxWidth: 160));
-            foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Center;
-            var item = Thing(d, 176, 186, 14, 0);
-            item.Child = Ui.Column(10, circle, words).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-            item.Look = on =>
-            {
-                circle.Background = Ui.Brush(on ? color : Color.Parse("#EEF0F1"));
-                circle.Child = Ui.Icon(d.Icon, 44, on ? Colors.White : color).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-                circle.RenderTransform = Ui.Scale(on ? 1.06 : 1);
-            };
-            item.Look(false);
-            grid.Children.Add(item);
+            grid.Children.Add(CircleKey(d, Color.Parse(Tones[i % Tones.Length])));
         }
         Style.Cascade(Skin, grid.Children);
         var resume = Thing(b.Resume, 380, 92, 8, 5);
@@ -288,26 +331,7 @@ public sealed partial class MainView
                 dials.At(HorizontalAlignment.Right, VerticalAlignment.Bottom)
             }
         };
-        NavItem Key(Deed d, double w, bool primary = false)
-        {
-            var item = Thing(d, w, 100, 16, 0);
-            item.Look = on =>
-            {
-                var lit = on || primary;
-                var fg = lit ? Skin.OnAccent : Skin.Text;
-                item.Background = lit ? Decor.Fade(Color.Parse("#FFD08A"), Color.Parse("#F0982C")) : Decor.Fade(Color.Parse("#35584E"), Color.Parse("#1D3A32"));
-                item.BoxShadow = BoxShadows.Parse(on ? "0 4 0 0 #7A4A10, 0 0 34 4 #80FFB454" : primary ? "0 9 0 0 #7A4A10" : "0 9 0 0 #0C1C18");
-                item.RenderTransform = TransformOperations.Parse(on ? "translate(0px,5px)" : "translate(0px,0px)");
-                var text = Ui.Column(0, Ui.Text(d.Label, d.Label.Length > 16 ? 19 : 21, fg, FontWeight.SemiBold, w - 58));
-                if (d.Value.Length > 0) text.Children.Add(Ui.Text(d.Value.Replace("Ton: ", ""), 16, on ? fg : Skin.Muted, maxWidth: w - 90));
-                foreach (var line in text.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-                text.VerticalAlignment = VerticalAlignment.Center;
-                item.Child = Ui.Row(16, Ui.Icon(d.Icon, 32, fg, d.Icon == "play"), text).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-            };
-            item.Look(false);
-            return item;
-        }
-        var all = b.Deeds.Select(d => Key(d, 258)).Prepend(Key(b.Resume, 322, true)).ToList();
+        var all = b.Deeds.Select(d => DeskKey(d, 258)).Prepend(DeskKey(b.Resume, 322, true)).ToList();
         var half = (all.Count + 1) / 2;
         var rows = Ui.Column(24, Ui.Row(20, [.. all.Take(half)]), Ui.Row(20, [.. all.Skip(half)]));
         foreach (var row in rows.Children) row.HorizontalAlignment = HorizontalAlignment.Center;

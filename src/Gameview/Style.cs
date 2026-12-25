@@ -15,13 +15,14 @@ public static class Style
     private static Color C(string s) => Color.Parse(s);
 
     /// <summary>Der Rahmen eines Dialogs samt Titel. Jeder Skin hat eine eigene Form und einen eigenen Platz.</summary>
-    public static Control Dialog(Skin skin, string title, string text, double width, Control[] children)
+    public static Control Dialog(Skin skin, string title, string text, double width, Control[] children, Control? picture = null)
     {
+        var wood = skin.Id == "gameview";
         var column = Ui.Column(skin.Id is "ps4" or "switch" ? 0 : skin.Id == "ps5" ? 10 : 8);
         var centered = skin.Id is "switch";
         if (title.Length > 0)
         {
-            var t = Ui.Text(title, skin.Id == "ps4" ? 40 : 36, skin.Text, skin.TitleWeight);
+            var t = Ui.Text(title, skin.Id == "ps4" ? 40 : 36, wood ? C("#FFF1D6") : skin.Text, skin.TitleWeight);
             t.TextWrapping = TextWrapping.Wrap;
             if (centered) (t.HorizontalAlignment, t.TextAlignment) = (HorizontalAlignment.Center, TextAlignment.Center);
             t.Margin = new Thickness(0, 0, 0, 6);
@@ -29,11 +30,27 @@ public static class Style
         }
         if (text.Length > 0)
         {
-            var t = Ui.Text(text, 23, skin.Muted);
+            var t = Ui.Text(text, 23, wood ? C("#EBD3A8") : skin.Muted);
             t.TextWrapping = TextWrapping.Wrap;
             if (centered) (t.HorizontalAlignment, t.TextAlignment) = (HorizontalAlignment.Center, TextAlignment.Center);
             t.Margin = new Thickness(0, 0, 0, 14);
             column.Children.Add(t);
+        }
+        if (picture is not null)
+        {
+            // Bild neben dem Titel, im Switch-Stil darüber
+            var words = column.Children.ToList();
+            column.Children.Clear();
+            var beside = Ui.Column(0);
+            beside.Children.AddRange(words);
+            beside.VerticalAlignment = VerticalAlignment.Center;
+            picture.VerticalAlignment = VerticalAlignment.Center;
+            if (centered) { picture.HorizontalAlignment = HorizontalAlignment.Center; picture.Margin = new Thickness(0, 0, 0, 16); column.Children.AddRange([picture, beside]); }
+            else
+            {
+                Grid.SetColumn(beside, 1);
+                column.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 26, Margin = new Thickness(0, 0, 0, 14), Children = { picture, beside } });
+            }
         }
         column.Children.AddRange(children);
 
@@ -76,13 +93,24 @@ public static class Style
                 panel.BoxShadow = BoxShadows.Parse("0 18 70 0 #60000000");
                 return panel;
             default:
+                // Ein Holzschild, das an zwei Ketten von oben hereinschwingt
                 panel.Child = column;
-                panel.Background = Vertical(C("#FF22443B"), C("#FF152C27"));
-                panel.CornerRadius = new CornerRadius(20);
-                panel.BorderBrush = Ui.Brush(skin.Accent);
-                panel.BorderThickness = new Thickness(8, 0, 0, 0);
-                panel.BoxShadow = BoxShadows.Parse("0 30 90 0 #B0000000");
-                return panel;
+                panel.Padding = new Thickness(46, 40);
+                panel.Background = Vertical(C("#FF7A4C26"), C("#FF452810"));
+                panel.CornerRadius = new CornerRadius(16);
+                panel.BorderBrush = Vertical(C("#F0C486"), C("#6E4520"));
+                panel.BorderThickness = new Thickness(4);
+                panel.BoxShadow = BoxShadows.Parse("0 34 90 0 #C0000000, inset 0 0 60 0 #60200E02");
+                Panel Hang(HorizontalAlignment side)
+                {
+                    var chain = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M9 0 V1100"), Width = 18, Height = 1100, Stroke = Decor.Fade(C("#A87830"), C("#F3D08A")), StrokeThickness = 9, StrokeDashArray = [1.7, 0.55], StrokeLineCap = PenLineCap.Round };
+                    var screw = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Decor.Fade(C("#FBE3AE"), C("#8A5C20")), BoxShadow = BoxShadows.Parse("0 4 6 0 #80000000") };
+                    return new Panel { Width = 30, HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(46, -1100, 46, 0), Height = 1118, Children = { chain.At(HorizontalAlignment.Center, VerticalAlignment.Top), screw.At(HorizontalAlignment.Center, VerticalAlignment.Bottom) } };
+                }
+                var swing = new RotateTransform();
+                var sign = new Panel { Width = width, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { panel, Hang(HorizontalAlignment.Left), Hang(HorizontalAlignment.Right) }, RenderTransform = swing, RenderTransformOrigin = new RelativePoint(0.5, -1.2, RelativeUnit.Relative) };
+                Decor.Tween(sign, 1500, p => swing.Angle = 2.4 * Math.Sin(p * 15) * Math.Pow(1 - p, 2.2));
+                return sign;
         }
     }
 
@@ -128,7 +156,8 @@ public static class Style
                 break;
             default:
                 item.CornerRadius = new CornerRadius(12);
-                item.Background = on ? Ui.Brush(skin.Accent) : Ui.Brush(skin.Muted, 0.12);
+                item.Background = on ? Decor.Fade(C("#FFC978"), C("#F2A03C")) : Decor.Fade(C("#2B5146"), C("#1B362E"));
+                item.BoxShadow = BoxShadows.Parse("0 4 0 0 #60000000");
                 if (on) (fg, item.BorderBrush) = (skin.OnAccent, Ui.Brush(skin.Ring));
                 break;
         }
@@ -163,7 +192,7 @@ public static class Style
                 break;
             case "ps4":
                 item.CornerRadius = default;
-                item.Background = on ? Decor.Fade(C("#C01E88E5"), C("#401E88E5"), 1, 0) : Brushes.Transparent;
+                item.Background = on ? Decor.Fade(C("#D01565C0"), C("#501565C0"), 1, 0) : Brushes.Transparent;
                 if (!on) item.BoxShadow = line;
                 break;
             case "switch":
@@ -179,7 +208,7 @@ public static class Style
         var words = Ui.Column(3, Ui.Text(label, tile ? 23 : 24, fg, tile ? FontWeight.SemiBold : skin.Id == "ps4" ? FontWeight.Light : FontWeight.Medium));
         if (description.Length > 0)
         {
-            var d = Ui.Text(description, tile ? 17.5 : 18.5, on && tile ? skin.Text : skin.Muted);
+            var d = Ui.Text(description, tile ? 17.5 : 18.5, !on ? skin.Muted : tile || skin.Id == "ps4" ? skin.Text : Decor.Mix(skin.Muted, skin.Text, 0.55));
             d.TextWrapping = TextWrapping.Wrap;
             if (tile) d.MaxLines = 3;
             words.Children.Add(d);

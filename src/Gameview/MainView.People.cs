@@ -65,8 +65,11 @@ public sealed partial class MainView
     private Border Face(Friend f, double size, double radius, bool picture)
     {
         var face = new Panel { Children = { Ui.Text(f.Name[..1].ToUpper(), size * 0.45, Colors.White, FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
-        if (f.Avatar is { } url && picture) LoadInto(face, url, 128);
-        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = face, Opacity = Away(f) ? 0.55 : 1, Background = Ui.Brush(Color.Parse(ProfileColors[f.Id % (ulong)ProfileColors.Length])) };
+        var color = Color.Parse(ProfileColors[f.Id % (ulong)ProfileColors.Length]);
+        // Wer weg ist, verliert Farbe, aber nicht seinen Namen
+        if (Away(f)) color = Decor.Mix(color, Color.Parse("#59606B"), 0.78);
+        if (f.Avatar is { } url && picture) { var photo = new Panel { Opacity = Away(f) ? 0.6 : 1 }; LoadInto(photo, url, 128); face.Children.Add(photo); }
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = face, Background = Ui.Brush(color) };
     }
 
     private NavItem FriendItem(Friend f, double w, double h, double radius) => new() { Key = "friend:" + f.Id, Group = "overlay", Width = w, Height = h, CornerRadius = new CornerRadius(radius), Confirm = () => ShowFriend(f) };
@@ -79,6 +82,8 @@ public sealed partial class MainView
     }
 
     /// <summary>Das Spiel des Freundes, wenn es auch hier in der Bibliothek liegt.</summary>
+    /// <summary>Freunde, die dieses Spiel gerade spielen.</summary>
+    internal IEnumerable<Friend> Playing(Game g) => Model.Friends.Where(f => f.Game is not null && GameInfoService.Normalize(g.Title) == GameInfoService.Normalize(f.Game));
     private Game? SameGame(Friend f) => f.Game is null ? null : Model.Visible.FirstOrDefault(g => GameInfoService.Normalize(g.Title) == GameInfoService.Normalize(f.Game));
 
     private Control FriendGuide(IReadOnlyList<Friend> friends, string? note, NavItem? close)
@@ -99,7 +104,7 @@ public sealed partial class MainView
                 foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
                 words.VerticalAlignment = VerticalAlignment.Center;
                 item.Child = new Border { CornerRadius = new CornerRadius(3), ClipToBounds = true, Child = Ui.Row(18, bar, Face(f, 82, 0, column.Children.Count < 80), words) };
-                item.Look = on => { item.Background = Ui.Brush(on ? Skin.Accent : Color.Parse("#2B332D")); item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent; ((TextBlock)words.Children[1]).Foreground = Ui.Brush(on ? Colors.White : Away(f) ? Skin.Muted : StateColor(f)); };
+                item.Look = on => { item.Background = Ui.Brush(on ? Skin.Accent : Color.Parse("#2B332D")); item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent; ((TextBlock)words.Children[0]).Foreground = Ui.Brush(on || !Away(f) ? Skin.Text : Skin.Muted); ((TextBlock)words.Children[1]).Foreground = Ui.Brush(on ? Colors.White : Away(f) ? Skin.Muted : StateColor(f)); };
                 item.Look(false);
                 column.Children.Add(item);
             }
@@ -132,7 +137,7 @@ public sealed partial class MainView
             inside.RenderTransform = Ui.Scale(1);
             inside.Transitions = [Ui.Move(240)];
             var back = new Panel { ClipToBounds = true };
-            if (SameGame(f) is { } game) { var art = new GameArt(game, 300, 405, 300) { Opacity = 0.35 }; art.Show(true); back.Children.Add(art); }
+            if (SameGame(f) is { } game) { var art = new GameArt(game, 300, 405, 300) { Opacity = 0.28, Named = false }; art.Show(true); back.Children.Add(art); }
             item.Child = new Border { CornerRadius = new CornerRadius(27), ClipToBounds = true, BorderBrush = Ui.Brush(Colors.White, 0.16), BorderThickness = new Thickness(1.5), Child = new Panel { Children = { back, inside } } };
             item.Look = on => { item.Background = on ? Decor.Fade(Color.Parse("#F0505A78"), Color.Parse("#F02A3044"), 0.4) : Decor.Fade(Color.Parse("#D0333A50"), Color.Parse("#D01A1F2D"), 0.4); inside.RenderTransform = Ui.Scale(on ? 1.16 : 1); };
             item.Look(false);
@@ -150,16 +155,16 @@ public sealed partial class MainView
         {
             var item = FriendItem(f, double.NaN, 104, 0);
             (item.BorderThickness, item.Padding) = (new Thickness(0, 0, 0, 1.5), new Thickness(100, 0));
-            var state = Ui.Row(14, new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Ui.Brush(StateColor(f)), VerticalAlignment = VerticalAlignment.Center }, Ui.Text(GroupName(f.State), 23, Skin.Muted));
+            var state = Ui.Row(14, new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Ui.Brush(StateColor(f)), VerticalAlignment = VerticalAlignment.Center }, Ui.Text(GroupName(f.State), 23, Away(f) ? Color.Parse("#DCE9FB") : Skin.Text));
             item.Child = new Panel
             {
-                Opacity = Away(f) ? 0.7 : 1, Children =
+                Children =
                 {
-                    Ui.Row(30, Face(f, 78, 0, i < 80), Ui.Text(f.Name, 30, Skin.Text, FontWeight.Light, 520)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
+                    Ui.Row(30, Face(f, 78, 0, i < 80), Ui.Text(f.Name, 30, Away(f) ? Color.Parse("#DCE9FB") : Skin.Text, FontWeight.Light, 520)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
                     Ui.Text(f.Game ?? "", 25, Skin.Text, maxWidth: 560).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(760, 0, 0, 0)), state.At(HorizontalAlignment.Right, VerticalAlignment.Center)
                 }
             };
-            item.Look = on => { item.Background = on ? Decor.Fade(Color.Parse("#C01E88E5"), Color.Parse("#201E88E5"), 1, 0) : Brushes.Transparent; item.BorderBrush = Ui.Brush(Colors.White, on ? 0.9 : 0.16); };
+            item.Look = on => { item.Background = on ? Decor.Fade(Color.Parse("#D01565C0"), Color.Parse("#301565C0"), 1, 0) : Brushes.Transparent; item.BorderBrush = Ui.Brush(Colors.White, on ? 0.9 : 0.16); };
             item.Look(false);
             list.Children.Add(item);
         }
@@ -221,12 +226,12 @@ public sealed partial class MainView
             var front = new Panel { Width = 352, Height = 128, ClipToBounds = true, Background = Ui.Brush(Color.Parse(Away(f) ? "#B9B09C" : "#2F6B5C")) };
             if (SameGame(f) is { } game) { var art = new GameArt(game, 352, 352, 420); art.Show(true); front.Children.Add(new Border { Height = 352, Margin = new Thickness(0, -62, 0, 0), Child = art, VerticalAlignment = VerticalAlignment.Top }); }
             var ink = Color.Parse("#33261A");
-            var words = Ui.Column(0, Ui.Text(f.Name, 25, ink, FontWeight.Bold, 210), Ui.Text(StateText(f), 19, Color.Parse("#7A5A30"), FontWeight.Medium, 210));
+            var words = Ui.Column(0, Ui.Text(f.Name, 25, ink, FontWeight.Bold, 210), Ui.Text(StateText(f), 19, Color.Parse("#64481F"), FontWeight.Medium, 210));
             foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             words.VerticalAlignment = VerticalAlignment.Center;
             var card = new Border
             {
-                Background = Ui.Brush(Color.Parse("#FBF6EA")), Padding = new Thickness(10), BoxShadow = BoxShadows.Parse("0 12 26 0 #80000000"), CornerRadius = new CornerRadius(4), Transitions = [Ui.Move(280)], Opacity = Away(f) ? 0.8 : 1,
+                Background = Ui.Brush(Color.Parse("#FBF6EA")), Padding = new Thickness(10), BoxShadow = BoxShadows.Parse("0 12 26 0 #80000000"), CornerRadius = new CornerRadius(4), Transitions = [Ui.Move(280)], Opacity = Away(f) ? 0.9 : 1,
                 Child = new Panel { Children = { front.At(HorizontalAlignment.Center, VerticalAlignment.Top), Ui.Row(16, new Border { CornerRadius = new CornerRadius(45), BorderBrush = Ui.Brush(Color.Parse("#FBF6EA")), BorderThickness = new Thickness(5), Child = Face(f, 80, 40, i < 80) }, words).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(12, 0, 0, 4)) } }
             };
             var pin = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new RadialGradientBrush { GradientOrigin = new RelativePoint(0.35, 0.3, RelativeUnit.Relative), GradientStops = { new GradientStop(Decor.Mix(StateColor(f), Colors.White, 0.7), 0), new GradientStop(StateColor(f), 0.5), new GradientStop(Decor.Mix(StateColor(f), Colors.Black, 0.5), 1) } }, BoxShadow = BoxShadows.Parse("2 6 6 0 #80000000") };

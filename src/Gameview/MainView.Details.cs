@@ -184,7 +184,7 @@ public sealed partial class MainView
             var item = Thing(d, width, 186, 26, 0);
             var glass = Glass(content, width);
             item.Child = glass;
-            item.Look = on => glass.Background = on ? Decor.Fade(Color.Parse("#90FFFFFF"), Color.Parse("#30FFFFFF"), 0.6) : Decor.Fade(Color.Parse("#40FFFFFF"), Color.Parse("#12FFFFFF"), 0.6);
+            item.Look = on => (glass.Background, glass.BorderBrush) = on ? (Decor.Fade(Color.Parse("#F0384158"), Color.Parse("#F01D2230"), 0.6), Brushes.White) : (Decor.Fade(Color.Parse("#40FFFFFF"), Color.Parse("#12FFFFFF"), 0.6), (IBrush)Ui.Brush(Colors.White, 0.12));
             item.Look(false);
             return item;
         }

@@ -33,6 +33,13 @@ public sealed class Funke
     /// <summary>Fahrtwind von vorn, zieht Flamme und Schweif lang.</summary>
     public (double X, double Y) Wind { get; set; }
 
+    /// <summary>Verdiente Sterne. Sie umkreisen ihn von da an.</summary>
+    private readonly List<(SKColor Color, float At)> _stars = [];
+    public int Stars => _stars.Count;
+    internal IReadOnlyList<SKColor> StarColors => _stars.Select(s => s.Color).ToList();
+    /// <param name="when">Zeit der Bühne, der Stern wächst von da an ins Bild.</param>
+    public void Award(SKColor color, double when) => _stars.Add((color, (float)when));
+
     public static readonly SKColor Warm = new(255, 158, 58);
 
     public double X => _x;
@@ -207,6 +214,17 @@ public sealed class Funke
         if (_turn < 0.4f || _turn > MathF.Tau - 0.4f) Face(canvas, t);
         canvas.Restore();
 
+        for (var i = 0; i < _stars.Count; i++)
+        {
+            // Neue Sterne kommen groß herein und suchen sich ihre Bahn
+            var age = t - _stars[i].At;
+            var land = Math.Clamp(age / 1.5f, 0, 1);
+            land = 1 - MathF.Pow(1 - land, 3);
+            var (s, c) = MathF.SinCos(t * 0.9f + i * MathF.Tau / _stars.Count + (1 - land) * 5);
+            var far = 2.35f + (1 - land) * 5.5f;
+            Star(canvas, x + c * far * radius, y + (s * far * 0.62f + 0.1f) * radius, radius * (0.24f + 0.03f * MathF.Sin(t * 5 + i) + 0.9f * (1 - land)), t * 1.6f + i, _stars[i].Color, _show * Math.Clamp(age * 4, 0, 1));
+        }
+
         // Zwei Fünkchen, die ihn umkreisen
         using var spark = new SKPaint();
         spark.IsAntialias = true;
@@ -221,6 +239,37 @@ public sealed class Funke
                 spark.Color = Mix(coat, SKColors.White, 0.6f).WithAlpha(Byte(_show * (0.9f - k * 0.18f) * (0.65f + 0.35f * s)));
                 canvas.DrawCircle(x + (ox * MathF.Cos(tilt) - oy * MathF.Sin(tilt)) * radius, y + (ox * MathF.Sin(tilt) + oy * MathF.Cos(tilt)) * radius, radius * (0.11f - k * 0.015f), spark);
             }
+    }
+
+    /// <summary>Runder kleiner Stern mit Schein.</summary>
+    internal static void Star(SKCanvas canvas, float x, float y, float size, float turn, SKColor color, float seen)
+    {
+        if (seen < 0.01f || size < 0.4f) return;
+        using (var glow = new SKPaint())
+        {
+            glow.BlendMode = SKBlendMode.Plus;
+            glow.Shader = SKShader.CreateRadialGradient(new SKPoint(x, y), size * 3.4f, [color.WithAlpha(Byte(0.75f * seen)), color.WithAlpha(Byte(0.18f * seen)), color.WithAlpha(0)], [0.05f, 0.4f, 1], SKShaderTileMode.Clamp);
+            canvas.DrawCircle(x, y, size * 3.4f, glow);
+        }
+        using var shape = new SKPath();
+        for (var i = 0; i < 10; i++)
+        {
+            var (s, c) = MathF.SinCos(turn + i * MathF.PI / 5);
+            var r = size * (i % 2 == 0 ? 1 : 0.55f);
+            if (i == 0) shape.MoveTo(x + c * r, y + s * r); else shape.LineTo(x + c * r, y + s * r);
+        }
+        shape.Close();
+        using var fill = new SKPaint();
+        fill.IsAntialias = true;
+        fill.StrokeJoin = SKStrokeJoin.Round;
+        fill.Style = SKPaintStyle.StrokeAndFill;
+        fill.StrokeWidth = size * 0.45f;
+        fill.Color = Mix(color, SKColors.White, 0.25f).WithAlpha(Byte(seen));
+        canvas.DrawPath(shape, fill);
+        fill.StrokeWidth = 0;
+        fill.Style = SKPaintStyle.Fill;
+        fill.Color = SKColors.White.WithAlpha(Byte(0.75f * seen));
+        canvas.DrawPath(shape, fill);
     }
 
     private void Face(SKCanvas canvas, float t)
@@ -327,28 +376,57 @@ public sealed class Funke
     }
 }
 
-/// <summary>Funkes letzter Auftritt: aus dem Lichttunnel in die echte Oberfläche, wo er zum Auswahlrahmen wird.</summary>
+/// <summary>
+/// Funkes letzter Auftritt: Die echte Oberfläche liegt noch im Dunkeln. Er fliegt hindurch, macht überall Licht an
+/// und wird zum Auswahlrahmen. Seine Sterne verteilen sich dabei auf die Spiele.
+/// </summary>
 public sealed class FunkeArrival : Control
 {
-    private const double Flight = 1.7;
+    private const double Rest = 0.6, Flight = 2.7;
     private readonly Funke _funke = new() { Shown = true, Mood = Mood.Happy };
     private readonly Func<Rect?> _target;
     private readonly Func<double> _clock;
-    private double _start = -1, _last;
+    private readonly IReadOnlyList<SKColor> _stars;
+    private readonly List<(float X, float Y, float At, float Reach)> _lamps = [];
+    private double _start = -1, _last, _lamp, _bright = -1;
     private bool _landed;
 
     /// <summary>Angekommen, der Rahmen leuchtet auf.</summary>
     public event Action? Landed;
     public event Action? Gone;
+    /// <summary>Ein Stern ist angekommen, von 0 an gezählt.</summary>
+    public event Action<int>? Lit;
+    private int _lit;
 
     /// <param name="target">Rahmen der Auswahl, in Bildpunkten dieser Fläche.</param>
-    public FunkeArrival(Func<Rect?> target, SKColor coat, Func<double>? clock = null)
+    /// <param name="stars">Verdiente Sterne aus den Proben.</param>
+    public FunkeArrival(Func<Rect?> target, SKColor coat, IReadOnlyList<SKColor> stars, Func<double>? clock = null)
     {
         var watch = Stopwatch.StartNew();
-        (_target, _clock, IsHitTestVisible) = (target, clock ?? (() => watch.Elapsed.TotalSeconds), false);
+        (_target, _stars, _clock, IsHitTestVisible) = (target, stars, clock ?? (() => watch.Elapsed.TotalSeconds), false);
         _funke.Coat = coat;
         _funke.Place(0, 0);
         AttachedToVisualTree += (_, _) => Loop();
+    }
+
+    /// <summary>Wer schon loslegt, bekommt sofort Licht.</summary>
+    public void Hurry() { lock (_funke) if (_bright < 0) _bright = _last; }
+
+    private static double Soft(double x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+    /// <summary>Einmal im weiten Bogen durch das Bild, dann zur Auswahl.</summary>
+    private static (double X, double Y) Way(double e, (double X, double Y) to)
+    {
+        (double X, double Y)[] stops = [(0, 0), (0.95, -0.42), (1.18, 0.38), (0.25, 0.62), (-0.95, 0.42), (-1.15, -0.55), to];
+        var at = Math.Clamp(e, 0, 1) * (stops.Length - 1);
+        var i = Math.Min((int)at, stops.Length - 2);
+        var f = at - i;
+        double One(Func<(double X, double Y), double> of)
+        {
+            double a = of(stops[Math.Max(0, i - 1)]), b = of(stops[i]), c = of(stops[i + 1]), d = of(stops[Math.Min(stops.Length - 1, i + 2)]);
+            return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+        }
+        return (One(p => p.X), One(p => p.Y));
     }
 
     private void Loop() => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ =>
@@ -356,26 +434,97 @@ public sealed class FunkeArrival : Control
         var now = _clock();
         if (_start < 0) _start = _last = now;
         var (age, dt) = (now - _start, (float)Math.Clamp(now - _last, 0, 0.1));
-        _last = now;
         var half = Math.Max(1, Bounds.Height / 2);
-        var to = _target() is { } r ? ((r.Center.X - Bounds.Width / 2) / half, (r.Top - half) / half) : (0, 0);
-        // Erst groß vor der Kamera, dann im Bogen zur ersten Kachel
-        var e = Math.Clamp((age - 0.55) / (Flight - 0.55), 0, 1);
-        e = e * e * (3 - 2 * e);
+        (double X, double Y) to = _target() is { } r ? ((r.Center.X - Bounds.Width / 2) / half, (r.Top - half) / half) : (0, 0);
+        // Erst groß vor der Kamera, dann los
+        var e = (age - Rest) / (Flight - Rest);
         lock (_funke)
         {
-            _funke.Goal = (to.Item1 * e + 0.35 * Math.Sin(e * Math.PI), to.Item2 * e - 0.45 * Math.Sin(e * Math.PI));
-            _funke.Size = age < 0.55 ? 2 : 2 - 1.1 * e;
-            if (age >= Flight + 0.25) _funke.Shown = false;
+            _last = now;
+            _funke.Goal = e <= 0 ? (0, 0) : Way(1 - Math.Pow(1 - Math.Min(1, e), 1.35), to);
+            _funke.Size = e <= 0 ? 2.1 : Math.Max(0.9, 2.1 - 1.6 * e);
+            _funke.Mood = age < 0.35 ? Mood.Wow : Mood.Happy;
+            if (age >= Flight + 0.3) _funke.Shown = false;
             _funke.Step((float)now, dt);
+            // Wo er war, bleibt es hell
+            if (now >= _lamp && _lamps.Count < 26) { _lamp = now + 0.11; _lamps.Add(((float)_funke.X, (float)_funke.Y, (float)now, e <= 0 ? 0.75f : 1)); }
+            if (_bright < 0 && age >= Flight + 0.05) _bright = now;
         }
         if (!_landed && age >= Flight + 0.2) { _landed = true; Landed?.Invoke(); }
-        if (age > Flight + 1) { Gone?.Invoke(); return; }
+        while (_lit < _stars.Count && age >= Leave(_lit) + 0.75) Lit?.Invoke(_lit++);
+        if (age > Flight + 2.2) { Gone?.Invoke(); return; }
         InvalidateVisual();
         Loop();
     });
 
+    /// <summary>Wann ein Stern Funke verlässt.</summary>
+    private double Leave(int star) => Flight + 0.15 + star * 0.09;
+
     public override void Render(DrawingContext context) => context.Custom(new Picture(this, new Rect(Bounds.Size)));
+
+    private void Draw(SKCanvas canvas, float width, float height, bool gpu)
+    {
+        lock (_funke)
+        {
+            var (unit, t, age) = (height / 2, (float)_last, _last - _start);
+            // Ohne Grafikkarte wäre die Dunkelheit zu teuer, dann ist gleich Licht
+            var dark = gpu && _start >= 0 ? 0.95f * (float)(1 - (_bright < 0 ? 0 : Soft((_last - _bright) / 0.8))) : 0;
+            if (dark > 0.01f)
+            {
+                canvas.SaveLayer();
+                canvas.Clear(new SKColor(3, 4, 12, (byte)(255 * dark)));
+                using var light = new SKPaint();
+                light.BlendMode = SKBlendMode.DstOut;
+                void Lamp(float x, float y, float radius, float power)
+                {
+                    if (radius < 1 || power < 0.01f) return;
+                    var a = (byte)(255 * Math.Clamp(power, 0, 1));
+                    light.Shader = SKShader.CreateRadialGradient(new SKPoint(x, y), radius, [SKColors.Black.WithAlpha(a), SKColors.Black.WithAlpha((byte)(a * 0.62f)), SKColors.Black.WithAlpha(0)], [0, 0.45f, 1], SKShaderTileMode.Clamp);
+                    canvas.DrawCircle(x, y, radius, light);
+                    light.Shader.Dispose();
+                    light.Shader = null;
+                }
+                foreach (var (x, y, at, reach) in _lamps)
+                {
+                    var grown = 1 - MathF.Exp(-(t - at) * 2.2f);
+                    Lamp(x * unit, y * unit, unit * reach * (0.28f + 0.55f * grown), 0.35f + 0.4f * grown);
+                }
+                Lamp((float)_funke.X * unit, (float)_funke.Y * unit, unit * 0.62f, 0.95f * (float)_funke.Presence);
+                canvas.Restore();
+            }
+            _funke.Draw(canvas, unit, t);
+            for (var i = 0; i < _stars.Count; i++)
+            {
+                // Erst kreisen sie um ihn, dann fliegt jeder zu einem Platz im Bild und verglüht dort
+                var gone = (float)(age - Leave(i));
+                var (s, c) = MathF.SinCos(t * 0.9f + i * MathF.Tau / _stars.Count);
+                var body = 0.066f * (float)_funke.Size;
+                float x = (float)_funke.X + c * 2.35f * body, y = (float)_funke.Y + (s * 1.46f + 0.1f) * body, size = 0.24f * body, seen = (float)Math.Clamp(age * 3, 0, 1);
+                if (gone > 0)
+                {
+                    var e = (float)Soft(gone / 0.75);
+                    var toX = -1.35f + 2.7f * (i + 0.5f) / _stars.Count;
+                    var toY = -0.05f + 0.30f * MathF.Sin(i * 2.3f);
+                    (x, y) = (x + (toX - x) * e, y + (toY - y) * e - 0.35f * MathF.Sin(e * MathF.PI));
+                    size = 0.24f * body + 0.012f * MathF.Sin(e * MathF.PI);
+                    var after = gone - 0.75f;
+                    if (after > 0)
+                    {
+                        seen = Math.Clamp(1 - after * 1.8f, 0, 1);
+                        size *= 1 + 1.6f * after;
+                        using var ring = new SKPaint();
+                        ring.IsAntialias = true;
+                        ring.Style = SKPaintStyle.Stroke;
+                        ring.BlendMode = SKBlendMode.Plus;
+                        ring.StrokeWidth = 5 * seen * height / 1080;
+                        ring.Color = _stars[i].WithAlpha((byte)(210 * seen));
+                        canvas.DrawCircle(x * unit, y * unit, unit * 0.34f * (1 - MathF.Exp(-after * 5)), ring);
+                    }
+                }
+                Funke.Star(canvas, x * unit, y * unit, size * unit, t * 1.6f + i, _stars[i], seen);
+            }
+        }
+    }
 
     private sealed class Picture(FunkeArrival owner, Rect bounds) : ICustomDrawOperation
     {
@@ -389,8 +538,9 @@ public sealed class FunkeArrival : Control
             using var lease = feature.Lease();
             var canvas = lease.SkCanvas;
             canvas.Save();
+            canvas.ClipRect(new SKRect(0, 0, (float)bounds.Width, (float)bounds.Height));
             canvas.Translate((float)bounds.Width / 2, (float)bounds.Height / 2);
-            lock (owner._funke) owner._funke.Draw(canvas, (float)bounds.Height / 2, (float)owner._last);
+            owner.Draw(canvas, (float)bounds.Width, (float)bounds.Height, lease.GrContext is not null);
             canvas.Restore();
         }
     }

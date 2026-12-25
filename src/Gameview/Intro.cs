@@ -247,7 +247,7 @@ public sealed partial class Intro : Panel
                 Score.Chord(-7, 5, 9, 12);
                 (Score.Pad, Score.Brightness, Score.Energy, Score.Pulse) = (0.75, 0.6, 0.45, true);
                 World.Funke.Coat = Funke.Warm;
-                After(0.3, () => Say("Kommt alle her!", Mood.Happy));
+                After(0.3, () => Say(Funke.Stars > 1 ? $"{Funke.Stars} Sterne! Kommt alle her!" : "Kommt alle her!", Mood.Happy, 2.4));
                 Hints((PadAction.Confirm, "Weiter"), (PadAction.Back, "Zurück"), (PadAction.System, "Überspringen"));
                 ShowGames();
                 break;

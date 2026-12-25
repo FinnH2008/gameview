@@ -646,6 +646,12 @@ public sealed partial class UiTests
         Assert.NotNull(v.Nav.Current);
         Assert.Equal(1, v.Backdrop.Opacity);
         await Snap(w, $"intro-{pad}-11-start");
+        // Funke macht das Licht an, hält aber niemanden auf
+        Assert.NotNull(v.Arrival);
+        var first = v.Nav.Current;
+        Press(v, PadAction.Right);
+        Assert.NotSame(first, v.Nav.Current);
+        await Until(() => v.Arrival is null);
     }, w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
 
     [Fact]
@@ -791,6 +797,7 @@ public sealed partial class UiTests
         }
         Assert.Equal(12, intro.Hits);
         await Until(() => intro.Leaving);
+        Assert.Equal(dualSense ? 7 : 5, intro.World.Funke.Stars); // je geschaffter Probe einer
         await Gone(v);
         Assert.Equal("ps5", v.Skin.Id); // die Demo allein ändert nichts
     }, "ps5", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
@@ -991,6 +998,31 @@ public sealed partial class UiTests
         canvas.Translate(200, 200);
         foreach (var mood in Enum.GetValues<Mood>()) { funke.Mood = mood; funke.Draw(canvas, 200, 6); }
         Assert.Contains(bitmap.Pixels, c => c.Alpha > 0);
+    }
+
+    [Fact]
+    public void Einfuehrung_Kaleidoskop_spiegelt_und_Sterne_kommen_dazu()
+    {
+        using var world = new IntroWorld(() => _time);
+        world.Spark = false;
+        world.Morph(Shape.Void, 0.1);
+        int Lit(int count)
+        {
+            world.Fold = (count, 0, 1);
+            world.Lines([(0.2f, -0.2f, 0.4f, -0.1f, 1, 200), (0.4f, -0.1f, 0.5f, 0.1f, 1, 200)]);
+            using var bitmap = new SkiaSharp.SKBitmap(640, 360);
+            using var canvas = new SkiaSharp.SKCanvas(bitmap);
+            for (var i = 0; i < 8; i++) { _time += 0.1; canvas.Clear(); world.Draw(canvas, 640, 360, false); }
+            return bitmap.Pixels.Count(c => c.Blue > 170);
+        }
+        Lit(1);
+        int one = Lit(1), many = Lit(6);
+        Assert.True(one > 50 && many > one * 5, $"{one} {many}");
+
+        var funke = new Funke();
+        Assert.Equal(0, funke.Stars);
+        foreach (var color in new[] { SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Lime }) funke.Award(color, 1);
+        Assert.Equal([SkiaSharp.SKColors.Red, SkiaSharp.SKColors.Lime], funke.StarColors);
     }
 
     [Fact]

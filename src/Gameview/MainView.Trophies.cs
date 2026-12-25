@@ -18,6 +18,13 @@ public sealed partial class MainView
     /// <summary>Wie Erfolge in diesem Skin heißen.</summary>
     internal string TrophyWord => Skin.Id switch { "xbox" => "Erfolge", "switch" => "Sammelalbum", "gameview" => "Vitrine", _ => "Trophäen" };
 
+    /// <summary>Direkt von der Startseite. Ohne Trophäen geht es zur Seite des Spiels.</summary>
+    internal async void OpenTrophies(Game g)
+    {
+        var list = await Model.Trophies(g);
+        if (list.Count > 0) ShowTrophies(g, list); else ShowDetails(g);
+    }
+
     private async void ShowTrophies(Game g, IReadOnlyList<Trophy> list)
     {
         const int most = 200;
@@ -129,16 +136,25 @@ public sealed partial class MainView
             var text = Wrapped(TextOf(t), 20, Skin.Text, 2, w - 48);
             text.VerticalAlignment = VerticalAlignment.Top;
             text.Transitions = [Ui.Number(OpacityProperty, 220)];
-            var rate = Ui.Row(9, Decor.Gem(22, t.Rare), Ui.Text(t.Percent is null ? DateOf(t, "Offen") : RateOf(t), 19, t.Rare ? Color.Parse("#8CF09A") : Skin.Muted, FontWeight.SemiBold));
+            var share = Ui.Text(t.Percent is null ? DateOf(t, "Offen") : RateOf(t), 19, Skin.Muted, FontWeight.SemiBold);
+            var rate = Ui.Row(9, Decor.Gem(22, t.Rare), share);
+            var title = Ui.Text(NameOf(t), 24, Skin.Text, FontWeight.SemiBold, w - 48);
             var date = Ui.Text(DateOf(t), 19, Skin.Muted);
             var band = new Border
             {
                 VerticalAlignment = VerticalAlignment.Bottom, Height = 88, Padding = new Thickness(20, 12), ClipToBounds = true, Background = Ui.Brush(Color.Parse("#171C19"), 0.94), Transitions = [Ui.Number(HeightProperty, 220)],
-                Child = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Top, Children = { Ui.Text(NameOf(t), 24, won ? Skin.Text : Skin.Muted, FontWeight.SemiBold, w - 48), new Panel { Children = { rate.At(HorizontalAlignment.Left, VerticalAlignment.Center), date.At(HorizontalAlignment.Right, VerticalAlignment.Center) } }, text } }
+                Child = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Top, Children = { title, new Panel { Children = { rate.At(HorizontalAlignment.Left, VerticalAlignment.Center), date.At(HorizontalAlignment.Right, VerticalAlignment.Center) } }, text } }
             };
             var item = new NavItem { Key = "trophy:" + t.Id, Group = "overlay", Width = w, Height = h, BorderThickness = new Thickness(4), Padding = new Thickness(3), CornerRadius = new CornerRadius(10), Confirm = () => { } };
             item.Child = new Border { CornerRadius = new CornerRadius(5), ClipToBounds = true, Child = new Panel { Children = { face, band } } };
-            item.Look = on => { text.Opacity = on ? 1 : 0; band.Height = on ? 158 : 88; band.Background = on ? Ui.Brush(Skin.Accent) : Ui.Brush(Color.Parse("#171C19"), 0.94); item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent; };
+            item.Look = on => { text.Opacity = on ? 1 : 0; band.Height = on ? 158 : 88; band.Background = on ? Ui.Brush(Skin.Accent) : Ui.Brush(Color.Parse("#171C19"), 0.94); item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent; Ink(on); };
+            // Auf Grün braucht alles volles Weiß
+            void Ink(bool on)
+            {
+                title.Foreground = Ui.Brush(won || on ? Skin.Text : Skin.Muted);
+                date.Foreground = Ui.Brush(on ? Skin.Text : Skin.Muted);
+                share.Foreground = Ui.Brush(on ? Skin.Text : t.Rare ? Color.Parse("#8CF09A") : Skin.Muted);
+            }
             item.Look(false);
             return item;
         }
@@ -244,20 +260,21 @@ public sealed partial class MainView
     private Control[] TrophyList(Cabinet all)
     {
         var list = Ui.Column(0);
+        var soft = Color.Parse("#DCE9FB");
         foreach (var t in all.All)
         {
             var won = t.Unlocked is not null;
             var metal = Decor.Of(t);
             Panel face = TrophyPicture(t) ?? new Panel { Children = { Ui.Icon(Secret(t) ? "lock" : "trophy", 44, won ? Decor.Tint(metal) : Skin.Muted).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
-            var words = Ui.Column(4, Ui.Text(NameOf(t), 28, Skin.Text, FontWeight.Normal, 900), Ui.Text(TextOf(t), 21, Skin.Muted, maxWidth: 900)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
+            var words = Ui.Column(4, Ui.Text(NameOf(t), 28, Skin.Text, FontWeight.Normal, 900), Ui.Text(TextOf(t), 21, soft, maxWidth: 900)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
             foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-            var rate = Ui.Column(2, Ui.Text(t.Percent is { } p ? Decor.Rarity(p) : "", 21, Skin.Text), Ui.Text(RateOf(t), 21, Skin.Muted)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
+            var rate = Ui.Column(2, Ui.Text(t.Percent is { } p ? Decor.Rarity(p) : "", 21, Skin.Text), Ui.Text(RateOf(t), 21, soft)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
             foreach (var line in rate.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             var cup = new Cup(62, metal, won, Colors.White, Secret(t));
             var row = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("84,*,70,200,250"), ColumnSpacing = 28, Opacity = won ? 1 : 0.62,
-                Children = { new Border { Width = 84, Height = 84, Background = Ui.Brush(Colors.White, 0.08), Child = face, ClipToBounds = true }, words, cup, rate, Ui.Text(DateOf(t), 21, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Center) }
+                ColumnDefinitions = new ColumnDefinitions("84,*,70,200,250"), ColumnSpacing = 28, Opacity = won ? 1 : 0.8,
+                Children = { new Border { Width = 84, Height = 84, Background = Ui.Brush(Colors.White, 0.08), Child = face, ClipToBounds = true }, words, cup, rate, Ui.Text(DateOf(t), 21, soft).At(HorizontalAlignment.Right, VerticalAlignment.Center) }
             };
             for (var i = 0; i < 5; i++) Grid.SetColumn(row.Children[i], i);
             var item = new NavItem { Key = "trophy:" + t.Id, Group = "overlay", Height = 116, Padding = new Thickness(100, 0), BorderThickness = new Thickness(0, 1.5), Confirm = cup.Shine, Child = row };
@@ -266,10 +283,10 @@ public sealed partial class MainView
                 item.Background = on ? new LinearGradientBrush
                 {
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
-                    GradientStops = { new GradientStop(Color.Parse("#B01E88E5"), 0), new GradientStop(Color.Parse("#601E88E5"), 0.7), new GradientStop(Color.Parse("#001E88E5"), 1) }
+                    GradientStops = { new GradientStop(Color.Parse("#D01565C0"), 0), new GradientStop(Color.Parse("#801565C0"), 0.7), new GradientStop(Color.Parse("#001565C0"), 1) }
                 } : Brushes.Transparent;
                 item.BorderBrush = Ui.Brush(Colors.White, on ? 0.9 : 0.13);
-                row.Opacity = won || on ? 1 : 0.62;
+                row.Opacity = won || on ? 1 : 0.8;
                 if (on) cup.Shine();
             };
             item.Look(false);
@@ -402,7 +419,7 @@ public sealed partial class MainView
             labels.HorizontalAlignment = HorizontalAlignment.Center;
             foreach (var t in part)
             {
-                var label = Ui.Text(NameOf(t), 18, t.Unlocked is null ? Color.Parse("#B8A88C") : Color.Parse("#FFE9C4"), FontWeight.SemiBold, w - 30);
+                var label = Ui.Text(NameOf(t), 18, t.Unlocked is null ? Color.Parse("#D3C3A6") : Color.Parse("#FFE9C4"), FontWeight.SemiBold, w - 30);
                 label.HorizontalAlignment = HorizontalAlignment.Center;
                 labels.Children.Add(new Panel { Width = w, Children = { label } });
             }

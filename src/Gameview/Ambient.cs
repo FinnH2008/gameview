@@ -11,11 +11,17 @@ namespace Gameview;
 /// <summary>Läuft mit jedem Bild, solange das Element zu sehen ist.</summary>
 public abstract class Animated : Control
 {
-    private long _start = Environment.TickCount64, _last;
+    /// <summary>Eigene Uhr in Millisekunden, nur für Tests.</summary>
+    internal static Func<long>? Clock { get; set; }
+    private static long Now => Clock?.Invoke() ?? Environment.TickCount64;
+    private long _start = Now, _last;
     private int _run;
     /// <summary>Kürzester Abstand zwischen zwei Bildern in Millisekunden.</summary>
     protected virtual int Interval => 0;
-    protected double Time => (Environment.TickCount64 - _start) / 1000.0;
+    protected double Time => Steady ? _steady : (Now - _start) / 1000.0;
+    /// <summary>Hakt der Rechner, wartet die Bewegung, statt Teile auszulassen. Für Auftritte, die man ganz sehen soll.</summary>
+    public bool Steady { get; init; }
+    private double _steady;
 
     protected Animated() => IsHitTestVisible = false;
 
@@ -37,10 +43,10 @@ public abstract class Animated : Control
         top.RequestAnimationFrame(_ =>
         {
             if (number != _run) return;
-            var now = Environment.TickCount64;
+            var now = Now;
             // Verdeckt, minimiert oder hinter einem Spiel kostet die Bewegung nichts
             var unseen = !IsEffectivelyVisible || top is Window w && (w.WindowState == WindowState.Minimized || !w.IsActive);
-            if (!unseen && now - _last >= Interval) { _last = now; Frame(); }
+            if (!unseen && now - _last >= Interval) { if (_last > 0) _steady += Math.Min(0.05, (now - _last) / 1000.0); _last = now; Frame(); }
             Loop(number);
         });
     }

@@ -150,7 +150,7 @@ public static class Decor
         {
             var empty = Cut(size * 0.86, Ui.Brush(C("#000000"), 0.045), Ui.Brush(C("#9AA0A6")), 3);
             empty.StrokeDashArray = [3, 3];
-            return new Panel { Width = size, Height = size, Children = { empty, secret ? Ui.Icon("lock", size * 0.3, C("#9AA0A6")).At(HorizontalAlignment.Center, VerticalAlignment.Center) : Ui.Text((number + 1).ToString(), size * 0.3, C("#9AA0A6"), FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
+            return new Panel { Width = size, Height = size, Children = { empty, secret ? Ui.Icon("lock", size * 0.3, C("#9AA0A6")).At(HorizontalAlignment.Center, VerticalAlignment.Center) : Ui.Text((number + 1).ToString(), size * 0.3, C("#777D84"), FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
         }
         var color = C(StickerColors[number % StickerColors.Length]);
         var shadow = Cut(size * 0.98, Ui.Brush(Colors.Black, 0.22), null, 0);
