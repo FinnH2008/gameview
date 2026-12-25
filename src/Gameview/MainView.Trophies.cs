@@ -9,14 +9,14 @@ using Gameview.Core.Library;
 
 namespace Gameview;
 
-// Erfolge. Jeder Skin zeigt sie auf seine Art: Karten, Pokale im Rampenlicht, Liste, Sammelalbum oder Vitrine.
+// Erfolge. Jeder Skin zeigt sie auf seine Art: Karten, Pokale im Rampenlicht, Liste, Sammelalbum oder ein Bild, das sie Stück für Stück öffnen.
 public sealed partial class MainView
 {
     private static readonly Color Gold = Color.Parse("#E8B33C");
     private Color GoldText => Skin.Light ? Color.Parse("#96690A") : Gold;
 
     /// <summary>Wie Erfolge in diesem Skin heißen.</summary>
-    internal string TrophyWord => Skin.Id switch { "xbox" => "Erfolge", "switch" => "Sammelalbum", "gameview" => "Vitrine", _ => "Trophäen" };
+    internal string TrophyWord => Skin.Id switch { "xbox" => "Erfolge", "switch" => "Sammelalbum", _ => "Trophäen" };
 
     /// <summary>Direkt von der Startseite. Ohne Trophäen geht es zur Seite des Spiels.</summary>
     internal async void OpenTrophies(Game g)
@@ -42,7 +42,7 @@ public sealed partial class MainView
                 "ps5" => TrophyStage(all),
                 "ps4" => TrophyList(all),
                 "switch" => TrophyAlbum(all),
-                _ => TrophyShelves(all)
+                _ => TrophyMosaic(all)
             });
         }
         page.Background = Ui.Brush(Skin.BgBottom);
@@ -378,94 +378,4 @@ public sealed partial class MainView
 
     // ---------- Gameview: beleuchtete Vitrine ----------
 
-    private Control[] TrophyShelves(Cabinet all)
-    {
-        const int per = 6;
-        const double w = 272, h = 268;
-        var name = Ui.Text("", 32, Color.Parse("#2A1A04"), FontWeight.Bold, 900);
-        var text = Ui.Text("", 22, Color.Parse("#4A3310"), FontWeight.Medium, 900);
-        var side = Ui.Text("", 21, Color.Parse("#4A3310"), FontWeight.SemiBold, 420);
-        void Tell(Trophy t) => (name.Text, text.Text, side.Text) = (NameOf(t), TextOf(t), DateOf(t) + (t.Percent is null ? "" : $"\n{RateOf(t)} haben sie"));
-        side.TextAlignment = TextAlignment.Right;
-        var shelves = Ui.Column(26);
-        foreach (var part in all.All.Chunk(per))
-        {
-            var row = Ui.Row(14);
-            row.HorizontalAlignment = HorizontalAlignment.Center;
-            foreach (var t in part)
-            {
-                var won = t.Unlocked is not null;
-                var metal = Decor.Of(t);
-                var light = Decor.Spot(250, h - 14, won ? Color.Parse("#FFE0A0") : Color.Parse("#7FB8A8"), won ? 0.34 : 0.07);
-                light.Transitions = [Ui.Number(OpacityProperty, 260)];
-                var cup = new Cup(won && t.Rare ? 176 : 156, metal, won, Color.Parse("#9FC4B8"), Secret(t)) { RenderTransform = Ui.Scale(1), RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative), Transitions = [Ui.Move(260)] };
-                var stand = new Panel { Children = { light.At(HorizontalAlignment.Center, VerticalAlignment.Bottom) } };
-                if (won) stand.Children.Add(new Border { Width = 230, Height = 60, Background = Decor.Glow(Decor.Tint(metal), 0.55) }.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, -24)));
-                stand.Children.Add(cup.At(HorizontalAlignment.Center, VerticalAlignment.Bottom));
-                if (TrophyPicture(t) is { } picture)
-                    stand.Children.Add(new Border { Width = 58, Height = 58, CornerRadius = new CornerRadius(29), BorderThickness = new Thickness(3), BorderBrush = Ui.Brush(Decor.Tint(metal)), Child = new Border { CornerRadius = new CornerRadius(27), ClipToBounds = true, Child = picture } }.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 74)));
-                var item = new NavItem { Key = "trophy:" + t.Id, Group = "overlay", Width = w, Height = h, CornerRadius = new CornerRadius(14), Confirm = cup.Shine, OnFocus = () => Tell(t), Child = stand };
-                item.Look = on =>
-                {
-                    light.Opacity = on ? 1.8 : 1;
-                    cup.RenderTransform = Ui.Scale(on ? 1.1 : 1);
-                    if (on) cup.Shine();
-                };
-                item.Look(false);
-                row.Children.Add(item);
-            }
-            // Namensschilder an der Kante des Bretts
-            var labels = Ui.Row(14);
-            labels.HorizontalAlignment = HorizontalAlignment.Center;
-            foreach (var t in part)
-            {
-                var label = Ui.Text(NameOf(t), 18, t.Unlocked is null ? Color.Parse("#D3C3A6") : Color.Parse("#FFE9C4"), FontWeight.SemiBold, w - 30);
-                label.HorizontalAlignment = HorizontalAlignment.Center;
-                labels.Children.Add(new Panel { Width = w, Children = { label } });
-            }
-            if (part.Length < per) row.HorizontalAlignment = labels.HorizontalAlignment = HorizontalAlignment.Left;
-            var board = new Border
-            {
-                Height = 44, CornerRadius = new CornerRadius(4), BoxShadow = BoxShadows.Parse("0 16 30 0 #90000000"), BorderBrush = Ui.Brush(Color.Parse("#D9A35C"), 0.8), BorderThickness = new Thickness(0, 2, 0, 0),
-                Background = Decor.Fade(Color.Parse("#6B4320"), Color.Parse("#38200E")), Child = labels, Padding = new Thickness(14, 0)
-            };
-            labels.VerticalAlignment = VerticalAlignment.Center;
-            row.Margin = new Thickness(14, 0);
-            shelves.Children.Add(Ui.Column(0, row, board));
-        }
-        shelves.Margin = new Thickness(0, 10, 0, 40);
-        Style.Cascade(Skin, shelves.Children);
-
-        var head = new Panel
-        {
-            Height = 150, Children =
-            {
-                Ui.Column(2, Ui.Text("Deine Vitrine", 24, Skin.Accent, FontWeight.SemiBold), Ui.Text(all.Game.Title, 52, Skin.Text, Skin.TitleWeight, 1100)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
-                Ui.Row(26, Ui.Column(2, Ui.Text(all.Count, 34, Skin.Text, FontWeight.Bold).At(HorizontalAlignment.Right, VerticalAlignment.Center), Ui.Text(all.Rarest is { } best ? $"Seltenstes Stück: {best.Name}" : "Noch ist Platz im Regal", 21, Skin.Muted)),
-                    Decor.Ring(104, 10, all.Share, Ui.Brush(Skin.Accent), Ui.Brush(Skin.Muted, 0.22), Ui.Text(all.Percent, 24, Skin.Text, FontWeight.Bold))).At(HorizontalAlignment.Right, VerticalAlignment.Center)
-            }
-        };
-        foreach (var line in ((StackPanel)head.Children[0]).Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-        var words = Ui.Column(2, name, text).At(HorizontalAlignment.Left, VerticalAlignment.Center);
-        foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-        // Messingschild mit der Gravur
-        var plate = new Border
-        {
-            Height = 112, CornerRadius = new CornerRadius(10), Padding = new Thickness(40, 0), Margin = new Thickness(0, 8, 0, 0), BoxShadow = BoxShadows.Parse("0 14 40 0 #A0000000"), BorderBrush = Ui.Brush(Color.Parse("#FFF0C8"), 0.8), BorderThickness = new Thickness(2),
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#C08A3A"), 0), new GradientStop(Color.Parse("#F6DC9C"), 0.35), new GradientStop(Color.Parse("#D9A650"), 0.6), new GradientStop(Color.Parse("#B27C2E"), 1) }
-            },
-            Child = new Panel { Children = { words, side.At(HorizontalAlignment.Right, VerticalAlignment.Center) } }
-        };
-        var roll = Rolling(shelves);
-        Grid.SetRow(roll, 1);
-        Grid.SetRow(plate, 2);
-        return
-        [
-            new Panel { Background = Decor.Fade(Color.Parse("#14302A"), Color.Parse("#070F0D")) }, new Ambient(Skin),
-            new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(100, 30, 100, 84), ClipToBounds = false, Children = { head, roll, plate } }, OverlayHints((PadAction.Back, "Zurück"))
-        ];
-    }
 }

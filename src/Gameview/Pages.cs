@@ -21,10 +21,14 @@ public abstract class Page(MainView view)
     public abstract Control Build();
     public abstract IEnumerable<(PadAction, string)> Hints();
     public virtual bool Handle(PadAction action) => false;
+    /// <summary>Kommt vor der gewöhnlichen Navigation dran. true: Die Seite hat sich selbst bewegt.</summary>
+    public virtual bool Step(PadAction action) => false;
     public virtual void Tick() { }
     public virtual string? FirstKey => null;
+    /// <summary>Steht unten links neben der Tastenhilfe.</summary>
+    public Control? Foot { get; protected set; }
 
-    protected Game? FocusedGame => (View.Nav.Current as GameTile)?.Game;
+    protected virtual Game? FocusedGame => (View.Nav.Current as GameTile)?.Game;
 
     protected bool HandleGame(PadAction action, Game? game)
     {
@@ -61,6 +65,7 @@ public sealed class HomePage(MainView view) : Page(view)
     public override Control Build()
     {
         var games = Model.Visible.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue).ToList();
+        Foot = null;
         _selected = null;
         _main = null;
         if (games.Count == 0)
@@ -75,13 +80,13 @@ public sealed class HomePage(MainView view) : Page(view)
         (_cups, _shots, _friends, _friendsMore) = (new(), new(), Ui.Text("", 38, Skin.Text, Skin.TitleWeight, 370), Ui.Text("", 21, Skin.Muted, maxWidth: 370));
         var page = Skin.Layout switch
         {
-            HomeLayout.Rows => Rows(games),
+            HomeLayout.Rows => Slits(games),
             HomeLayout.Dashboard => Dashboard(games),
             HomeLayout.Spotlight => Spotlight(games),
             HomeLayout.Strip => Strip(games),
             _ => Center(games)
         };
-        Select(games[0]);
+        if (Skin.Layout != HomeLayout.Rows) Select(games[0]);
         return page;
     }
 
@@ -91,9 +96,10 @@ public sealed class HomePage(MainView view) : Page(view)
         _title.Text = _label.Text = game?.Title ?? "Alle Spiele";
         var played = game is null ? "" : Ui.PlayTime(game.PlaySeconds);
         var last = game?.LastPlayed is { } l ? "Zuletzt " + Ui.Ago(l) : null;
+        var gap = Skin.Layout == HomeLayout.Rows ? "       " : "   ·   ";
         _meta.Text = game is null ? $"{Model.Visible.Count()} Spiele in deiner Bibliothek"
             : Skin.Layout == HomeLayout.Spotlight ? string.Join("   ·   ", new[] { game.Store, Playing(game) }.OfType<string>())
-            : string.Join("   ·   ", new[] { game.Store, played, last, Skin.Layout == HomeLayout.Strip ? null : Playing(game) }.OfType<string>());
+            : string.Join(gap, new[] { game.Store, played, last, Skin.Layout == HomeLayout.Strip ? null : Playing(game) }.OfType<string>());
         _time.Text = game is null ? "–" : played;
         _last.Text = game?.LastPlayed is { } d ? (Skin.Layout == HomeLayout.Strip ? "Zuletzt " : "") + Ui.Ago(d) : Skin.Layout == HomeLayout.Strip ? "Noch nicht gespielt" : "–";
         // Im Switch-Stil wandert der Name mit der Kachel mit
@@ -146,6 +152,9 @@ public sealed class HomePage(MainView view) : Page(view)
             case HomeLayout.Strip:
                 _cups.Children.Add(Ui.Text(count, 38, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top));
                 _cups.Children.Add(Decor.Bar(300, 6, share, Brushes.White, Ui.Brush(Colors.White, 0.25), 0).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 10)));
+                break;
+            case HomeLayout.Rows:
+                if (list.Count > 0) _cups.Children.Add(Ui.Row(18, Ui.Text($"{won} von {list.Count} Trophäen", 26, Decor.Alpha(Blick.Bone, 0.86)), Blick.Ticks(won, list.Count)));
                 break;
             default:
                 if (list.Count == 0) break;
@@ -201,27 +210,73 @@ public sealed class HomePage(MainView view) : Page(view)
         return label;
     }
 
-    /// <summary>Echte Bretter: die Spiele stehen darauf, der Name des Regals ist ins Holz gesetzt.</summary>
-    private Control Rows(List<Game> games)
+    // Gameview: ein Band aus Spalten, die Gruppen liegen übereinander wie Lamellen
+    private List<(string Title, List<Game> Games)> _groups = [];
+    private int _group;
+    private readonly Dictionary<string, string> _places = []; // welches Spiel in einer Gruppe zuletzt offen war
+    private ContentControl _stage = new();
+    private StackPanel _names = Ui.Row(34);
+    private const double Room = 980;
+    private double _shift;
+
+    private Control Slits(List<Game> games)
     {
-        const double w = 200, h = 300;
-        var rows = new StackPanel { Spacing = 20, Margin = new Thickness(0, 14, 0, 60) };
-        foreach (var (title, list) in Groups(games).Prepend(("Zuletzt gespielt", games.Where(g => g.LastPlayed is not null).ToList())))
+        var before = _groups.Count > _group ? _groups[_group].Title : null;
+        _groups = [.. Groups(games).Prepend(("Zuletzt gespielt", games.Where(g => g.LastPlayed is not null).ToList())).Where(g => g.Item2.Count > 0)];
+        _group = Math.Max(0, _groups.FindIndex(g => g.Title == before));
+        _stage = new ContentControl();
+        (_names, _shift) = (Ui.Row(34), 0);
+        foreach (var (i, (title, _)) in _groups.Index())
         {
-            if (list.Count == 0) continue;
-            var shelf = NewShelf(w, w, h / w, 14, VerticalAlignment.Top);
-            foreach (var g in list.Take(20)) shelf.Add(Tile(g, title, w, h, true));
-            var plank = MainView.Plank(1880, 38);
-            (plank.Margin, plank.CornerRadius) = (new Thickness(Edge - 42, 0, 0, 0), new CornerRadius(4, 0, 0, 4));
-            plank.Child = Ui.Text(title, 20, Color.Parse("#FFE9C4"), FontWeight.SemiBold).At(HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 118, 2));
-            rows.Children.Add(Ui.Column(0, shelf, plank));
+            var item = new NavItem { Key = "group:" + title, Group = "groups", Framed = false, Padding = new Thickness(0, 6), Confirm = () => Turn(i) };
+            item.Look = on => item.Child = Blick.Word(title, 23, i == _group, i == _group || on ? Blick.Bone : Blick.Ash);
+            item.Look(false);
+            _names.Children.Add(item);
         }
-        var info = Ui.Column(6, _title, _meta).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(Edge, 0, 0, 16));
-        // Rechts hängt der Stand der Trophäen
-        _cups.At(HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, Edge, 16));
-        var scroll = Scroll(rows);
-        Grid.SetRow(scroll, 1);
-        return new Grid { RowDefinitions = new RowDefinitions("164,*"), ClipToBounds = true, Children = { info, _cups, scroll } };
+        Fill(View.Arriving);
+        (_meta.FontSize, _meta.Foreground) = (26, Ui.Brush(Blick.Bone, 0.86));
+        var facts = Ui.Row(44, _meta, _cups).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Edge, 806, 0, 0));
+        var names = _names;
+        // Was nicht ganz in die Zeile passt, bleibt weg, statt mitten im Wort zu enden
+        names.LayoutUpdated += (_, _) => { foreach (var n in names.Children) n.Opacity = n.Bounds.Right - _shift > Room || n.Bounds.X < _shift ? 0 : 1; };
+        Foot = new Border { Width = Room, ClipToBounds = true, Child = names };
+        return new Panel { Children = { _stage.At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(0, 14, 0, 0)), facts } };
+    }
+
+    private void Fill(bool enter)
+    {
+        var (title, games) = _groups[_group];
+        var band = new Band(640, 140);
+        foreach (var g in games.Take(40))
+            band.Add(g, new NavItem { Key = title + g.Id, Confirm = () => View.Launch(g), OnFocus = () => { _places[title] = g.Id; Select(g); } });
+        band.Scrolled += i => View.Nav.Focus(i);
+        band.Begin(_places.TryGetValue(title, out var id) ? Math.Max(0, games.FindIndex(g => g.Id == id)) : 0, enter);
+        _stage.Content = band;
+        
+    }
+
+    /// <summary>Zu einer anderen Gruppe umblättern.</summary>
+    private void Turn(int group)
+    {
+        _group = group;
+        Fill(true);
+        foreach (var n in _names.Children.OfType<NavItem>()) n.Look!(false);
+        View.UpdateLayout();
+        View.Nav.Focus(((Band)_stage.Content!).Selected);
+        // Der gewählte Name bleibt immer im Blick
+        var item = _names.Children[group];
+        _shift = Math.Max(0, item.Bounds.Right - Room);
+        _names.RenderTransform = Ui.Translate(-_shift);
+        View.RefreshHints();
+    }
+
+    public override bool Step(PadAction action)
+    {
+        if (Skin.Layout != HomeLayout.Rows || View.Nav.Current?.Shelf is not Band) return false;
+        var next = _group + (action == PadAction.Down ? 1 : action == PadAction.Up ? -1 : 0);
+        if (next == _group || next < 0 || next >= _groups.Count) return false;
+        Turn(next);
+        return true;
     }
 
     /// <summary>Quadratische Kacheln über dem Hintergrundbild, darunter breite Karten.</summary>
@@ -335,7 +390,17 @@ public sealed class HomePage(MainView view) : Page(view)
         };
     }
 
-    public override bool Handle(PadAction action) => HandleGame(action, FocusedGame ?? (View.Nav.Current?.Key is "play" or "more" ? _selected : null));
+    protected override Game? FocusedGame => View.Nav.Current?.Shelf is Band ? _selected : base.FocusedGame;
+
+    public override bool Handle(PadAction action)
+    {
+        if (Skin.Layout == HomeLayout.Rows && _groups.Count > 1 && action is PadAction.PrevFilter or PadAction.NextFilter)
+        {
+            Turn((_group + (action == PadAction.NextFilter ? 1 : _groups.Count - 1)) % _groups.Count);
+            return true;
+        }
+        return HandleGame(action, FocusedGame ?? (View.Nav.Current?.Key is "play" or "more" ? _selected : null));
+    }
 
     public override IEnumerable<(PadAction, string)> Hints() =>
         View.Nav.Current?.Key.StartsWith("home:") == true ? [(PadAction.Confirm, "Öffnen"), (PadAction.Search, "Suche")] :

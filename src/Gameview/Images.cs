@@ -46,6 +46,7 @@ public static class Images
         {
             if (source.StartsWith("icon:")) return FromIcon(source[5..]);
             if (source.StartsWith("clip:")) return FromClip(source[5..]);
+            if (source.StartsWith("avares:")) { await using var own = AssetLoader.Open(new Uri(source)); return Bitmap.DecodeToWidth(own, width); }
             var file = source.StartsWith("https://") ? await Download(source) : source;
             if (file is null) return null;
             await using var stream = File.OpenRead(file);

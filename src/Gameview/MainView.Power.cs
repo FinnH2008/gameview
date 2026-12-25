@@ -22,7 +22,7 @@ public sealed partial class MainView
             "ps5" => PowerCenter(play, pc),
             "ps4" => PowerSide(play, pc),
             "switch" => PowerCircles(play, pc),
-            _ => PowerDesk(play, pc)
+            _ => PowerSlats(play, pc)
         });
     }
 
@@ -122,32 +122,4 @@ public sealed partial class MainView
         };
     }
 
-    private Control PowerDesk(List<Deed> play, List<Deed> pc)
-    {
-        Border Plate(string text) => new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Padding = new Thickness(18, 3), Background = Decor.Fade(Color.Parse("#F6DC9C"), Color.Parse("#B07A30")), Child = Ui.Text(text, 19, Color.Parse("#2A1A04"), FontWeight.Bold) };
-        StackPanel Row(List<Deed> deeds, double w)
-        {
-            var row = Ui.Row(20);
-            row.Children.AddRange(deeds.Select(d => DeskKey(d, w)));
-            Style.Cascade(Skin, row.Children);
-            return row;
-        }
-        // Die eigene Karte lehnt am Pult
-        var card = new Border
-        {
-            Background = Ui.Brush(Color.Parse("#FBF6EA")), CornerRadius = new CornerRadius(6), Padding = new Thickness(26, 22), RenderTransform = new RotateTransform(-3), BoxShadow = BoxShadows.Parse("0 14 40 0 #A0000000"),
-            Child = Ui.Row(24, Avatar(130), Ui.Column(4, Ui.Text(Model.Config.ProfileName, 38, Color.Parse("#2A1C0C"), FontWeight.Bold, 420).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(DateTime.Now.ToString("dddd, d. MMMM"), 22, Color.Parse("#7A5226"), FontWeight.Medium)).At(HorizontalAlignment.Left, VerticalAlignment.Center))
-        };
-        return new Panel
-        {
-            VerticalAlignment = VerticalAlignment.Bottom, Children =
-            {
-                new Panel { Height = 960, VerticalAlignment = VerticalAlignment.Bottom, Background = Decor.Fade(Color.Parse("#0006100E"), Color.Parse("#FF06100E"), 0, 0.5) },
-                card.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(120, 0, 0, 458)),
-                new Border { Height = 490, VerticalAlignment = VerticalAlignment.Bottom, Background = Decor.Fade(Color.Parse("#5A371A"), Color.Parse("#27160A")), BorderBrush = Ui.Brush(Color.Parse("#E0AC66")), BorderThickness = new Thickness(0, 3, 0, 0), BoxShadow = BoxShadows.Parse("0 -20 80 0 #B0000000") },
-                Ui.Column(16, Plate(PowerPlay), Row(play, 270), Plate(PowerPc).With(c => c.Margin = new Thickness(0, 14, 0, 0)), Row(pc, 328)).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 104)),
-                OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen"))
-            }
-        };
-    }
 }

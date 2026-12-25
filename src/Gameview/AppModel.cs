@@ -474,6 +474,9 @@ internal static class DemoData
         Id = "steam:" + (900 + i), Store = "Steam", Title = d.Item1, Launch = LaunchKind.Uri, LaunchTarget = "", Installed = false, PlaySeconds = d.Item2 * 3600L
     }).ToList();
 
+    /// <summary>Gemeinfreie Gemälde statt echter Spielebilder, siehe Assets/Demo/QUELLEN.md.</summary>
+    private static readonly string[] Art = ["nordlicht", "kupferstadt", "sternenfracht", "moor", "asphalt", "muehle", "tiefenrausch", "papierkrieger", "hexenkessel", "inselreich", "funkstille", "orbit", "wolfsspur", "zahnrad", "glashaus", "quellcode"];
+
     public static IReadOnlyList<Game> Games(Config config)
     {
         (string Title, string Store, int Hours, int DaysAgo)[] list =
@@ -488,8 +491,10 @@ internal static class DemoData
         config.Favorites = ["demo:0", "demo:2", "demo:3", "demo:6"];
         return list.Select((d, i) =>
         {
+            var art = $"avares://Gameview/Assets/Demo/{Art[i]}.jpg";
             var g = new Game
             {
+                Hero = Avalonia.Platform.AssetLoader.Exists(new Uri(art)) ? art : null,
                 Id = "demo:" + i, Store = d.Store, Title = d.Title, Launch = LaunchKind.Uri, LaunchTarget = "", Folders = [i % 3 == 1 ? @"C:\Demo" : @"D:\Demo"],
                 PlaySeconds = d.Hours * 3600L, LastPlayed = d.DaysAgo < 0 ? null : DateTime.UtcNow.AddDays(-d.DaysAgo)
             };

@@ -17,7 +17,7 @@ public sealed class Finder(Skin skin) : Animated
     private IReadOnlyList<(string Name, double Strength)> _spots = [];
     /// <summary>Gefundenes mit Stärke von 0 bis 1.</summary>
     public IReadOnlyList<(string Name, double Strength)> Spots { get => _spots; set { _spots = value; InvalidateVisual(); } }
-    /// <summary>Radio: Stelle auf der Skala, zu der der Zeiger wandert.</summary>
+    /// <summary>Gameview: Stelle im Spektrum, die gerade offen steht.</summary>
     public double Aim { get; set; } = 0.5;
     /// <summary>Nichts zu suchen, etwa weil Bluetooth aus ist.</summary>
     public bool Quiet { get; set; }
@@ -41,7 +41,7 @@ public sealed class Finder(Skin skin) : Animated
             case "ps5": Orbits(g, w, h, t); break;
             case "ps4": Waves(g, w, h, t); break;
             case "switch": Arcs(g, w, h, t); break;
-            default: Dial(g, w, h, t); break;
+            default: Slits(g, w, h, t); break;
         }
     }
 
@@ -156,36 +156,34 @@ public sealed class Finder(Skin skin) : Animated
             }
     }
 
-    private void Dial(DrawingContext g, double w, double h, double t)
+    private double[] _open = [];
+
+    /// <summary>Gameview: ein Spektrum aus Spalten. Wellen laufen hindurch, wo etwas funkt, steht eine offen.</summary>
+    private void Slits(DrawingContext g, double w, double h, double t)
     {
+        const int bars = 41;
         var dt = Math.Clamp(t - _last, 0, 0.1);
         _last = t;
-        _needle = Ui.Calm ? Aim : _needle + (Aim - _needle) * (1 - Math.Exp(-dt * 7));
-        var ink = Color.Parse("#3A1E05");
-        var light = Quiet ? 0.18 : Ui.Calm ? 1 : 0.94 + 0.06 * Math.Sin(t * 9) * Math.Sin(t * 3.1);
-        g.DrawRectangle(new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops =
-            { new GradientStop(Decor.Mix(Color.Parse("#2A1608"), Color.Parse("#FFE2A0"), light), 0), new GradientStop(Decor.Mix(Color.Parse("#1C0E05"), Color.Parse("#F2A94A"), light), 1) } }, null, new RoundedRect(new Rect(0, 0, w, h), 14));
-        double X(double share) => 40 + share * (w - 80);
-        for (var i = 0; i <= 80; i++)
+        if (_open.Length != bars) _open = new double[bars];
+        var target = new double[bars];
+        var station = new double[bars];
+        foreach (var (i, s) in Spots.Index()) station[(int)Math.Round(Station(i, Spots.Count) * (bars - 1))] = Math.Max(0.25, s.Strength);
+        var aim = Spots.Count == 0 ? -1 : (int)Math.Round(Aim * (bars - 1));
+        for (var i = 0; i < bars; i++)
         {
-            var tall = i % 10 == 0 ? 30 : i % 5 == 0 ? 21 : 12;
-            g.DrawLine(new Pen(B(ink, i % 10 == 0 ? 0.9 : 0.55), i % 10 == 0 ? 3 : 1.6), new Point(X(i / 80.0), h - 16), new Point(X(i / 80.0), h - 16 - tall));
+            var far = Math.Abs(i - bars / 2) / (bars / 2.0);
+            target[i] = Quiet ? 0.06 : i == aim && station[i] > 0 ? 3.4 : station[i] > 0 ? 0.62 : Ui.Calm ? 0.16 : 0.10 + 0.34 * Math.Pow(Math.Max(0, Math.Sin(far * 5.2 - t * 2.6)), 3);
+            _open[i] = Ui.Calm ? target[i] : _open[i] + (target[i] - _open[i]) * (1 - Math.Exp(-dt * 10));
         }
-        var shake = Quiet || Ui.Calm ? 0 : Math.Sin(t * 23) * Math.Sin(t * 5.3) * 1.6;
-        var at = X(_needle) + shake;
-        g.DrawRectangle(new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops =
-            { new GradientStop(A(Colors.White, 0), 0), new GradientStop(A(Colors.White, 0.5 * light), 0.5), new GradientStop(A(Colors.White, 0), 1) } }, null, new Rect(at - 46, 4, 92, h - 8));
-        g.DrawRectangle(new SolidColorBrush(Color.Parse("#D3271C")), null, new RoundedRect(new Rect(at - 2.5, 6, 5, h - 12), 2.5));
-        // Namen über dem Zeiger, damit er keinen Buchstaben verdeckt
-        foreach (var (i, s) in Spots.Index())
+        var sum = _open.Sum();
+        var gap = (w - sum * w / 52) / (bars - 1);
+        var x = 0.0;
+        for (var i = 0; i < bars; i++)
         {
-            var share = Station(i, Spots.Count);
-            var near = Math.Clamp(1 - Math.Abs(share - _needle) * Math.Max(4, Spots.Count), 0, 1);
-            var text = new FormattedText(s.Name.Length > 16 ? s.Name[..15] + "…" : s.Name, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, weight: near > 0.5 ? FontWeight.Bold : FontWeight.Medium), 19 + near * 5, B(ink, 0.72 + near * 0.28));
-            // Abwechselnd in zwei Zeilen, damit sich Nachbarn nicht berühren
-            var x = Math.Clamp(X(share) - text.Width / 2, 14, w - text.Width - 14);
-            g.DrawText(text, new Point(x, (i % 2 == 0 ? h * 0.16 : h * 0.40) - near * 2));
-            g.DrawEllipse(B(ink, 0.8), null, new Point(X(share), h - 56), 4, 4);
+            var wide = Math.Max(1.5, _open[i] * w / 52);
+            var tall = h * (station[i] > 0 ? 0.35 + 0.65 * station[i] : 1);
+            g.DrawRectangle(B(station[i] > 0 ? Blick.Bone : Color.Parse("#4A4C53"), i == aim || station[i] == 0 ? 1 : 0.6), null, new Rect(x, h - tall, wide, tall));
+            x += wide + gap;
         }
     }
 }

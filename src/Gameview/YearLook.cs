@@ -474,7 +474,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                     books.Children.Add(Ui.Column(12, Label(Peak(m) ? Value(m) : "", 26, C("#FFE2AC"), FontWeight.Bold).With(t => t.Height = 34), book).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
                 }
                 books.Height = 500;
-                return Ui.Column(0, new Border { Padding = new Thickness(34, 0), Child = books }, MainView.Plank(1500, 30)).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 200, 0, 0));
+                return Ui.Column(0, new Border { Padding = new Thickness(34, 0), Child = books }, new Border()).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 200, 0, 0));
             }
             default:
             {

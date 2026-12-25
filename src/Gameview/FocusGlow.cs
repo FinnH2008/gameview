@@ -100,22 +100,22 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
                 });
                 break;
             default:
-                Line(-1.5, 2.5, Ui.Brush(s.Ring, 0.55));
-                // Vier Ecken, die zupacken
-                var gap = 6 + 4 * breathe + 16 * Math.Exp(-since * 12);
-                var box = r.Inflate(gap);
-                var len = Math.Min(26, Math.Min(box.Width, box.Height) * 0.3);
-                var pen = new Pen(Ui.Brush(s.Ring), 4, null, PenLineCap.Round, PenLineJoin.Round);
-                foreach (var (corner, dx, dy) in new[] { (box.TopLeft, 1, 1), (box.TopRight, -1, 1), (box.BottomRight, -1, -1), (box.BottomLeft, 1, -1) })
-                {
-                    g.DrawLine(pen, corner, corner + new Point(dx * len, 0));
-                    g.DrawLine(pen, corner, corner + new Point(0, dy * len));
-                }
+                // Ein Rahmen, der sich aus der Mitte öffnet
+                if (current() is { Framed: false }) break;
+                var open = 1 - Math.Exp(-since * 11);
+                var frame = r.Inflate(6);
+                var half = frame.Width / 2 * open;
+                var pen = new Pen(Ui.Brush(s.Ring), 3);
+                var (left, right) = (frame.Center.X - half, frame.Center.X + half);
+                g.DrawLine(pen, new Point(left, frame.Top), new Point(right, frame.Top));
+                g.DrawLine(pen, new Point(left, frame.Bottom), new Point(right, frame.Bottom));
+                g.DrawLine(pen, new Point(left, frame.Top - 1.5), new Point(left, frame.Bottom + 1.5));
+                g.DrawLine(pen, new Point(right, frame.Top - 1.5), new Point(right, frame.Bottom + 1.5));
                 break;
         }
 
         var pressed = t - _pressed;
-        if (pressed is >= 0 and < 0.4)
+        if (pressed is >= 0 and < 0.4 && s.Id != "gameview")
         {
             var e = 1 - Math.Pow(1 - pressed / 0.4, 3);
             Line(4 + 22 * e, 4 * (1 - e) + 0.5, Ui.Brush(s.Id == "switch" ? s.Accent : s.Ring, 0.8 * (1 - e)));

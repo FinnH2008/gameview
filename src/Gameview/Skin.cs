@@ -3,7 +3,7 @@ using Avalonia.Media;
 namespace Gameview;
 
 public enum HomeLayout { Rows, Dashboard, Spotlight, Strip, Center }
-public enum HeaderStyle { Text, Xbox, Ps5, Ps4, Switch }
+public enum HeaderStyle { Slit, Xbox, Ps5, Ps4, Switch }
 /// <summary>PlayStation = DualSense, Ps4 = DualShock 4 (dort heißt Create noch Share), Xbox360 mit Back und Start.</summary>
 public enum GlyphSet { Xbox, Xbox360, PlayStation, Ps4, Switch, Keyboard }
 
@@ -66,9 +66,9 @@ public sealed record Skin
         },
         new()
         {
-            Id = "gameview", Name = "Gameview", Blurb = "Regale mit Spielecovern", Layout = HomeLayout.Rows, Glyphs = GlyphSet.Xbox,
-            BgTop = C("#17302A"), BgBottom = C("#0B1614"), Text = C("#F1F6F3"), Muted = C("#A3B8B0"), Panel = C("#CC1C3730"),
-            Ring = C("#FFB454"), Accent = C("#FFB454"), OnAccent = C("#1D1405"), Radius = 14, PortraitTiles = true, Boot = C("#10201C")
+            Id = "gameview", Name = "Gameview", Blurb = "Jedes Spiel ein Spalt, der sich öffnet", Layout = HomeLayout.Rows, Glyphs = GlyphSet.Xbox,
+            BgTop = C("#0D0E10"), BgBottom = C("#0D0E10"), Text = C("#F2F1EE"), Muted = C("#A9AAAE"), Panel = C("#191A1E"),
+            Ring = C("#F2F1EE"), Accent = C("#F2F1EE"), OnAccent = C("#0D0E10"), Radius = 0, PortraitTiles = true, Header = HeaderStyle.Slit, Flat = true, TitleWeight = FontWeight.Medium, Boot = C("#0D0E10")
         }
     ];
 

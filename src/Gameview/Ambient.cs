@@ -168,19 +168,6 @@ public sealed class Ambient : Animated
                         else g.DrawRectangle(null, pen, new RoundedRect(new Rect(-side / 2, -side / 2, side, side), 14));
                 }
                 break;
-            default:
-                // Polarlicht und Glühwürmchen
-                Blob(g, Color.FromArgb(50, 40, 200, 160), w * (0.3 + 0.15 * Math.Sin(t * 0.12)), h * (0.15 + 0.05 * Math.Cos(t * 0.2)), 700, 260);
-                Blob(g, Color.FromArgb(34, 255, 170, 60), w * (0.75 + 0.12 * Math.Cos(t * 0.1)), h * 0.75, 560, 300);
-                foreach (var (x, y, speed, size, phase) in _dots.Take(40))
-                {
-                    var p = new Point(x * w + 60 * Math.Sin(t * 0.21 * speed + phase), y * h + 36 * Math.Sin(t * 0.33 * speed + phase * 2));
-                    var lit = Math.Pow(0.5 + 0.5 * Math.Sin(t * speed + phase), 4);
-                    if (lit < 0.05) continue;
-                    Blob(g, Color.FromArgb((byte)(110 * lit), 255, 190, 90), p.X, p.Y, 16 + 10 * size, 16 + 10 * size);
-                    g.DrawEllipse(Ui.Brush(Color.Parse("#FFE0AE"), 0.8 * lit), null, p, 2, 2);
-                }
-                break;
         }
     }
 

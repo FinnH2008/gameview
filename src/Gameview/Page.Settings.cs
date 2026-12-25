@@ -26,7 +26,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
         _tabs.Clear();
         for (var i = 0; i < Categories.Length; i++) _tabs.Add(Tab(i));
         Fill();
-        return Skin.Id switch { "xbox" => Rail(), "ps5" => Glass(), "ps4" => Slab(), "switch" => Split(), _ => Books() };
+        return Skin.Id switch { "xbox" => Rail(), "ps5" => Glass(), "ps4" => Slab(), "switch" => Split(), _ => Words() };
     }
 
     private void Show(int category)
@@ -43,7 +43,8 @@ public sealed class SettingsPage(MainView view) : Page(view)
         if (_active == 6) View.CheckWifi();
         var all = Rows(_active);
         var cards = new WrapPanel { ItemSpacing = 14, LineSpacing = 14, Margin = new Thickness(0, 0, 0, 14) };
-        cards.Children.AddRange(all.Where(IsCard));
+        if (Skin.Id == "gameview" && all.Any(IsCard)) cards.Children.Add(Worlds());
+        else cards.Children.AddRange(all.Where(IsCard));
         var rows = all.Where(r => !IsCard(r)).ToList();
         Panel list;
         switch (Skin.Id)
@@ -52,19 +53,15 @@ public sealed class SettingsPage(MainView view) : Page(view)
                 list = new WrapPanel { ItemSpacing = 14, LineSpacing = 14 };
                 foreach (var r in rows) (r.Width, r.Height) = (650, 168);
                 break;
-            case "gameview":
-                list = new WrapPanel { ItemSpacing = 16, LineSpacing = 14 };
-                foreach (var r in rows) (r.Width, r.MinHeight) = (846, 96);
-                break;
             default:
                 list = Ui.Column(4);
                 break;
         }
         list.Children.AddRange(rows);
-        // Von den Einstellungen geht es seitlich zurück; bei Gameview stehen die Kategorien darüber
-        if (Skin.Id != "gameview") foreach (var item in all.OfType<NavItem>()) item.LeftKey = "cat:" + _active;
+        // Von den Einstellungen geht es seitlich zurück
+        foreach (var item in all.OfType<NavItem>()) item.LeftKey = "cat:" + _active;
         var column = cards.Children.Count > 0 ? Ui.Column(0, cards, list) : list;
-        column.Margin = Skin.Id == "ps5" ? new Thickness(28, 24, 28, 40) : new Thickness(4, 6, 4, 50);
+        column.Margin = Skin.Id == "gameview" ? new Thickness(0, 0, 0, 60) : Skin.Id == "ps5" ? new Thickness(28, 24, 28, 40) : new Thickness(4, 6, 4, 50);
         _content.Content = Scroll(column);
     }
 
@@ -127,19 +124,39 @@ public sealed class SettingsPage(MainView view) : Page(view)
         return Over(head, Beside("470,*", 54, new Thickness(60, 0, 120, 0), side, Over(_name, _content)));
     }
 
-    /// <summary>Gameview: jede Kategorie ist ein Buch im Regal, das gewählte zeigt seinen Einband.</summary>
-    private Control Books()
+    /// <summary>Gameview: links große Wörter, rechts steht, was dazugehört. Am Rand bleibt das letzte Spiel einen Spalt weit offen.</summary>
+    private Control Words()
     {
-        var row = Ui.Row(8);
-        row.Children.AddRange(_tabs);
-        row.Margin = new Thickness(26, 0, 0, 0);
-        var words = Ui.Column(0, Ui.Text("Einstellungen", 44, Skin.Text, Skin.TitleWeight), Ui.Text("Zieh ein Buch heraus", 22, Skin.Muted)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 10, 24));
-        foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Right;
-        var shelf = Ui.Column(0, new Panel { Height = 222, Children = { row.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(26, 0, 0, 0)), words } }, MainView.Plank(1720, 22));
-        shelf.Margin = new Thickness(0, 0, 0, 24);
-        var page = Over(shelf, _content);
-        (page.Margin, page.ClipToBounds) = (new Thickness(98, 0, 98, 0), true);
-        return page;
+        var side = new Shutter { Width = Blick.Closed, Hinge = 1 };
+        side.Show(Model.Visible.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue).FirstOrDefault() is { } last ? new Pane(last) : null);
+        var page = Beside("500,1130", 60, new Thickness(Blick.Edge - 20, 14, 0, 0), TabList(0), _content);
+        page.HorizontalAlignment = HorizontalAlignment.Left;
+        return new Panel { Children = { page, side.At(HorizontalAlignment.Right, VerticalAlignment.Stretch, new Thickness(0, 14, 0, 0)) } };
+    }
+
+    /// <summary>Gameview: Jeder Skin ist ein Spalt, das Öffnen zeigt seine Startseite.</summary>
+    private Slats Worlds()
+    {
+        const double open = 470;
+        var row = new Slats(1130, 336, open);
+        foreach (var s in Skin.All)
+        {
+            var item = new NavItem { Key = "skin:" + s.Id, Group = "settings", LeftKey = "cat:" + _active, Confirm = () => View.SetSkin(s) };
+            var short_ = Ui.Text(s.Name, 27, s.Text).With(t => t.FontFamily = Blick.Width(1));
+            row.Add(item, new Border { Background = Decor.Fade(s.BgTop, s.BgBottom), Child = short_.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(18, 0, 0, 14)) }, on => new Panel
+            {
+                Children =
+                {
+                    new Viewbox { Child = Preview(s).With(p => p.CornerRadius = default), Width = open, Height = open * 160 / 298, Stretch = Stretch.UniformToFill }.At(HorizontalAlignment.Left, VerticalAlignment.Top),
+                    new Border
+                    {
+                        Height = 84, VerticalAlignment = VerticalAlignment.Bottom, Background = Ui.Brush(on ? Blick.Bone : Blick.Coal), Padding = new Thickness(20, 0),
+                        Child = Ui.Column(1, Ui.Row(12, Blick.Word(s.Name, 27, true, on ? Blick.Ink : Blick.Bone), s.Id == Skin.Id ? Ui.Icon("check", 24, on ? Blick.Ink : Blick.Bone) : new Panel()), Ui.Text(s.Blurb, 20, on ? Color.Parse("#4A4B50") : Blick.Ash, maxWidth: open - 40)).With(c => { c.VerticalAlignment = VerticalAlignment.Center; foreach (var l in c.Children) l.HorizontalAlignment = HorizontalAlignment.Left; })
+                    }
+                }
+            });
+        }
+        return row.Begin(Skin.All.ToList().FindIndex(s => s.Id == Skin.Id));
     }
 
     private List<Control> Rows(int category)
@@ -229,12 +246,11 @@ public sealed class SettingsPage(MainView view) : Page(view)
     }
 
     internal static readonly (string Name, string Icon)[] Categories = [("Aussehen", "image"), ("Profile", "friends"), ("Controller", "pad"), ("Ton", "volume"), ("Im Spiel", "gauge"), ("Spiele", "grid"), ("Internet", "globe"), ("System", "settings")];
-    private static readonly string[] BookColors = ["#A33B2E", "#2F6B8F", "#3E7D4A", "#8A5A9C", "#B9761E", "#2E5E57", "#8C3A5C", "#4B5560"];
 
     private NavItem Tab(int index)
     {
         var (name, icon) = Categories[index];
-        var item = new NavItem { Key = "cat:" + index, RightGroup = Skin.Id == "gameview" ? null : "settings", OnFocus = () => Show(index), Confirm = () => View.Handle(Skin.Id == "gameview" ? PadAction.Down : PadAction.Right) };
+        var item = new NavItem { Key = "cat:" + index, RightGroup = "settings", OnFocus = () => Show(index), Confirm = () => View.Handle(PadAction.Right) };
         item.Look = on =>
         {
             var open = _active == index;
@@ -268,17 +284,9 @@ public sealed class SettingsPage(MainView view) : Page(view)
                     item.Child = Ui.Row(18, new Border { Width = 5, Height = 38, Background = Ui.Brush(open ? Skin.Accent : Colors.Transparent), VerticalAlignment = VerticalAlignment.Center }, Ui.Text(name, 25, fg, open ? FontWeight.SemiBold : FontWeight.Normal));
                     break;
                 default:
-                    var color = Color.Parse(BookColors[index]);
-                    (item.Width, item.Height, item.CornerRadius, item.BorderThickness, item.VerticalAlignment) = (open ? 200 : 84, open ? 214 : 186, new CornerRadius(5, 5, 2, 2), default, VerticalAlignment.Bottom);
-                    item.Background = open
-                        ? Decor.Fade(Decor.Mix(color, Colors.White, 0.14), Decor.Mix(color, Colors.Black, 0.3), 0.5)
-                        : new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Decor.Mix(color, Colors.Black, 0.45), 0), new GradientStop(Decor.Mix(color, Colors.White, 0.12), 0.35), new GradientStop(Decor.Mix(color, Colors.Black, 0.4), 1) } };
-                    item.BoxShadow = BoxShadows.Parse("4 0 12 0 #70000000");
-                    var gold = Color.Parse("#F6DC9C");
-                    Border Stripe(VerticalAlignment v) => new() { Height = 3, Background = Ui.Brush(gold, 0.7), VerticalAlignment = v, Margin = new Thickness(0, 14) };
-                    item.Child = open
-                        ? new Border { Margin = new Thickness(12), BorderBrush = Ui.Brush(gold, 0.75), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(3), Child = Ui.Column(14, Ui.Icon(icon, 70, gold), Ui.Text(name, 26, gold, FontWeight.Bold).At(HorizontalAlignment.Center, VerticalAlignment.Center)).At(HorizontalAlignment.Center, VerticalAlignment.Center) }
-                        : new Panel { Children = { Stripe(VerticalAlignment.Top), Stripe(VerticalAlignment.Bottom), new LayoutTransformControl { LayoutTransform = new RotateTransform(-90), Child = Ui.Text(name, 22, gold, FontWeight.SemiBold) }.At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
+                    (item.Height, item.Padding, item.BorderThickness, item.Framed) = (84, new Thickness(20, 0), default, false);
+                    item.Background = on ? Ui.Brush(Blick.Bone) : Brushes.Transparent;
+                    item.Child = Blick.Word(name, 42, open || on, on ? Blick.Ink : open ? Blick.Bone : Blick.Ash).At(HorizontalAlignment.Left, VerticalAlignment.Center);
                     break;
             }
         };
@@ -297,10 +305,10 @@ public sealed class SettingsPage(MainView view) : Page(view)
         var name = Ui.Row(10, Ui.Text(s.Name, 22, Skin.Text, FontWeight.SemiBold));
         if (active) name.Children.Add(Ui.Icon("check", 22, Skin.Text));
         var blurb = Ui.Text(s.Blurb, 17, Skin.Muted);
-        (blurb.TextWrapping, blurb.MinHeight) = (TextWrapping.Wrap, Skin.Id == "gameview" ? 44 : 0);
+        (blurb.TextWrapping, blurb.MinHeight) = (TextWrapping.Wrap, 0);
         var item = new NavItem
         {
-            Key = "skin:" + s.Id, Group = "settings", Width = Skin.Id switch { "xbox" => 430, "ps4" => 378, "gameview" => 330, _ => 391 }, BorderThickness = new Thickness(4), Padding = new Thickness(12), CornerRadius = new CornerRadius(Math.Min(Skin.Radius + 6, 20)),
+            Key = "skin:" + s.Id, Group = "settings", Width = Skin.Id switch { "xbox" => 430, "ps4" => 378, _ => 391 }, BorderThickness = new Thickness(4), Padding = new Thickness(12), CornerRadius = new CornerRadius(Math.Min(Skin.Radius + 6, 20)),
             Confirm = () => View.SetSkin(s), Child = Ui.Column(8, new Viewbox { Child = Preview(s) }, name, blurb)
         };
         item.Look = on =>
@@ -327,9 +335,12 @@ public sealed class SettingsPage(MainView view) : Page(view)
         switch (s.Layout)
         {
             case HomeLayout.Rows:
-                Box(18, 28, 90, 9, s.Text);
-                double h = s.PortraitTiles ? 57 : 38;
-                for (var i = 0; i < 7; i++) { Box(18 + i * 43, 48, 38, h, T(i), 3, i == 0); Box(18 + i * 43, 60 + h, 38, h, T(i + 3), 3); }
+                // Ein offenes Bild, daneben die Spalten, darunter der Titel
+                Box(16, 10, 26, 4, s.Text, 0); Box(48, 10, 26, 4, s.Muted, 0); Box(80, 10, 26, 4, s.Muted, 0);
+                Box(16, 22, 158, 92, new HslColor(1, 24, 0.62, 0.52).ToRgb(), 0); Box(16, 76, 158, 38, new HslColor(1, 340, 0.42, 0.30).ToRgb(), 0);
+                for (var i = 0; i < 8; i++) Box(177 + i * 17, 22, 14, 92, new HslColor(1, 230, 0.03, 0.34 - i * 0.025).ToRgb(), 0);
+                Box(16, 122, 96, 13, s.Text, 0); Box(122, 122, 50, 13, s.Panel, 0); Box(180, 122, 74, 13, s.Panel, 0);
+                Box(16, 144, 60, 4, s.Muted, 0);
                 break;
             case HomeLayout.Dashboard:
                 Box(0, 0, 298, 100, new HslColor(1, 150, 0.35, 0.22).ToRgb(), 0);

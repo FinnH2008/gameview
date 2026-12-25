@@ -32,7 +32,7 @@ public sealed partial class MainView
                 "ps5" => FriendCards(friends, note, close),
                 "ps4" => FriendList(friends, note, close),
                 "switch" => FriendCircles(friends, note, close),
-                _ => FriendBoard(friends, note, close)
+                _ => FriendNames(friends, note, close)
             });
         }
 
@@ -216,51 +216,6 @@ public sealed partial class MainView
         }.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 30));
     }
 
-    private Control FriendBoard(IReadOnlyList<Friend> friends, string? note, NavItem? close)
-    {
-        var grid = new WrapPanel { ItemSpacing = 26, LineSpacing = 26, Margin = new Thickness(46, 40, 20, 50) };
-        foreach (var (i, f) in friends.Index())
-        {
-            var tilt = (i * 29 % 7 - 3) * 0.7;
-            // Postkarte mit dem Bild des Spiels
-            var front = new Panel { Width = 352, Height = 128, ClipToBounds = true, Background = Ui.Brush(Color.Parse(Away(f) ? "#B9B09C" : "#2F6B5C")) };
-            if (SameGame(f) is { } game) { var art = new GameArt(game, 352, 352, 420); art.Show(true); front.Children.Add(new Border { Height = 352, Margin = new Thickness(0, -62, 0, 0), Child = art, VerticalAlignment = VerticalAlignment.Top }); }
-            var ink = Color.Parse("#33261A");
-            var words = Ui.Column(0, Ui.Text(f.Name, 25, ink, FontWeight.Bold, 210), Ui.Text(StateText(f), 19, Color.Parse("#64481F"), FontWeight.Medium, 210));
-            foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-            words.VerticalAlignment = VerticalAlignment.Center;
-            var card = new Border
-            {
-                Background = Ui.Brush(Color.Parse("#FBF6EA")), Padding = new Thickness(10), BoxShadow = BoxShadows.Parse("0 12 26 0 #80000000"), CornerRadius = new CornerRadius(4), Transitions = [Ui.Move(280)], Opacity = Away(f) ? 0.9 : 1,
-                Child = new Panel { Children = { front.At(HorizontalAlignment.Center, VerticalAlignment.Top), Ui.Row(16, new Border { CornerRadius = new CornerRadius(45), BorderBrush = Ui.Brush(Color.Parse("#FBF6EA")), BorderThickness = new Thickness(5), Child = Face(f, 80, 40, i < 80) }, words).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(12, 0, 0, 4)) } }
-            };
-            var pin = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new RadialGradientBrush { GradientOrigin = new RelativePoint(0.35, 0.3, RelativeUnit.Relative), GradientStops = { new GradientStop(Decor.Mix(StateColor(f), Colors.White, 0.7), 0), new GradientStop(StateColor(f), 0.5), new GradientStop(Decor.Mix(StateColor(f), Colors.Black, 0.5), 1) } }, BoxShadow = BoxShadows.Parse("2 6 6 0 #80000000") };
-            var item = FriendItem(f, 382, 250, 10);
-            item.Child = new Panel { Margin = new Thickness(5, 12, 5, 5), Children = { card, pin.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, -10, 0, 0)) } };
-            item.Look = on => { card.RenderTransform = TransformOperations.Parse(FormattableString.Invariant($"rotate({(on ? 0 : tilt)}deg) scale({(on ? 1.03 : 1)})")); item.ZIndex = on ? 1 : 0; };
-            item.Look(false);
-            grid.Children.Add(item);
-        }
-        Style.Cascade(Skin, grid.Children);
-        var hint = Note(note, 1200, Color.Parse("#F6E6C8"));
-        hint.Margin = new Thickness(50, 40, 50, 0);
-        var column = Ui.Column(0, hint, grid);
-        if (close is not null) { (close.Width, close.Margin, close.HorizontalAlignment) = (420, new Thickness(50, 0), HorizontalAlignment.Left); column.Children.Add(close); }
-        return new Panel
-        {
-            Background = Decor.Fade(Color.Parse("#F2173630"), Color.Parse("#F2081210")), Children =
-            {
-                Ui.Row(24, Ui.Text("Pinnwand", 50, Skin.Text, Skin.TitleWeight), Ui.Text(Summary(friends), 24, Skin.Muted)).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(110, 44, 0, 0)),
-                // Kork im Holzrahmen
-                new Border
-                {
-                    BorderBrush = Decor.Fade(Color.Parse("#8A5A2C"), Color.Parse("#4A2C12")), BorderThickness = new Thickness(18), CornerRadius = new CornerRadius(14), BoxShadow = BoxShadows.Parse("0 26 80 0 #C0000000"), 
-                    Background = Decor.Fade(Color.Parse("#A8743E"), Color.Parse("#7E5228"), 0.4), Child = Rolling(column)
-                }.At(HorizontalAlignment.Stretch, VerticalAlignment.Stretch, new Thickness(90, 130, 90, 90)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen"))
-            }
-        };
-    }
-
     // ---------- Profile ----------
 
     /// <param name="Data">Leer für „Neues Profil“.</param>
@@ -289,7 +244,7 @@ public sealed partial class MainView
             "ps5" => ProfileLights(seats),
             "ps4" => ProfileBand(seats),
             "switch" => ProfileBadges(seats),
-            _ => ProfileCartridges(seats)
+            _ => ProfileSlats(seats)
         });
         page.Children.Add(OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Menu, "Löschen"), (PadAction.Back, "Schließen")));
         me = Push(page, handle: a =>
@@ -311,7 +266,7 @@ public sealed partial class MainView
 
     private Control SeatFace(Seat s, double size, bool square = false)
     {
-        if (s.Data is not { } p) return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(square ? 0 : size / 2), Background = Ui.Brush(Skin.Muted, 0.25), Child = Ui.Icon("plus", size * 0.36, Skin.Id == "gameview" ? Color.Parse("#7A5A30") : Skin.Text).At(HorizontalAlignment.Center, VerticalAlignment.Center) };
+        if (s.Data is not { } p) return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(square ? 0 : size / 2), Background = Ui.Brush(Skin.Muted, 0.25), Child = Ui.Icon("plus", size * 0.36, Skin.Text).At(HorizontalAlignment.Center, VerticalAlignment.Center) };
         var face = Avatar(size, p.Name, p.Picture, p.Color);
         if (square) face.CornerRadius = default;
         return face;
@@ -423,44 +378,4 @@ public sealed partial class MainView
         return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), Ui.Column(50, title, row).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 30))];
     }
 
-    /// <summary>Jedes Profil ist ein Modul, das im Regal steckt.</summary>
-    private Control[] ProfileCartridges(List<Seat> seats)
-    {
-        var row = Ui.Row(28);
-        row.HorizontalAlignment = HorizontalAlignment.Center;
-        var width = Math.Min(286, (1640 - 28 * (seats.Count - 1)) / seats.Count);
-        foreach (var s in seats)
-        {
-            var color = s.Data is null ? Color.Parse("#4E5C57") : ColorOf(s);
-            var name = Ui.Text(s.Name, 27, Color.Parse("#2A1C0C"), FontWeight.Bold, width - 70);
-            var more = Ui.Text(Details(s), 17, Color.Parse("#7A5A30"), FontWeight.Medium, width - 70);
-            name.HorizontalAlignment = more.HorizontalAlignment = HorizontalAlignment.Center;
-            var grooves = Ui.Column(6);
-            for (var i = 0; i < 4; i++) grooves.Children.Add(new Border { Width = width * 0.5, Height = 5, CornerRadius = new CornerRadius(3), Background = Ui.Brush(Colors.Black, 0.28) });
-            var body = new Border
-            {
-                Height = 400, Width = width, CornerRadius = new CornerRadius(16, 16, 5, 5), Background = Decor.Fade(Decor.Mix(color, Colors.White, 0.22), Decor.Mix(color, Colors.Black, 0.35), 0.5), BorderBrush = Ui.Brush(Colors.White, 0.25), BorderThickness = new Thickness(1.5, 2, 1.5, 0), BoxShadow = BoxShadows.Parse("0 14 40 0 #A0000000"),
-                Transitions = [Ui.Move(300)], Child = new Panel
-                {
-                    Children =
-                    {
-                        grooves.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 20, 0, 0)),
-                        new Border { Width = width - 44, Height = 290, CornerRadius = new CornerRadius(8), Background = Ui.Brush(Color.Parse("#FBF6EA")), Child = Ui.Column(12, SeatFace(s, Math.Min(150, width - 90)).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Column(0, name, more)).At(HorizontalAlignment.Center, VerticalAlignment.Center) }.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 26))
-                    }
-                }
-            };
-            var light = new Border { Width = width + 220, Height = 620, Background = Decor.Glow(Color.Parse("#FFC870"), 0.5) };
-            light.Transitions = [Ui.Number(OpacityProperty, 280)];
-            var item = SeatItem(s, width, 460, 16);
-            item.Child = new Panel { ClipToBounds = false, Children = { light.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(-110, -200, -110, -80)), body.At(HorizontalAlignment.Center, VerticalAlignment.Bottom) } };
-            item.Look = on => { light.Opacity = on ? 1 : 0; body.RenderTransform = TransformOperations.Parse(on ? "translate(0px,-34px)" : "translate(0px,0px)"); };
-            item.Look(false);
-            row.Children.Add(item);
-        }
-        Style.Cascade(Skin, row.Children);
-        var plank = Plank(1720, 40);
-        plank.HorizontalAlignment = HorizontalAlignment.Center;
-        var title = Ui.Column(8, Ui.Text(Who, 62, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(WhyProfiles, 24, Skin.Muted).At(HorizontalAlignment.Center, VerticalAlignment.Center));
-        return [new Panel { Background = Decor.Fade(Color.Parse("#173630"), Color.Parse("#081210")) }, new Ambient(Skin), Ui.Column(50, title, Ui.Column(0, row, plank)).At(HorizontalAlignment.Center, VerticalAlignment.Center)];
-    }
 }

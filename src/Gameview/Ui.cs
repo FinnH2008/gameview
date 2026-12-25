@@ -259,6 +259,8 @@ public static class Ui
             (GlyphSet.Xbox or GlyphSet.Xbox360, PadAction.Favorite) => Color.Parse("#2F6FC4"), (GlyphSet.Xbox or GlyphSet.Xbox360, PadAction.Menu) => Color.Parse("#B98900"),
             _ => skin.Light ? Color.Parse("#3A3A3A") : Color.Parse("#3B403D")
         };
+        if (skin.Id == "gameview" && set == GlyphSet.Keyboard)
+            return new Border { Height = 34, MinWidth = 34, BorderBrush = Brush(Blick.Ash), BorderThickness = new Thickness(1.5), Padding = new Thickness(9, 0), VerticalAlignment = VerticalAlignment.Center, Child = Text(text, 17, Blick.Bone, FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center) };
         var label = Text(text, 18, Colors.White, FontWeight.Bold);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         return new Border

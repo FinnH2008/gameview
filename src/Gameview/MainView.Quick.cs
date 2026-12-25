@@ -80,7 +80,7 @@ public sealed partial class MainView
             "ps5" => QuickCenter(board),
             "ps4" => QuickList(board),
             "switch" => QuickCircles(board),
-            _ => QuickDesk(board)
+            _ => QuickSlats(board)
         }, CloseSession, dim: 0.55);
         _quickTick = () => { if (_sessionOverlay == overlay) Stats(); else _quickTick = null; };
         return overlay;
@@ -179,27 +179,6 @@ public sealed partial class MainView
             circle.Background = Ui.Brush(on ? color : Color.Parse("#EEF0F1"));
             circle.Child = Ui.Icon(d.Icon, 44, on ? Colors.White : color).At(HorizontalAlignment.Center, VerticalAlignment.Center);
             circle.RenderTransform = Ui.Scale(on ? 1.06 : 1);
-        };
-        item.Look(false);
-        return item;
-    }
-
-    /// <summary>Gameview: eine dicke Taste, die sich eindrücken lässt.</summary>
-    private NavItem DeskKey(Deed d, double w, bool primary = false)
-    {
-        var item = Thing(d, w, 100, 16, 0);
-        item.Look = on =>
-        {
-            var lit = on || primary;
-            var fg = lit ? Skin.OnAccent : Skin.Text;
-            item.Background = lit ? Decor.Fade(Color.Parse("#FFD08A"), Color.Parse("#F0982C")) : Decor.Fade(Color.Parse("#35584E"), Color.Parse("#1D3A32"));
-            item.BoxShadow = BoxShadows.Parse(on ? "0 4 0 0 #7A4A10, 0 0 34 4 #80FFB454" : primary ? "0 9 0 0 #7A4A10" : "0 9 0 0 #0C1C18");
-            item.RenderTransform = TransformOperations.Parse(on ? "translate(0px,5px)" : "translate(0px,0px)");
-            var text = Ui.Column(0, Ui.Text(d.Label, d.Label.Length > 16 ? 19 : 21, fg, FontWeight.SemiBold, w - 58));
-            if (d.Value.Length > 0) text.Children.Add(Ui.Text(d.Value.Replace("Ton: ", ""), 16, on ? fg : Skin.Muted, maxWidth: w - 90));
-            foreach (var line in text.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-            text.VerticalAlignment = VerticalAlignment.Center;
-            item.Child = Ui.Row(16, Ui.Icon(d.Icon, 32, fg, d.Icon == "play"), text).At(HorizontalAlignment.Center, VerticalAlignment.Center);
         };
         item.Look(false);
         return item;
@@ -317,38 +296,6 @@ public sealed partial class MainView
     }
 
     private static T Column<T>(T c, int column) where T : Control { Grid.SetColumn(c, column); return c; }
-
-    /// <summary>Gameview: ein Pult mit Zeigerinstrumenten und richtigen Tasten.</summary>
-    private Control QuickDesk(Board b)
-    {
-        var words = Ui.Column(4, Ui.Text(b.Game.Title, 44, Skin.Text, Skin.TitleWeight, 640), b.Info, b.Battery);
-        foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-        words.VerticalAlignment = VerticalAlignment.Center;
-        var dials = Ui.Row(26);
-        foreach (var d in b.Dials)
-            dials.Children.Add(new Panel { Width = 190, Height = 190, Children = { d.Watch(new Gauge(Skin)), Ui.Column(0, Value(d, 25, Color.Parse("#3A2610")).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(d.Label, 16, Color.Parse("#5A3E18"), FontWeight.SemiBold).At(HorizontalAlignment.Center, VerticalAlignment.Center)).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 24)) } });
-        var top = new Panel
-        {
-            Margin = new Thickness(40, 0), Height = 204, Children =
-            {
-                Ui.Row(30, new Border { Width = 190, Height = 190, CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = b.Art, VerticalAlignment = VerticalAlignment.Bottom, BorderBrush = Ui.Brush(Skin.Accent, 0.8), BorderThickness = new Thickness(3) }, words).At(HorizontalAlignment.Left, VerticalAlignment.Bottom),
-                dials.At(HorizontalAlignment.Right, VerticalAlignment.Bottom)
-            }
-        };
-        var all = b.Deeds.Select(d => DeskKey(d, 258)).Prepend(DeskKey(b.Resume, 322, true)).ToList();
-        var half = (all.Count + 1) / 2;
-        var rows = Ui.Column(24, Ui.Row(20, [.. all.Take(half)]), Ui.Row(20, [.. all.Skip(half)]));
-        foreach (var row in rows.Children) row.HorizontalAlignment = HorizontalAlignment.Center;
-        return new Panel
-        {
-            VerticalAlignment = VerticalAlignment.Bottom, Children =
-            {
-                new Panel { Height = 860, VerticalAlignment = VerticalAlignment.Bottom, Background = Decor.Fade(Color.Parse("#0006100E"), Color.Parse("#FF06100E"), 0, 0.5) },
-                new Border { Height = 380, VerticalAlignment = VerticalAlignment.Bottom, Background = Decor.Fade(Color.Parse("#5A371A"), Color.Parse("#27160A")), BorderBrush = Ui.Brush(Color.Parse("#E0AC66")), BorderThickness = new Thickness(0, 3, 0, 0), BoxShadow = BoxShadows.Parse("0 -20 80 0 #B0000000") },
-                Ui.Column(38, top, rows).At(HorizontalAlignment.Stretch, VerticalAlignment.Bottom, new Thickness(80, 0, 80, 104)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen"))
-            }
-        };
-    }
 
     /// <summary>Schnellmenü mit neuem Stand zeigen.</summary>
     private void Requick(string key)

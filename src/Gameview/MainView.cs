@@ -37,7 +37,7 @@ public sealed partial class MainView : Panel
     private readonly LayoutTransformControl _scaler;
     private readonly ScaleTransform _scale = new(1, 1);
     private Panel _base = new(), _layers = new();
-    private ContentControl _content = new();
+    private ContentControl _content = new(), _left = new();
     private StackPanel _hints = new();
     private readonly StackPanel _toasts = Ui.Column(10);
     private TextBlock _clock = new();
@@ -96,7 +96,8 @@ public sealed partial class MainView : Panel
         UpdateClock();
         Grid.SetRow(_content, 1);
         grid.Children.Add(_content);
-        var foot = new Panel { Margin = new Thickness(Skin.Light ? 50 : 0, 0), Children = { _hints } };
+        _left = new ContentControl().At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(100, 0, 0, 0));
+        var foot = new Panel { Margin = new Thickness(Skin.Light ? 50 : 0, 0), Children = { _left, _hints } };
         if (Skin.Light) foot.Children.Add(new Border { Height = 1.5, Background = Ui.Brush(Skin.Muted), VerticalAlignment = VerticalAlignment.Top });
         _hints.Margin = new Thickness(0, 0, Skin.Light ? 50 : 100, 0);
         Grid.SetRow(foot, 3);
@@ -113,6 +114,7 @@ public sealed partial class MainView : Panel
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
+        else if (Skin.Id == "gameview") TextElement.SetFontFamily(_surface, Blick.Body);
         else _surface.ClearValue(TextElement.FontFamilyProperty);
         _overlays.Clear();
         _sessionOverlay = _friendsOverlay = null;
@@ -133,14 +135,19 @@ public sealed partial class MainView : Panel
     /// <summary>Seite neu zeichnen und den Fokus behalten.</summary>
     public void Rebuild() => Rebuild(HasOverlay ? _overlays[0].Previous?.Key : Nav.Current?.Key, false);
 
+    /// <summary>Die Seite wird frisch geöffnet und nicht nur aufgefrischt.</summary>
+    internal bool Arriving { get; private set; }
+
     public void RebuildIf(Page page) { if (Page == page) Rebuild(); }
 
     public void Rebuild(string? key, bool resetScroll = true)
     {
         var scroll = _content.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset ?? default;
+        Arriving = resetScroll;
         if (Page is not HomePage) Backdrop.Clear();
         if (Page is not (HomePage or LibraryPage)) Music?.Want(null);
         _content.Content = Page.Build();
+        _left.Content = Page.Foot;
         RefreshHints();
         // Erst nach dem Layout stehen die Positionen fest
         if (!this.IsAttachedToVisualTree()) return;
@@ -255,7 +262,7 @@ public sealed partial class MainView : Panel
         {
             case PadAction.Up or PadAction.Down or PadAction.Left or PadAction.Right:
                 _typedLast = false;
-                if (Nav.Move(action)) Sound(Sfx.Move);
+                if (!HasOverlay && Page.Step(action) || Nav.Move(action)) Sound(Sfx.Move);
                 else { Sound(Sfx.Edge); Vibrate(0.15, 40); }
                 return;
             case PadAction.Confirm when _typedLast && _submit is { } submit:
@@ -382,11 +389,11 @@ public sealed partial class MainView : Panel
     /// <summary>Kleines Cover für den Kopf eines Dialogs.</summary>
     private Control Thumb(Game g)
     {
+        if (Skin.Id == "gameview") return new Shutter { Height = 236, Hinge = 0 }.With(s => s.Show(new Pane(g)));
         var size = Skin.Id == "switch" ? 150 : 118;
         var art = new GameArt(g, size, size, 240) { Named = false };
         art.Show(true);
-        var frame = new Border { Width = size, Height = size, ClipToBounds = true, CornerRadius = new CornerRadius(Skin.Id switch { "ps5" => 22, "ps4" => 0, "gameview" => 3, _ => 6 }), Child = art };
-        return Skin.Id != "gameview" ? frame : new Border { Padding = new Thickness(8, 8, 8, 20), Background = Ui.Brush(Color.Parse("#FBF6EA")), CornerRadius = new CornerRadius(4), RenderTransform = new RotateTransform(-4), BoxShadow = BoxShadows.Parse("0 8 18 0 #90000000"), Child = frame };
+        return new Border { Width = size, Height = size, ClipToBounds = true, CornerRadius = new CornerRadius(Skin.Id switch { "ps5" => 22, "ps4" => 0, _ => 6 }), Child = art };
     }
 
     public void ShowGameMenu(Game g)

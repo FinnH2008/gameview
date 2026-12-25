@@ -49,7 +49,7 @@ public sealed partial class MainView
                 "ps5" => StorageRing(all),
                 "ps4" => StorageBars(all),
                 "switch" => StorageSheet(all),
-                _ => StorageShelf(all)
+                _ => StorageSlats(all)
             });
             List<(PadAction, string)> hints = [(PadAction.Confirm, "Auswählen"), (PadAction.Back, "Zurück")];
             if (disks.Count > 1) hints.InsertRange(0, [(PadAction.PrevTab, ""), (PadAction.NextTab, "Laufwerk")]);
@@ -374,80 +374,4 @@ public sealed partial class MainView
 
     // ---------- Gameview: ein Regal, dicke Bücher sind große Spiele ----------
 
-    private Control[] StorageShelf(Hoard all)
-    {
-        const double wide = 1640;
-        double Thick(long bytes) => Math.Clamp(46 + bytes / (double)(1L << 30) * 1.9, 54, 330);
-        // Passt alles auf ein Brett, dürfen die Bücher groß sein
-        var tall = all.Games.Sum(g => Thick(g.Size) + 6) < wide - 40 ? 440.0 : 262;
-        string[] cloth = ["#A33B2E", "#2F6B8F", "#3E7D4A", "#8A5A9C", "#B9761E", "#2E5E57", "#8C3A5C", "#4B5560"];
-        var name = Ui.Text("", 32, Color.Parse("#2A1A04"), FontWeight.Bold, 900);
-        var text = Ui.Text("", 22, Color.Parse("#4A3310"), FontWeight.Medium, 900);
-        var size = Ui.Text("", 44, Color.Parse("#2A1A04"), FontWeight.Bold);
-        var shelves = Ui.Column(24);
-        var row = Ui.Row(6);
-        var length = 0.0;
-        void Shelve(bool last)
-        {
-            // Was auf dem letzten Brett leer bleibt, steht für den freien Platz
-            var gap = wide - length - 60;
-            var board = new Panel { Width = wide, Height = tall, Children = { row.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(22, 0, 0, 0)) } };
-            if (last && gap > 260)
-                board.Children.Add(Ui.Column(0, Ui.Text(Ui.Size(all.Disk.Free), 40, Skin.Accent, FontWeight.Bold), Ui.Text("sind hier noch frei", 22, Skin.Muted)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 40, 26)));
-            shelves.Children.Add(Ui.Column(0, board, Plank(wide, 24)));
-            (row, length) = (Ui.Row(6), 0);
-        }
-        foreach (var (i, (g, bytes)) in all.Games.Index())
-        {
-            var thick = Thick(bytes);
-            if (length + thick > wide - 40) Shelve(false);
-            length += thick + 6;
-            var color = Color.Parse(cloth[g.Title.Sum(c => c) % cloth.Length]);
-            var gold = Color.Parse("#F6DC9C");
-            var height = tall - 34 - i * 37 % 28;
-            var item = Belongs(g, thick, height);
-            (item.CornerRadius, item.VerticalAlignment, item.BorderThickness, item.Transitions) = (new CornerRadius(5, 5, 2, 2), VerticalAlignment.Bottom, new Thickness(3), [Ui.Move(220)]);
-            item.OnFocus = () => (name.Text, text.Text, size.Text) = (g.Title, $"{g.Store}   ·   {(g.LastPlayed is { } last ? $"Zuletzt gespielt {Ui.Ago(last)}" : "Noch nie gespielt")}", Ui.Size(bytes));
-            Border Stripe(VerticalAlignment v) => new() { Height = 3, Background = Ui.Brush(gold, 0.7), VerticalAlignment = v, Margin = new Thickness(0, 14) };
-            // Auf dicke Rücken passt das Bild, auf schmale nur der Name
-            Control label = thick > 150
-                ? Ui.Column(10, Art(g, Math.Min(thick - 40, tall - 142), tall - 142, 4).With(a => a.HorizontalAlignment = HorizontalAlignment.Center), Ui.Text(g.Title, 21, gold, FontWeight.SemiBold, thick - 28).With(t => t.HorizontalAlignment = HorizontalAlignment.Center)).At(HorizontalAlignment.Center, VerticalAlignment.Center)
-                : new LayoutTransformControl { LayoutTransform = new RotateTransform(-90), Child = Ui.Text(g.Title, 21, gold, FontWeight.SemiBold, height - 50) }.At(HorizontalAlignment.Center, VerticalAlignment.Center);
-            item.Child = new Panel { Children = { Stripe(VerticalAlignment.Top), Stripe(VerticalAlignment.Bottom), label } };
-            item.BoxShadow = BoxShadows.Parse("4 0 12 0 #70000000");
-            item.Look = on =>
-            {
-                item.Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative), GradientStops = { new GradientStop(Decor.Mix(color, Colors.Black, 0.35), 0), new GradientStop(Decor.Mix(color, Colors.White, on ? 0.22 : 0.06), 0.3), new GradientStop(Decor.Mix(color, Colors.Black, 0.3), 1) } };
-                item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
-                item.RenderTransform = TransformOperations.Parse(on ? "translate(0px,-18px)" : "translate(0px,0px)");
-            };
-            item.Look(false);
-            row.Children.Add(item);
-        }
-        Shelve(true);
-        shelves.Margin = new Thickness(0, 22, 0, 30);
-        Style.Cascade(Skin, shelves.Children);
-        var tabs = Ui.Row(12);
-        foreach (var (i, d) in all.Disks.Index())
-            tabs.Children.Add(new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(22, 9), Background = Ui.Brush(i == all.Index ? Skin.Accent : Skin.Panel), Child = Ui.Text(DiskName(d), 22, i == all.Index ? Skin.OnAccent : Skin.Text, FontWeight.SemiBold, 330) });
-        var title = Ui.Column(2, Ui.Text("So viel Platz brauchen deine Spiele", 24, Skin.Accent, FontWeight.SemiBold), Ui.Text("Speicherplatz", 52, Skin.Text, Skin.TitleWeight)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
-        foreach (var line in title.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-        var facts = Ui.Column(12, tabs, Ui.Text($"{Ui.Size(all.Disk.Free)} frei von {Ui.Size(all.Disk.Total)}   ·   {all.Status}", 22, Skin.Muted)).At(HorizontalAlignment.Right, VerticalAlignment.Center);
-        foreach (var line in facts.Children) line.HorizontalAlignment = HorizontalAlignment.Right;
-        var words = Ui.Column(2, name, text).At(HorizontalAlignment.Left, VerticalAlignment.Center);
-        foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-        var plate = new Border
-        {
-            Height = 112, CornerRadius = new CornerRadius(10), Padding = new Thickness(40, 0), Margin = new Thickness(40, 8, 40, 0), BoxShadow = BoxShadows.Parse("0 14 40 0 #A0000000"), BorderBrush = Ui.Brush(Color.Parse("#FFF0C8"), 0.8), BorderThickness = new Thickness(2),
-            Background = Decor.Fade(Color.Parse("#F6DC9C"), Color.Parse("#B27C2E"), 1), Child = new Panel { Children = { words, size.At(HorizontalAlignment.Right, VerticalAlignment.Center) } }, IsVisible = all.Games.Count > 0
-        };
-        Control below = all.Games.Count == 0 ? Nothing(all).At(HorizontalAlignment.Center, VerticalAlignment.Center) : Rolling(shelves);
-        Grid.SetRow(below, 1);
-        Grid.SetRow(plate, 2);
-        return
-        [
-            new Panel { Background = Decor.Fade(Color.Parse("#14302A"), Color.Parse("#070F0D")) }, new Ambient(Skin),
-            new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(100, 30, 100, 84), Children = { new Panel { Height = 150, Children = { title, facts } }, below, plate } }
-        ];
-    }
 }

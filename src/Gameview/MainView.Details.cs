@@ -56,7 +56,7 @@ public sealed partial class MainView
                 "ps5" => DetailStage(sheet),
                 "ps4" => DetailList(sheet),
                 "switch" => DetailCard(sheet),
-                _ => DetailCase(sheet)
+                _ => DetailOpen(sheet)
             });
             page.Children.Add(OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Zurück")));
         }
@@ -331,99 +331,4 @@ public sealed partial class MainView
         return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), Ui.Column(42, stack, Ui.Column(18, dock, label2)).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 20))];
     }
 
-    // ---------- Gameview: die Hülle in der Hand, das Zubehör im Regal ----------
-
-    private Control[] DetailCase(Sheet s)
-    {
-        var (a, b, _) = GameArt.Colors(s.Game);
-        var cover = new GameArt(s.Game, 440, 660, 560);
-        cover.Show(true);
-        var spine = Ui.Text(s.Game.Title, 24, Colors.White, FontWeight.SemiBold, 560);
-        var turn = new Rotate3DTransform { Depth = 1400, AngleY = 16 };
-        var hull = new Border
-        {
-            CornerRadius = new CornerRadius(8, 14, 14, 8), Background = Decor.Fade(Color.Parse("#3B4744"), Color.Parse("#111816")), BorderBrush = Ui.Brush(Colors.White, 0.22), BorderThickness = new Thickness(1.5), Padding = new Thickness(6, 10, 10, 10), BoxShadow = BoxShadows.Parse("-30 40 90 0 #C0000000"),
-            RenderTransform = turn, RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
-            Child = Ui.Row(5,
-                new Border { Width = 50, Height = 660, CornerRadius = new CornerRadius(4), Background = Decor.Fade(Decor.Mix(a, Colors.Black, 0.35), Decor.Mix(b, Colors.Black, 0.3)), Child = new LayoutTransformControl { LayoutTransform = new RotateTransform(-90), Child = spine }.At(HorizontalAlignment.Center, VerticalAlignment.Center) },
-                new Border
-                {
-                    Width = 440, Height = 660, CornerRadius = new CornerRadius(4), ClipToBounds = true,
-                    Child = new Panel
-                    {
-                        Children =
-                        {
-                            cover,
-                            // Lichtkante der Folie
-                            new Panel { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0.6, RelativeUnit.Relative), GradientStops = { new GradientStop(Decor.Alpha(Colors.White, 0.22), 0), new GradientStop(Decor.Alpha(Colors.White, 0.03), 0.3), new GradientStop(Decor.Alpha(Colors.White, 0.16), 0.46), new GradientStop(Decor.Alpha(Colors.White, 0), 0.5) } } }
-                        }
-                    }
-                })
-        };
-        Decor.Tween(hull, 1100, t => turn.AngleY = 74 - 58 * t);
-
-        var play = Thing(s.Play, 420, 92, 18, 3);
-        play.Look = on =>
-        {
-            play.Background = Decor.Fade(Color.Parse("#FFC878"), Color.Parse("#F29A2E"));
-            play.BorderBrush = on ? Ui.Brush(Colors.White, 0.8) : Brushes.Transparent;
-            play.Child = Ui.Row(18, Ui.Icon("play", 32, Skin.OnAccent, true), Ui.Text("Spielen", 34, Skin.OnAccent, FontWeight.Bold)).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-        };
-        play.Look(false);
-        var facts = Ui.Row(44);
-        foreach (var (label, value, _) in s.Facts.Take(3))
-        {
-            var c = Ui.Column(2, Ui.Text(label, 19, Skin.Muted), Ui.Text(value, 25, Skin.Text, FontWeight.SemiBold, 420));
-            foreach (var line in c.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-            facts.Children.Add(c);
-        }
-        var shelves = Ui.Column(20);
-        foreach (var part in s.Deeds.Chunk(Math.Max(4, (s.Deeds.Count + 1) / 2)))
-        {
-            var row = Ui.Row(12);
-            row.Margin = new Thickness(16, 0);
-            var room = (1070.0 - 32 - 12 * (part.Length - 1)) / part.Length;
-            foreach (var d in part)
-            {
-                var item = Thing(d, room, 128, 12, 0);
-                item.Look = on =>
-                {
-                    var tone = on ? Skin.Accent : Skin.Text;
-                    var words = Ui.Column(1, Ui.Text(d.Label, 19, tone, FontWeight.SemiBold, 188));
-                    if (d.Value.Length > 0 && d.Key != "fav") words.Children.Add(Ui.Text(d.Value, 17, Skin.Muted, maxWidth: 188));
-                    foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Center;
-                    item.Child = new Panel
-                    {
-                        Children =
-                        {
-                            new Border { Width = 190, Height = 128, Background = Decor.Glow(Skin.Accent, on ? 0.34 : 0) },
-                            (d.Key == "trophies" ? new Cup(62, s.Share >= 1 ? Metal.Platinum : Metal.Gold, true, Skin.Muted) : Ui.Icon(d.Icon, 50, tone, d.Key == "fav" && s.Game.Favorite)).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 10, 0, 0)),
-                            words.At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 6))
-                        }
-                    };
-                };
-                item.Look(false);
-                row.Children.Add(item);
-            }
-            shelves.Children.Add(Ui.Column(0, row, Plank(1070)));
-        }
-        Style.Cascade(Skin, shelves.Children);
-        var right = Ui.Column(24, Wrapped(s.Game.Title, 70, Skin.Text, 2, 1080, Skin.TitleWeight));
-        if (s.About.Length > 0) right.Children.Add(Wrapped(s.About, 23, Skin.Text, 3, 1060));
-        right.Children.AddRange([facts, play, shelves]);
-        foreach (var line in right.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
-        var glow = new Border { Width = 1000, Height = 1100, Background = Decor.Glow(a, 0.75), IsHitTestVisible = false };
-        return
-        [
-            HeroLayer(s.Game, 0.28, 0.9, 0.35), glow.At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(-140, 0, 0, 0)), new Ambient(Skin),
-            hull.At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(110, 0, 0, 20)), right.At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(740, 0, 0, 20))
-        ];
-    }
-
-    /// <summary>Regalbrett mit beleuchteter Kante.</summary>
-    internal static Border Plank(double width, double height = 16) => new()
-    {
-        Width = width, Height = height, CornerRadius = new CornerRadius(4), BoxShadow = BoxShadows.Parse("0 14 26 0 #90000000"), BorderBrush = Ui.Brush(Color.Parse("#D9A35C"), 0.8), BorderThickness = new Thickness(0, 2, 0, 0),
-        Background = Decor.Fade(Color.Parse("#6B4320"), Color.Parse("#38200E")), HorizontalAlignment = HorizontalAlignment.Left
-    };
 }

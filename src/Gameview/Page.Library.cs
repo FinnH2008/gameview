@@ -46,29 +46,16 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _pitch = h + gap;
         _title = Ui.Text(" ", 26, Skin.Text, FontWeight.SemiBold, 900);
         _info = Ui.Text(" ", 24, Skin.Muted);
-        _tiles = games.Select(g => new GameTile(Skin, g, w, h, true, later: true)
+        _wall = null;
+        _tiles = Skin.Id == "gameview" ? [] : games.Select(g => new GameTile(Skin, g, w, h, true, later: true)
         {
             Key = g.Id, Confirm = () => View.Launch(g), LeftKey = Skin.Id == "xbox" ? "f:" + _filter : null,
             OnFocus = () => { (_title.Text, _info.Text) = (g.Title, $"{g.Store}   ·   {(g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))}"); View.Music?.Want(g); }
         }).ToList();
         (_title.Text, _info.Text) = (Name(_filter), _tiles.Count == 0 ? "Keine Treffer" : _tiles.Count == 1 ? "1 Spiel" : $"{_tiles.Count} Spiele");
 
+        if (Skin.Id == "gameview") return Slits(chips, tools, [.. games]);
         Control grid;
-        if (Skin.Id == "gameview")
-        {
-            // Hier stehen die Spiele auf echten Regalbrettern
-            var shelves = Ui.Column(0);
-            foreach (var part in _tiles.Chunk(_columns))
-            {
-                var row = Ui.Row((1700 - _columns * w) / (_columns - 1));
-                row.Children.AddRange(part);
-                row.Margin = new Thickness(8, 0, 0, -6);
-                foreach (var tile in part) tile.RenderTransformOrigin = new RelativePoint(0.5, 0.96, RelativeUnit.Relative);
-                shelves.Children.Add(new Border { Height = _pitch, Child = Ui.Column(0, row, MainView.Plank(1716, 20)) });
-            }
-            grid = shelves;
-        }
-        else
         {
             var wrap = new WrapPanel { ItemSpacing = gap, LineSpacing = gap, Width = _columns * (w + gap) - gap, HorizontalAlignment = HorizontalAlignment.Left };
             wrap.Children.AddRange(_tiles);
@@ -81,8 +68,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
             "xbox" => Rail(chips, tools, grid, scroll),
             "ps5" => Tabs(chips, tools, grid, scroll),
             "ps4" => Ribbon(chips, tools, grid, scroll),
-            "switch" => Pills(chips, tools, grid, scroll),
-            _ => Shelves(chips, tools, grid, scroll)
+            _ => Pills(chips, tools, grid, scroll)
         };
     }
 
@@ -161,19 +147,39 @@ public sealed class LibraryPage(MainView view) : Page(view)
         return Stack("Auto,Auto,*", head, line, scroll);
     }
 
-    /// <summary>Gameview: Messingschilder und Regalbretter.</summary>
-    private Control Shelves(List<NavItem> chips, StackPanel tools, Control grid, ScrollViewer scroll)
+    private Wall? _wall;
+
+    /// <summary>Gameview: Die Filter sind eine Zeile aus Wörtern, darunter steht groß das gewählte Spiel über einer Wand aus Bildern.</summary>
+    private Control Slits(List<NavItem> chips, StackPanel tools, List<Game> games)
     {
-        var row = new WrapPanel { ItemSpacing = 12, LineSpacing = 10 };
-        row.Children.AddRange(chips);
+        var words = Ui.Row(0);
+        words.Children.AddRange(chips);
+        foreach (var c in chips.Concat(tools.Children.OfType<NavItem>())) c.Framed = false;
+        tools.VerticalAlignment = VerticalAlignment.Center;
+        // Passen nicht alle Filter in eine Zeile, rückt die Zeile zum gewählten
+        var line = new Border { ClipToBounds = true, Child = words, Margin = new Thickness(-16, 0, 30, 0) };
+        line.LayoutUpdated += (_, _) =>
+        {
+            var chosen = chips.FirstOrDefault(c => c.Focused) ?? chips.First(c => c.Key == "f:" + _filter);
+            var shift = Math.Clamp(chosen.Bounds.Center.X - line.Bounds.Width / 2, 0, Math.Max(0, words.Bounds.Width - line.Bounds.Width));
+            if (words.RenderTransform is not TranslateTransform t) words.RenderTransform = new TranslateTransform(-shift, 0);
+            else if (Math.Abs(t.X + shift) > 0.5) t.X = -shift;
+        };
         Grid.SetColumn(tools, 1);
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 30, Margin = new Thickness(104, 14, 104, 0), Children = { row, tools } };
-        _title.FontSize = 30;
-        var line = Ui.Row(22, _title, _info);
-        line.Margin = new Thickness(108, 16, 0, 4);
-        grid.Margin = new Thickness(102, 22, 0, 60);
-        return Stack("Auto,Auto,*", head, line, scroll);
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(Blick.Edge, 10, Blick.Edge - 16, 0), Children = { line, tools } };
+        var title = new ContentControl();
+        _info = Ui.Text(" ", 26, Decor.Alpha(Blick.Bone, 0.86));
+        void Name(string text, string info) => (title.Content, _info.Text) = (Blick.Title(text, 76, 1250), info);
+        var name = new Panel { Height = 104, Margin = new Thickness(Blick.Edge - 4, 0, Blick.Edge, 6), Children = { title.At(HorizontalAlignment.Left, VerticalAlignment.Center), _info.At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 22)) } };
+        Name(LibraryPage.Name(_filter), games.Count == 0 ? "Keine Treffer" : games.Count == 1 ? "1 Spiel" : $"{games.Count} Spiele");
+        var wall = _wall = new Wall(games.Count);
+        foreach (var g in games)
+            wall.Add(g, new NavItem { Key = g.Id, Tag = g, Confirm = () => View.Launch(g), OnFocus = () => { Name(g.Title, string.Join("      ", g.Store, g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))); View.Music?.Want(g); View.Backdrop.Show(g); } });
+        var scroll = wall.In(Scroll(wall), View.Arriving);
+        return Stack("Auto,Auto,*", head, name, scroll);
     }
+
+    protected override Game? FocusedGame => View.Nav.Current?.Tag as Game ?? base.FocusedGame;
 
     private void LoadVisible(ScrollViewer scroll)
     {
@@ -229,12 +235,13 @@ public sealed class LibraryPage(MainView view) : Page(view)
                     item.Child = With(Words(22, FontWeight.Medium));
                     break;
                 case "gameview":
-                    // Kleine Schilder aus Messing, das gewählte glänzt
-                    fg = active ? Color.Parse("#2A1A04") : Color.Parse("#F3DDB4");
-                    (item.CornerRadius, item.BorderThickness) = (new CornerRadius(6), new Thickness(2));
-                    item.BorderBrush = Ui.Brush(on ? Skin.Ring : Color.Parse("#C08A3A"), on ? 1 : 0.7);
-                    item.Background = active ? Decor.Fade(Color.Parse("#F6DC9C"), Color.Parse("#C98F3C"), 0.3) : Ui.Brush(Color.Parse("#3A2411"), on ? 1 : 0.75);
-                    item.Child = With(Words(21, FontWeight.SemiBold));
+                    fg = on ? Blick.Ink : active ? Blick.Bone : Blick.Ash;
+                    (item.CornerRadius, item.BorderThickness, item.Height, item.Padding) = (default, default, 50, new Thickness(16, 0));
+                    item.Background = on ? Ui.Brush(Blick.Bone) : Brushes.Transparent;
+                    var words = Ui.Row(9, Blick.Word(label, 23, active || on, fg, 260));
+                    if (icon is not null) words.Children.Insert(0, Ui.Icon(icon, 20, fg));
+                    if (count > 0) words.Children.Add(Ui.Text(count.ToString(), 17, fg).With(t => t.Margin = new Thickness(0, 0, 0, 9)));
+                    item.Child = words;
                     break;
                 default:
                     item.CornerRadius = new CornerRadius(Math.Min(Skin.Radius, 22));
@@ -247,7 +254,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         return item;
     }
 
-    public override string? FirstKey => _tiles.FirstOrDefault()?.Key ?? "f:Alle";
+    public override string? FirstKey => _wall?.Children.OfType<NavItem>().FirstOrDefault()?.Key ?? _tiles.FirstOrDefault()?.Key ?? "f:Alle";
 
     public override bool Handle(PadAction action)
     {

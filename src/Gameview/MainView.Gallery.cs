@@ -42,7 +42,7 @@ public sealed partial class MainView
             "ps5" => GalleryFilm(album),
             "ps4" => GalleryList(album),
             "switch" => GalleryAlbum(album),
-            _ => GalleryLine(album)
+            _ => GalleryWall(album)
         });
         page.Children.Add(OverlayHints((PadAction.Confirm, "Ansehen"), (PadAction.Menu, "Mehr"), (PadAction.Back, "Schließen")));
         me = Push(page, handle: a =>
@@ -224,38 +224,4 @@ public sealed partial class MainView
         ];
     }
 
-    /// <summary>Gameview: Sofortbilder an der Leine.</summary>
-    private Control[] GalleryLine(Album a)
-    {
-        const int per = 5;
-        var lines = Ui.Column(34);
-        foreach (var (n, part) in a.Shown.Chunk(per).Index())
-        {
-            var row = Ui.Row(22);
-            row.Margin = new Thickness(20, 30, 0, 0);
-            foreach (var (i, c) in part.Index())
-            {
-                var tilt = ((n * 5 + i) * 37 % 9 - 4) * 0.8;
-                var sheet = new Border
-                {
-                    Background = Ui.Brush(Color.Parse("#FBF6EA")), Padding = new Thickness(12, 12, 12, 0), BoxShadow = BoxShadows.Parse("0 14 30 0 #90000000"), RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative), Transitions = [Ui.Move(320)],
-                    Child = Ui.Column(8, new Border { Width = 292, Height = 200, ClipToBounds = true, Child = new Panel { Children = { Picture(c, 480), ClipMark(c, 58) } } },
-                        Ui.Text(a.OneGame ? c.Taken.ToString("d. MMMM yyyy") : c.Game, 20, Color.Parse("#3A2A16"), FontWeight.SemiBold, 288).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(a.OneGame ? c.Taken.ToString("HH:mm") : c.Taken.ToString("d. MMM yyyy"), 16, Color.Parse("#8A6B40")).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, -6, 0, 10)))
-                };
-                var peg = new Border { Width = 16, Height = 46, CornerRadius = new CornerRadius(4), Background = Decor.Fade(Color.Parse("#E8B878"), Color.Parse("#8A5626")), BoxShadow = BoxShadows.Parse("0 3 6 0 #60000000") };
-                var sag = 26 * Math.Sin(Math.PI * (i + 0.5) / per);
-                var item = a.Pick(c, 322, 326, new Panel { Margin = new Thickness(0, sag, 0, 0), Children = { sheet.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 14, 0, 0)), peg.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, -6, 0, 0)) } });
-                item.CornerRadius = new CornerRadius(10);
-                item.Look = on => { sheet.RenderTransform = TransformOperations.Parse(FormattableString.Invariant($"rotate({(on ? 0 : tilt)}deg) scale({(on ? 1.05 : 1)})")); item.ZIndex = on ? 1 : 0; };
-                item.Look(false);
-                row.Children.Add(item);
-            }
-            var rope = new Path { Data = Geometry.Parse("M0 34 Q 880 86 1760 34"), Stroke = Ui.Brush(Color.Parse("#D9B98A"), 0.9), StrokeThickness = 4, IsHitTestVisible = false };
-            lines.Children.Add(new Panel { Children = { rope, row } });
-        }
-        lines.Margin = new Thickness(0, 0, 0, 70);
-        Style.Cascade(Skin, lines.Children);
-        var roll = Rolling(lines);
-        return [new Panel { Background = Decor.Fade(Color.Parse("#173630"), Color.Parse("#081210")) }, new Ambient(Skin), GalleryHead(a).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(104, 44, 0, 0)), roll.At(HorizontalAlignment.Stretch, VerticalAlignment.Stretch, new Thickness(80, 146, 60, 70))];
-    }
 }

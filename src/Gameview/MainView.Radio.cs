@@ -22,7 +22,7 @@ public sealed partial class MainView
         var (title, icon) = blue ? ("Bluetooth", "bluetooth") : ("WLAN", "wifi");
         return Skin.Id switch
         {
-            "xbox" => RadioTiles(title, icon, blue), "ps5" => RadioGlass(title, icon, blue), "ps4" => RadioBand(title, icon, blue), "switch" => RadioSheet(title, icon, blue), _ => RadioCabinet(title, icon, blue)
+            "xbox" => RadioTiles(title, icon, blue), "ps5" => RadioGlass(title, icon, blue), "ps4" => RadioBand(title, icon, blue), "switch" => RadioSheet(title, icon, blue), _ => RadioSlits(title, blue)
         };
     }
 
@@ -420,50 +420,4 @@ public sealed partial class MainView
 
     // ---------- Gameview: ein altes Radio, jedes Gerät ist ein Sender ----------
 
-    private Receiver RadioCabinet(string title, string icon, bool blue)
-    {
-        var (dark, brass) = (Color.Parse("#2A1608"), Color.Parse("#E8B95A"));
-        var finder = new Finder(Skin) { Width = 1010, Height = 190 };
-        var status = Ui.Text("", 25, Color.Parse("#FFE9BE"), FontWeight.SemiBold, 1000).With(t => t.HorizontalAlignment = HorizontalAlignment.Center);
-        // Lautsprecher aus Stoff mit Messingstreben
-        var cloth = new Border { Width = 270, Height = 250, CornerRadius = new CornerRadius(18), Background = Decor.Fade(Color.Parse("#8A6A3C"), Color.Parse("#5B4322")), BorderBrush = Ui.Brush(dark), BorderThickness = new Thickness(5), ClipToBounds = true };
-        cloth.Child = Ui.Row(28).With(r => { for (var i = 0; i < 7; i++) r.Children.Add(new Border { Width = 8, Background = Decor.Fade(brass, Color.Parse("#8C6420")) }); r.HorizontalAlignment = HorizontalAlignment.Center; });
-        Control Knob(Control inside) => new Border { Width = 104, Height = 104, CornerRadius = new CornerRadius(52), Background = Decor.Fade(Color.Parse("#FFF0C8"), Color.Parse("#A06E22"), 0.7), BorderBrush = Ui.Brush(dark), BorderThickness = new Thickness(5), BoxShadow = BoxShadows.Parse("0 8 14 0 #A0000000"), Child = inside };
-        var knobs = Ui.Column(26, Knob(Ui.Icon(icon, 52, dark)), Knob(new Border { Width = 7, Height = 44, CornerRadius = new CornerRadius(3), Background = Ui.Brush(dark), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 0, 0) }));
-        var body = new Border
-        {
-            Width = 1660, Height = 330, CornerRadius = new CornerRadius(46, 46, 14, 14), Background = Decor.Fade(Color.Parse("#8A5426"), Color.Parse("#4A2A10")), BorderBrush = Ui.Brush(Color.Parse("#B77A3C")), BorderThickness = new Thickness(3), BoxShadow = BoxShadows.Parse("0 26 50 0 #B0000000"),
-            Child = new Panel { Children = { cloth.At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(46, 0, 0, 0)), Ui.Column(20, new Border { CornerRadius = new CornerRadius(18), BorderBrush = Decor.Fade(Color.Parse("#FFF0C8"), Color.Parse("#8C6420")), BorderThickness = new Thickness(5), Child = finder }, status).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(100, 0, 0, 0)), knobs.At(HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 60, 0)) } }
-        };
-        var shelf = Ui.Column(0, body.With(b => b.HorizontalAlignment = HorizontalAlignment.Center), Plank(1720, 24));
-        var list = Ui.Column(10).With(l => l.Margin = new Thickness(8, 6, 8, 50));
-        NavItem Card(Spot s)
-        {
-            var item = Row(s, 552, 100);
-            (item.BorderThickness, item.CornerRadius, item.Padding) = (new Thickness(3), new CornerRadius(12), new Thickness(16, 0, 22, 0));
-            void Look(bool on)
-            {
-                var (strong, soft) = (on ? Skin.OnAccent : Skin.Text, on ? Color.Parse("#4A3310") : Skin.Muted);
-                item.Background = on ? Decor.Fade(Color.Parse("#FFD58A"), Color.Parse("#F0A03C")) : Ui.Brush(Skin.Panel);
-                item.BorderBrush = on ? Ui.Brush(Color.Parse("#FFF0C8")) : Ui.Brush(Colors.White, 0.08);
-                item.Child = new Panel { Children = { Ui.Row(18, Ui.Icon(s.Icon, 44, s.On && !on ? Skin.Accent : strong), Names(Ui.Text(s.Name, 25, strong, FontWeight.SemiBold, 330), Ui.Text(s.Note, 20, soft, maxWidth: 330))).At(HorizontalAlignment.Left, VerticalAlignment.Center), Signs(s, s.On && !on ? Skin.Accent : strong).At(HorizontalAlignment.Right, VerticalAlignment.Center) } };
-            }
-            item.Look = Look;
-            Look(false);
-            return item;
-        }
-        var heading = new Panel { Height = 96, Children = { Names(Ui.Text(blue ? "Dreh am Knopf, bis dein Controller zu hören ist" : "Such dir einen Sender", 23, Skin.Accent, FontWeight.SemiBold), Ui.Text(title, 46, Skin.Text, Skin.TitleWeight)).At(HorizontalAlignment.Left, VerticalAlignment.Center) } };
-        if (blue)
-        {
-            var hints = Ui.Row(40);
-            foreach (var (name, how) in PadHelp) hints.Children.Add(Names(Ui.Text(name, 20, Skin.Text, FontWeight.SemiBold), Ui.Text(how, 18, Skin.Muted)));
-            heading.Children.Add(hints.At(HorizontalAlignment.Right, VerticalAlignment.Center));
-        }
-        Control below = Rolling(list);
-        below.Margin = new Thickness(0, 22, 0, 0);
-        Grid.SetRow(shelf, 1);
-        Grid.SetRow(below, 2);
-        return new([new Panel { Background = Decor.Fade(Color.Parse("#14302A"), Color.Parse("#070F0D")) }, new Ambient(Skin), new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), RowSpacing = 14, Margin = new Thickness(100, 26, 100, 84), Children = { heading, shelf, below } }], list, status, finder,
-            text => Ui.Text(text, 24, Skin.Accent, FontWeight.SemiBold).With(t => (t.HorizontalAlignment, t.Margin) = (HorizontalAlignment.Left, new Thickness(6, 6, 0, 0))), Card, rows => new WrapPanel { ItemSpacing = 14, LineSpacing = 14 }.With(w => w.Children.AddRange(rows)));
-    }
 }

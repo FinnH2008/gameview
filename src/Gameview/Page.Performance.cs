@@ -64,6 +64,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
 
     private Control Heading(string text)
     {
+        if (Skin.Id == "gameview") return Ui.Text(text, 24, Blick.Ash).With(x => x.Margin = new Thickness(22, 26, 0, 10));
         var t = Ui.Text(text, Skin.Id == "ps4" ? 28 : 25, Skin.Text, Skin.Id == "ps4" ? FontWeight.Light : FontWeight.SemiBold);
         t.Margin = new Thickness(4, 18, 0, 8);
         return t;
@@ -142,11 +143,14 @@ public sealed class PerformancePage(MainView view) : Page(view)
                 ((Border)card).BoxShadow = BoxShadows.Parse("0 10 34 0 #22000000");
                 break;
             default:
-                (_cpuGauge.Width, _cpuGauge.Height, _ramGauge.Width, _ramGauge.Height) = (250, 250, 250, 250);
-                (_cpu.FontSize, _ram.FontSize) = (25, 25);
-                var board = Ui.Row(60, _cpuGauge, _ramGauge).At(HorizontalAlignment.Center, VerticalAlignment.Bottom);
-                var labels = Ui.Row(60, new Panel { Width = 250, Children = { Ui.Column(0, _cpu.At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text("Prozessor", 19, Skin.Muted).At(HorizontalAlignment.Center, VerticalAlignment.Center)) } }, new Panel { Width = 250, Children = { Ui.Column(0, _ram.At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text("Arbeitsspeicher", 19, Skin.Muted).At(HorizontalAlignment.Center, VerticalAlignment.Center)) } }).At(HorizontalAlignment.Center, VerticalAlignment.Center);
-                card = Ui.Column(26, Ui.Column(8, status, detail), Ui.Column(14, Ui.Column(0, board, MainView.Plank(660, 20).With(x => x.HorizontalAlignment = HorizontalAlignment.Center)), labels));
+                Control Meter(string label, TextBlock value, Gauge g)
+                {
+                    (g.Height, value.FontSize, value.FontFamily, value.FontWeight) = (54, 62, Blick.Width(7), FontWeight.Normal);
+                    return Ui.Column(12, new Panel { Children = { value.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(-3, 0, 0, 0)), Ui.Text(label, 24, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 12)) } }, g);
+                }
+                (status.FontSize, status.FontFamily, status.FontWeight, detail.FontSize) = (56, Blick.Width(5), FontWeight.Normal, 24);
+                card = Ui.Column(44, Ui.Column(14, status, detail), Meter("Prozessor", _cpu, _cpuGauge), Meter("Arbeitsspeicher", _ram, _ramGauge));
+                clean.Margin = new Thickness(-22, 20, 0, 0);
                 break;
         }
         var left = Ui.Column(20, card, clean);
@@ -154,7 +158,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
         list.Children.AddRange([Heading("Optimierung"), .. rows, Heading(Close), .. apps]);
         // Die rechte Spalte scrollt, deshalb liegt die Karte links nicht immer auf gleicher Höhe
         foreach (var item in list.Children.OfType<NavItem>()) item.LeftKey = TempKey;
-        list.Margin = Skin.Id == "ps5" ? new Thickness(26, 10, 26, 40) : new Thickness(4, 0, 4, 60);
+        list.Margin = Skin.Id == "ps5" ? new Thickness(26, 10, 26, 40) : new Thickness(4, Skin.Id == "gameview" ? -22 : 0, 4, 60);
         Control right = Scroll(list);
         if (Skin.Id == "ps5") right = new Border { CornerRadius = new CornerRadius(30), ClipToBounds = true, Background = Ui.Brush(Color.Parse("#1C2130"), 0.72), BorderBrush = Ui.Brush(Colors.White, 0.12), BorderThickness = new Thickness(1.5), Child = right, Margin = new Thickness(0, 0, 0, 14) };
         Grid.SetColumn(right, 1);

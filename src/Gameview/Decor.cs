@@ -389,48 +389,17 @@ public sealed class Gauge : Control
                 break;
             }
             default:
-                Dial(g, w, h);
+            {
+                // Spalten, die sich öffnen, soweit der Wert reicht
+                const int slits = 24;
+                var pitch = w / slits;
+                for (var i = 0; i < slits; i++)
+                {
+                    var open = Math.Clamp(Value * slits - i, 0, 1);
+                    g.DrawRectangle(Ui.Brush(open > 0 ? Blick.Bone : Color.Parse("#4A4C53")), null, new Rect(i * pitch, 0, 1.5 + (pitch * 0.66 - 1.5) * open, h));
+                }
                 break;
+            }
         }
-    }
-
-    /// <summary>Instrument mit Messingrand und Zeiger.</summary>
-    private void Dial(DrawingContext g, double w, double h)
-    {
-        var r = Math.Min(w, h) / 2 - 2;
-        var c = new Point(w / 2, h / 2);
-        LinearGradientBrush Brass(bool turned) => new()
-        {
-            StartPoint = new RelativePoint(turned ? 1 : 0, turned ? 1 : 0, RelativeUnit.Relative), EndPoint = new RelativePoint(turned ? 0 : 1, turned ? 0 : 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.Parse("#FFF0C8"), 0), new GradientStop(Color.Parse("#C58C3C"), 0.45), new GradientStop(Color.Parse("#6A4314"), 1) }
-        };
-        g.DrawEllipse(Ui.Brush(Colors.Black, 0.35), null, c + new Point(0, r * 0.05), r, r);
-        g.DrawEllipse(Brass(false), null, c, r, r);
-        g.DrawEllipse(Brass(true), null, c, r * 0.92, r * 0.92);
-        g.DrawEllipse(new RadialGradientBrush { GradientStops = { new GradientStop(Color.Parse("#FFF8E8"), 0), new GradientStop(Color.Parse("#F3E3C2"), 0.8), new GradientStop(Color.Parse("#D8BE8E"), 1) } }, null, c, r * 0.86, r * 0.86);
-        const double from = Math.PI * 0.75, sweep = Math.PI * 1.5;
-        Point On(double angle, double radius) => c + new Point(Math.Cos(angle) * radius * r, Math.Sin(angle) * radius * r);
-        for (var i = 0; i <= 30; i++)
-        {
-            var a = from + sweep * i / 30;
-            var strong = i % 5 == 0;
-            g.DrawLine(new Pen(Ui.Brush(i > 25 ? Color.Parse("#C23B22") : Color.Parse("#3A2610")), strong ? r * 0.03 : r * 0.013, null, PenLineCap.Round), On(a, strong ? 0.66 : 0.72), On(a, 0.79));
-        }
-        var needle = from + sweep * Math.Clamp(Value, 0, 1);
-        var side = new Point(Math.Cos(needle + Math.PI / 2), Math.Sin(needle + Math.PI / 2)) * r * 0.035;
-        var shape = new StreamGeometry();
-        using (var s = shape.Open())
-        {
-            s.BeginFigure(On(needle, 0.72), true);
-            s.LineTo(c + side);
-            s.LineTo(On(needle + Math.PI, 0.16));
-            s.LineTo(c - side);
-            s.EndFigure(true);
-        }
-        using (g.PushTransform(Matrix.CreateTranslation(0, r * 0.03))) g.DrawGeometry(Ui.Brush(Colors.Black, 0.22), null, shape);
-        g.DrawGeometry(Ui.Brush(Color.Parse("#D0481E")), null, shape);
-        g.DrawEllipse(Brass(false), null, c, r * 0.10, r * 0.10);
-        // Glas
-        g.DrawEllipse(Decor.Fade(Color.Parse("#50FFFFFF"), Color.Parse("#00FFFFFF")), null, c - new Point(0, r * 0.36), r * 0.62, r * 0.40);
     }
 }
