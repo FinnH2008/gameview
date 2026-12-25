@@ -52,7 +52,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **DualSense**: adaptive Trigger in den Menüs und auf Wunsch je Spiel (Pedale, Abzug, Dauerfeuer, Bogen), Lichtleiste in der Farbe des Skins. Am besten per USB.
 - **Nicht installierte Steam-Spiele** stehen in der Bibliothek unter „Nicht installiert“ und lassen sich von dort installieren.
 - **Erkennt Spiele, die du woanders startest**, etwa direkt in Steam, solange Gameview läuft: mit Optimierung, Spielzeit und Schnellmenü.
-- **Updates** über GitHub-Releases, geprüft per SHA-256 und nur nach Rückfrage. Dafür muss das Repository öffentlich sein.
+- **Updates** über GitHub-Releases, geprüft per SHA-256 und nur nach Rückfrage.
 - **Optimiert beim Spielen** und stellt danach alles zurück, auch nach einem Absturz.
 
 ## Linux und macOS
@@ -138,7 +138,7 @@ Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern ver
 ## Release veröffentlichen
 
 1. Version in `Directory.Build.props` erhöhen und den Text in `docs/release.md` anpassen.
-2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.5.0`, und veröffentlichen. Alternativ `git tag v0.5.0 && git push origin v0.5.0`.
+2. Auf GitHub unter *Releases › Draft a new release* die passende Markierung anlegen, etwa `v0.9.0`, und veröffentlichen. Alternativ `git tag v0.9.0 && git push origin v0.9.0`.
 3. GitHub baut und testet die App und hängt die Programme für Windows, Linux und Mac an. Das dauert etwa zehn Minuten. Passen Markierung und Version nicht zusammen oder schlägt ein Test fehl, wird nichts angehängt.
 
 Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build › Run workflow* mit dem Haken bei „Danach als Release veröffentlichen“.
