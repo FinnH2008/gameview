@@ -24,7 +24,7 @@ public sealed partial class UiTests
     private static Task Run(Func<MainView, Window, Task> test, string skin = "xbox", int w = 1920, int h = 1080) => Session.Dispatch(async () =>
     {
         var model = new AppModel(true);
-        model.Store.Update(c => c.Skin = skin);
+        model.Store.Update(c => (c.Skin, c.LessMotion) = (skin, false)); // nicht von den Einstellungen des Rechners abhängig
         var view = new MainView(model);
         var window = new Window { Width = w, Height = h, Content = view };
         window.Show();

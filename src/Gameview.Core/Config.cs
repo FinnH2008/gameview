@@ -130,6 +130,8 @@ public sealed class Config
     public bool Discord { get; set; }
     /// <summary>Eigene Nummer der App bei Discord.</summary>
     public string? DiscordApp { get; set; }
+    /// <summary>Eigene Nummer der App bei Microsoft, für Xbox-Erfolge.</summary>
+    public string? XboxApp { get; set; }
     /// <summary>Titelmusik: 0 = aus bis 3 = laut.</summary>
     public int Music { get; set; } = 2;
     /// <summary>Eigene Musik je Spiel: Dateipfad oder "-" für keine.</summary>

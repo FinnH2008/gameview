@@ -168,7 +168,7 @@ public sealed partial class MainView
         });
         try
         {
-            await Model.Prepare(windows, progress);
+            if (windows) await Model.Prepare(true, progress); else await Model.PrepareEpic(progress);
             return true;
         }
         catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException or OperationCanceledException)
@@ -224,11 +224,12 @@ public sealed partial class MainView
         {
             var text = TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
             if (Legendary.CleanCode(text ?? "") is null) { Toast("In der Zwischenablage ist kein Code von Epic"); return; }
-            if (!await Prepare(false)) return;
+            if (Model.Epic is not { } epic || !await Prepare(false)) return;
             Toast("Anmeldung läuft …");
-            var ok = await Model.Unix!.Epic.SignIn(text!);
-            Toast(ok ? $"Angemeldet als {Model.Unix.Epic.Account}" : "Epic hat den Code nicht angenommen. Er gilt nur kurz, hol einen neuen.");
-            if (ok) await Model.Scan();
+            var ok = await epic.SignIn(text!);
+            Toast(ok ? $"Angemeldet als {epic.Account}" : "Epic hat den Code nicht angenommen. Er gilt nur kurz, hol einen neuen.");
+            if (ok && Model.Unix is not null) await Model.Scan();
+            Rebuild();
         }),
         ("Abbrechen", () => { }));
 

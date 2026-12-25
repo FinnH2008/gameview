@@ -13,6 +13,59 @@ namespace Gameview;
 // Steam-Freunde und Auswahl der Titelmusik.
 public sealed partial class MainView
 {
+    // ---------- Erfolge von Epic und Xbox ----------
+
+    internal string EpicState => Model.Epic is { SignedIn: true } epic ? epic.Account ?? "An" : "Anmelden";
+    internal string XboxState => Model.Xbox is { SignedIn: true } xbox ? xbox.Name ?? "An" : Model.XboxApp is null && !Model.Demo ? "Einrichten" : "Anmelden";
+
+    internal void EpicAccount()
+    {
+        if (Model.Epic is not { } epic) { Toast("In der Demo passiert hier nichts"); return; }
+        if (!epic.SignedIn) { EpicSignIn(); return; }
+        Ask($"Epic-Konto: {epic.Account}", "Erfolge deiner Epic-Spiele stehen auf der Spielseite.", ("Abmelden", async () => { await Model.LeaveEpic(); Toast("Abgemeldet"); Rebuild(); }), ("Schließen", () => { }));
+    }
+
+    internal void XboxAccount()
+    {
+        if (Model.Xbox is not { } xbox) { Toast("In der Demo passiert hier nichts"); return; }
+        if (xbox.SignedIn) Ask($"Xbox-Konto: {xbox.Name}", "Erfolge deiner Xbox-Spiele stehen auf der Spielseite.", ("Abmelden", () => { Model.LeaveXbox(); Toast("Abgemeldet"); Rebuild(); }), ("Schließen", () => { }));
+        else if (Model.XboxApp is { } app) XboxSignIn(xbox, app);
+        else Ask("Xbox-Erfolge", "Microsoft verrät sie nur angemeldeten Apps. Dafür braucht Gameview einmal eine kostenlose Nummer von Microsoft: portal.azure.com, „App-Registrierungen“, „Persönliche Microsoft-Konten“, dann „Öffentliche Clientflows zulassen“. Hier trägst du die „Anwendungs-ID“ ein.",
+            ("Nummer eintragen", () => ShowKeyboard("Anwendungs-ID von Microsoft", "", text =>
+            {
+                if (Core.Online.XboxLive.IsApp(text.Trim())) { Model.Store.Update(c => c.XboxApp = text.Trim()); Rebuild(); XboxSignIn(xbox, text.Trim()); }
+                else if (text.Length > 0) Toast("Das ist keine Anwendungs-ID. Sie sieht so aus: 1234abcd-12ab-34cd-56ef-1234567890ab");
+            })),
+            ("Seite von Microsoft öffnen", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"); }), ("Abbrechen", () => { }));
+    }
+
+    /// <summary>Anmelden wie auf dem Fernseher: Code hier ablesen, auf dem Handy eintippen.</summary>
+    private async void XboxSignIn(Core.Online.XboxLive xbox, string app)
+    {
+        if (await xbox.Begin(app) is not { } code) { Toast("Microsoft antwortet gerade nicht oder kennt die Nummer nicht"); return; }
+        using var stop = new CancellationTokenSource();
+        Overlay? me = null;
+        me = ShowCode("Bei Xbox anmelden", code.Page, code.Code, () => { stop.Cancel(); Remove(me!); });
+        try
+        {
+            var ok = await xbox.Finish(app, code, stop.Token);
+            Remove(me);
+            Toast(ok ? $"Angemeldet als {xbox.Name ?? "Spieler"}" : "Das hat nicht geklappt. Braucht dein Konto vielleicht noch ein Xbox-Profil?");
+            Rebuild();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private Overlay ShowCode(string title, string page, string code, Action close)
+    {
+        var big = Ui.Text(code, 72, Skin.Text, FontWeight.Bold);
+        big.LetterSpacing = 8;
+        big.HorizontalAlignment = HorizontalAlignment.Center;
+        big.Margin = new Thickness(0, 18, 0, 26);
+        return Push(Style.Dialog(Skin, title, $"Öffne auf dem Handy oder PC die Seite {page.Replace("https://", "").Replace("www.", "")} und gib diesen Code ein. Danach geht es hier von selbst weiter.", 760,
+            [big, Option("Abbrechen", "close", close)]), close);
+    }
+
     // ---------- Discord ----------
 
     internal void ToggleDiscord()

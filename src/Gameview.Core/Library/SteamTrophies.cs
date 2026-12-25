@@ -20,8 +20,13 @@ public sealed record UnlockedTrophy(uint App, string Game, Trophy Trophy, DateTi
 /// Steam-Erfolge aus den Dateien, die Steam selbst auf diesem PC ablegt. Braucht weder Schlüssel noch öffentliches Profil.
 /// Wie selten ein Erfolg ist, verrät Steam öffentlich.
 /// </summary>
-public sealed class SteamTrophies(string? root, Func<ulong?> account, Fetch? fetch = null)
+public sealed class SteamTrophies(string? root, Func<ulong?> account, Fetch? fetch = null) : ITrophySource
 {
+    public bool Remote => false;
+    public bool Covers(Game g) => AppOf(g) is not null;
+    public IReadOnlyList<Trophy> Known(Game g) => AppOf(g) is { } app ? Of(app) : [];
+    async Task<IReadOnlyList<Trophy>> ITrophySource.Fetch(Game g) => AppOf(g) is { } app ? await WithRarity(app, await Task.Run(() => Of(app))) : [];
+
     private const ulong IdBase = 76561197960265728;
     private readonly Fetch _fetch = fetch ?? Web.Get;
     private readonly Dictionary<uint, Dictionary<string, double>> _percent = [];

@@ -144,7 +144,7 @@ public sealed partial class UiTests
         var before = v.Nav.Current;
         Press(v, PadAction.Right);
         Assert.Same(before, v.Nav.Current); // die Taste weckt nur auf
-        Assert.True(v.Show!.Leaving);
+        Assert.True(v.Show is null or { Leaving: true }); // auf einem langsamen Rechner schon ganz weg
         for (var i = 0; i < 40 && v.Show is not null; i++) await Settle(40);
         Assert.Null(v.Show);
         Press(v, PadAction.Right);

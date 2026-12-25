@@ -26,6 +26,12 @@ public sealed partial class AppModel
     /// <summary>Proton, Wine und Epic unter Linux und macOS. Null unter Windows und in der Demo.</summary>
     public UnixGames? Unix { get; }
     private readonly SteamTrophies _trophies;
+    private readonly TrophyCache _kept;
+    private readonly IReadOnlyList<ITrophySource> _sources;
+    private readonly ToolStore? _tools;
+    /// <summary>Unter Linux und macOS auch für die Spiele, unter Windows nur für die Trophäen.</summary>
+    public Legendary? Epic { get; }
+    public XboxLive? Xbox { get; internal set; }
     public GameWatcher Watcher { get; }
     public Updater? Updater { get; }
     /// <summary>Gehört dir bei Steam, ist aber nicht installiert.</summary>
@@ -50,6 +56,15 @@ public sealed partial class AppModel
         _steamRoot = demo ? null : SteamScanner.FindRoot(_registry);
         _steam = new SteamFriends(_steamRoot);
         _trophies = new SteamTrophies(_steamRoot, _steam.OwnId);
+        _kept = new TrophyCache(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "erfolge"));
+        if (Unix is not null) Epic = Unix.Epic;
+        else if (!demo && OperatingSystem.IsWindows())
+        {
+            _tools = new ToolStore(Path.Combine(UnixGames.DefaultData, "tools"));
+            Epic = new Legendary(_tools, new WindowsRunner(_tools, ""), Legendary.DefaultConfig, "");
+            Xbox = new XboxLive(Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "xbox.bin"));
+        }
+        _sources = [_trophies, new GogTrophies(demo ? null : GogTrophies.DefaultRoot), .. Epic is null ? Array.Empty<ITrophySource>() : [new EpicTrophies(Epic, _kept)], .. Xbox is null ? Array.Empty<ITrophySource>() : [new XboxTrophies(Xbox, _kept)]];
         _library = new SteamLibrary(_steamRoot, Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "steambibliothek.json"));
         Watcher = new GameWatcher(System, Store);
         Session.Changed += TellDiscord;
@@ -266,12 +281,29 @@ public sealed partial class AppModel
 
     // ---- Trophäen ----
 
-    /// <summary>Erfolge eines Steam-Spiels, sofort und ohne Netz.</summary>
-    public Task<IReadOnlyList<Trophy>> Trophies(Game g) =>
-        Demo ? Task.FromResult(DemoData.Trophies(g)) : SteamTrophies.AppOf(g) is { } app ? Task.Run(() => _trophies.Of(app)) : Task.FromResult<IReadOnlyList<Trophy>>([]);
+    private ITrophySource? SourceOf(Game g) => Demo ? null : _sources.FirstOrDefault(s => s.Covers(g));
+    /// <summary>Epic und Xbox verraten Trophäen nur übers Netz.</summary>
+    public bool TrophiesFromAfar(Game g) => SourceOf(g) is { Remote: true };
 
-    public Task<IReadOnlyList<Trophy>> WithRarity(Game g, IReadOnlyList<Trophy> list) =>
-        !Demo && Config.OnlineInfo && SteamTrophies.AppOf(g) is { } app ? _trophies.WithRarity(app, list) : Task.FromResult(list);
+    /// <summary>Trophäen eines Spiels, sofort und ohne Netz.</summary>
+    public Task<IReadOnlyList<Trophy>> Trophies(Game g) =>
+        Demo ? Task.FromResult(DemoData.Trophies(g)) : SourceOf(g) is { } source ? Task.Run(() => source.Known(g)) : Task.FromResult<IReadOnlyList<Trophy>>([]);
+
+    /// <summary>Der neueste Stand mit Seltenheit. Ohne Antwort bleibt es bei der alten Liste.</summary>
+    public async Task<IReadOnlyList<Trophy>> FreshTrophies(Game g, IReadOnlyList<Trophy> list) =>
+        SourceOf(g) is { } source && (source.Remote || Config.OnlineInfo) && await source.Fetch(g) is { Count: > 0 } fresh ? fresh : list;
+
+    /// <summary>Lädt das Hilfsprogramm für Epic. Unter Linux und macOS ist es dasselbe wie für die Spiele.</summary>
+    public async Task PrepareEpic(IProgress<(string, int)> progress)
+    {
+        if (Unix is not null) await Prepare(false, progress);
+        else if (_tools is not null) await _tools.Ensure(ToolCatalog.LegendaryWindows, new Progress<int>(p => progress.Report(("Hilfsprogramm für Epic", p))));
+    }
+
+    public async Task LeaveEpic() { if (Epic is not null) await Epic.SignOut(); _kept.Clear("epic:"); }
+    public void LeaveXbox() { Xbox?.SignOut(); _kept.Clear("xbox:"); }
+
+    public string? XboxApp => XboxLive.IsApp(Config.XboxApp) ? Config.XboxApp : XboxLive.IsApp(XboxLive.OwnApp) ? XboxLive.OwnApp : null;
 
     // ---- Jahresrückblick ----
 
@@ -280,7 +312,10 @@ public sealed partial class AppModel
         if (Demo) return DemoData.Year(year, Games);
         // Die Trophäen gehören zum Steam-Konto, also zum ersten Profil
         var trophies = Config.OwnTimesOnly ? [] : await Task.Run(() => _trophies.InYear(year, Config.OnlineInfo));
-        return YearReview.Build(year, Config, [.. Games, .. NotInstalled], trophies);
+        // Von den anderen Launchern zählt, was schon einmal geladen wurde
+        var others = Config.OwnTimesOnly ? [] : await Task.Run(() => Games.Where(g => SourceOf(g) is { } s and not SteamTrophies).SelectMany(g => SourceOf(g)!.Known(g)
+            .Where(t => t.Unlocked is { } at && at.ToLocalTime().Year == year).Select(t => new UnlockedTrophy(0, g.Title, t, t.Unlocked!.Value.ToLocalTime()))).ToList());
+        return YearReview.Build(year, Config, [.. Games, .. NotInstalled], [.. trophies, .. others]);
     }
 
     // ---- Profile ----
@@ -369,7 +404,8 @@ internal sealed class DemoSystem : ISystem
     private bool Running => _clock.IsRunning && _clock.Elapsed.TotalSeconds > Delay && _clock.Elapsed.TotalSeconds < 90;
     public IReadOnlyList<ProcessInfo> Processes() => [new(1, "chrome", DateTime.UnixEpoch), new(2, "OneDrive", DateTime.UnixEpoch), new(3, "Discord", DateTime.UnixEpoch)];
     public IReadOnlyList<int> Pids() => Running ? [99] : [];
-    public string? PathOf(int pid) => pid == 99 ? @"C:\Demo\spiel.exe" : null;
+    private string _folder = @"C:\Demo";
+    public string? PathOf(int pid) => pid == 99 ? _folder + @"\spiel.exe" : null;
     public ProcessPriorityClass? GetPriority(int pid) => ProcessPriorityClass.Normal;
     public bool SetPriority(int pid, ProcessPriorityClass priority) => true;
     public Guid? GetPowerPlan() => _plan;
@@ -380,7 +416,7 @@ internal sealed class DemoSystem : ISystem
     public bool SetPowerMode(Guid mode) => false;
     public bool Throttle(int pid, bool on) => true;
     public void StayAwake() { }
-    public void Launch(Game game) => _clock.Restart();
+    public void Launch(Game game) { _folder = game.Folders[0]; _clock.Restart(); }
     /// <summary>So viele Sekunden braucht das Beispielspiel zum Starten. Tests halten es damit an, statt gegen die Uhr zu laufen.</summary>
     internal static double Delay { get; set; } = 2;
     /// <summary>Für Tests: ab wann das Spiel ein Fenster zeigt. null heißt wie unter Linux nicht feststellbar.</summary>

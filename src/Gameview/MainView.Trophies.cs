@@ -48,8 +48,8 @@ public sealed partial class MainView
         page.Background = Ui.Brush(Skin.BgBottom);
         Fill();
         var me = Push(page);
-        // Die Seltenheit kommt aus dem Netz nach
-        var rated = await Model.WithRarity(g, list);
+        // Der neueste Stand und die Seltenheit kommen aus dem Netz nach
+        var rated = await Model.FreshTrophies(g, list);
         if (ReferenceEquals(rated, list) || _overlays.Count == 0 || _overlays[^1] != me) return;
         list = rated;
         var key = Nav.Current?.Key;

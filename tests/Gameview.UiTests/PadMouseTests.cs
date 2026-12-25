@@ -307,3 +307,53 @@ public sealed partial class UiTests
         v.Model.Session.StopWatching();
     }, skin);
 }
+
+public sealed partial class UiTests
+{
+    /// <summary>Spielt Microsoft und Xbox nach: Der Code gilt nach der ersten Nachfrage als eingetippt.</summary>
+    private sealed class XboxNet : HttpMessageHandler
+    {
+        public bool Typed { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken cancel)
+        {
+            await Task.Yield();
+            var url = r.RequestUri!.ToString();
+            var (code, text) = url switch
+            {
+                _ when url.EndsWith("/devicecode") => (200, "{\"user_code\":\"H7KQ2MXT\",\"device_code\":\"D\",\"verification_uri\":\"https://www.microsoft.com/link\",\"interval\":1}"),
+                _ when url.EndsWith("/token") => Typed ? (200, "{\"access_token\":\"a\",\"refresh_token\":\"r\"}") : (400, "{\"error\":\"authorization_pending\"}"),
+                _ when url.Contains("user.auth") => (200, "{\"Token\":\"u\"}"),
+                _ => (200, "{\"Token\":\"x\",\"DisplayClaims\":{\"xui\":[{\"gtg\":\"Spielerin\",\"xid\":\"9\",\"uhs\":\"h\"}]}}")
+            };
+            return new HttpResponseMessage((System.Net.HttpStatusCode)code) { Content = new StringContent(text) };
+        }
+    }
+
+    [Theory, MemberData(nameof(Skins))]
+    public Task Bei_Xbox_anmelden_mit_Code(string skin) => Run(async (v, w) =>
+    {
+        async Task Until(Func<bool> ok) { for (var i = 0; i < 200 && !ok(); i++) await Settle(50); Assert.True(ok()); }
+        bool Shown(string text) => v.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text);
+        var net = new XboxNet();
+        v.Model.Xbox = new Core.Online.XboxLive(null, net);
+        Assert.Equal("Anmelden", v.XboxState); // in der Demo ohne Umweg über die eigene Nummer
+        v.Model.Store.Update(c => c.XboxApp = "1234abcd-12ab-34cd-56ef-1234567890ab");
+
+        // Abbrechen räumt auf
+        v.XboxAccount();
+        await Until(() => Shown("H7KQ2MXT"));
+        Press(v, PadAction.Back);
+        Assert.False(v.HasOverlay);
+
+        v.XboxAccount();
+        await Until(() => Shown("H7KQ2MXT"));
+        net.Typed = true;
+        await Until(() => !v.HasOverlay);
+        Assert.Equal("Spielerin", v.XboxState);
+        Choose2(v, "Abmelden");
+        Assert.Equal("Anmelden", v.XboxState);
+
+        void Choose2(MainView view, string key) { view.XboxAccount(); Choose(view, key); }
+    }, skin);
+}

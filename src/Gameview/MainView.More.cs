@@ -29,7 +29,10 @@ public sealed partial class MainView
     {
         if (_before?.Id == g.Id) return;
         _before = (g.Id, []);
-        var had = (await Model.Trophies(g)).Where(t => t.Unlocked is not null).Select(t => t.Id).ToHashSet();
+        // Übers Netz zählt nur ein frischer Stand, sonst wäre nach dem Spiel alles „neu“
+        var list = Model.TrophiesFromAfar(g) ? await Model.FreshTrophies(g, []) : await Model.Trophies(g);
+        if (list.Count == 0 && Model.TrophiesFromAfar(g)) { if (_before?.Id == g.Id) _before = null; return; }
+        var had = list.Where(t => t.Unlocked is not null).Select(t => t.Id).ToHashSet();
         if (_before?.Id == g.Id) _before = (g.Id, had);
     }
 
@@ -40,7 +43,7 @@ public sealed partial class MainView
         _before = null;
         if (Model.Demo) return;
         await Task.Delay(4000); // Steam schreibt die Datei kurz nach dem Ende
-        var list = await Model.Trophies(g);
+        var list = Model.TrophiesFromAfar(g) ? await Model.FreshTrophies(g, []) : await Model.Trophies(g);
         if (Fresh(before.Unlocked, list) is { Length: > 0 } text) Toast(text);
     }
 

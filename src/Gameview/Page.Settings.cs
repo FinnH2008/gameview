@@ -207,6 +207,8 @@ public sealed class SettingsPage(MainView view) : Page(view)
             Row("Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
                 Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
             Row("Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),
+            Row("Erfolge von Epic", "Epic zeigt sie nur nach einer eigenen Anmeldung. Bei Steam und GOG geht es von selbst.", () => View.EpicState, View.EpicAccount),
+            .. Model.Unix is null ? new[] { Row("Erfolge von Xbox", "Für Spiele aus dem Microsoft Store und dem Game Pass. Du meldest dich mit einem Code bei Microsoft an.", () => View.XboxState, View.XboxAccount) } : [],
             Row("Spielstatus in Discord", "Deine Freunde sehen dort, was du spielst. Ausgeblendete Spiele bleiben geheim.",
                 () => !Model.Config.Discord ? false : Model.DiscordApp is null ? "Einrichten" : Model.Discord.Refused ? "Nummer abgelehnt" : true, View.ToggleDiscord)
             ],

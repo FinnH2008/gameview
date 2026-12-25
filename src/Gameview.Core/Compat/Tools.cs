@@ -23,6 +23,8 @@ public static class ToolCatalog
     public static readonly Tool LegendaryMacArm = Legendary("legendary_macOS_arm64", "d87978321dba9cb731fab40c72f0a30bed55baca8b5341ab21024c5733cd837e", 15275984);
     public static readonly Tool LegendaryMacIntel = Legendary("legendary_macOS_x64", "3dfab50277284b5bb0104f8710e4ff1d9ff00c992e44f5843fd0c977c5cc99c4", 15566864);
 
+    public static readonly Tool LegendaryWindows = Legendary("legendary_windows_x64.exe", "6be77857dc0a6dd33ea7442ce8b5291944ec6da53757f81ca95b57ce794baf5b", 17654404) with { File = "legendary.exe" };
+
     /// <summary>Apples Game Porting Toolkit (DirectX 11 und 12), nur Apple-Chips. Es gilt Apples Lizenz.</summary>
     public static readonly Tool Gptk = new("Game Porting Toolkit", "3.0-3", Hub + "Gcenx/game-porting-toolkit/releases/download/Game-Porting-Toolkit-3.0-3/game-porting-toolkit-3.0-3.tar.xz",
         "d377683937340f914823dbb2e1252b329cbf834ff58907d0293db8cebf0e392e", "Game Porting Toolkit.app/Contents/Resources/wine/bin/wine64", 239200808);
@@ -31,7 +33,8 @@ public static class ToolCatalog
         "a0ed1eb91bdb90e255c62c4ad60521ac4b7b88bbb8759775c61d8921ef5eed63", "Wine Staging.app/Contents/Resources/wine/bin/wine", 228346412);
 
     public static Tool? LegendaryHere => OperatingSystem.IsLinux() ? RuntimeInformation.OSArchitecture == Architecture.X64 ? LegendaryLinux : null
-        : OperatingSystem.IsMacOS() ? RuntimeInformation.OSArchitecture == Architecture.Arm64 ? LegendaryMacArm : LegendaryMacIntel : null;
+        : OperatingSystem.IsMacOS() ? RuntimeInformation.OSArchitecture == Architecture.Arm64 ? LegendaryMacArm : LegendaryMacIntel
+        : OperatingSystem.IsWindows() ? LegendaryWindows : null;
 
     /// <summary>Womit Windows-Programme hier laufen.</summary>
     public static Tool? RunnerHere => OperatingSystem.IsLinux() ? Umu

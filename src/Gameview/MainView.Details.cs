@@ -62,15 +62,24 @@ public sealed partial class MainView
         }
 
         var loading = Model.Trophies(g);
-        Fill(loading.IsCompletedSuccessfully ? loading.Result : []);
+        var instant = loading.IsCompletedSuccessfully;
+        Fill(instant ? loading.Result : []);
         me = Push(page);
         Music?.Want(g);
         if (focus is not null) Nav.FocusKey(focus);
-        if (loading.IsCompletedSuccessfully || await loading is not { Count: > 0 } late || _overlays.Count == 0 || _overlays[^1] != me) return;
-        var key = Nav.Current?.Key;
-        Fill(late);
-        UpdateLayout();
-        Nav.FocusKey(key);
+        void Late(IReadOnlyList<Trophy> list)
+        {
+            if (list.Count == 0 || _overlays.Count == 0 || _overlays[^1] != me) return;
+            var key = Nav.Current?.Key;
+            Fill(list);
+            UpdateLayout();
+            Nav.FocusKey(key);
+        }
+        var known = await loading;
+        if (!instant) Late(known);
+        if (!Model.TrophiesFromAfar(g)) return;
+        var fresh = await Model.FreshTrophies(g, known);
+        if (!fresh.SequenceEqual(known)) Late(fresh);
     }
 
     private static NavItem Thing(Deed d, double w, double h, double radius, double border = 4) => new()
