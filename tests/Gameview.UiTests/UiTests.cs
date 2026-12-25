@@ -807,6 +807,32 @@ public sealed partial class UiTests
         Assert.Equal("ps5", v.Skin.Id); // die Demo allein ändert nichts
     }, "ps5", w: Shots is null ? 640 : 1280, h: Shots is null ? 360 : 720);
 
+    /// <summary>Kacheln malen sich erst, wenn sie gleich zu sehen sind. Sonst steht eine große Bibliothek beim Öffnen still.</summary>
+    [Theory, MemberData(nameof(Skins))]
+    public Task Grosse_Bibliothek_malt_nur_was_man_sieht(string skin) => Run(async (v, w) =>
+    {
+        var games = v.Model.Games.Concat(Enumerable.Range(0, 300).Select(i => new Game
+        {
+            Id = "viel:" + i, Store = "Steam", Title = $"Spiel Nummer {i}", Launch = LaunchKind.Uri, LaunchTarget = "", Folders = [@"C:\Demo"]
+        })).ToList();
+        typeof(AppModel).GetProperty(nameof(AppModel.Games))!.GetSetMethod(true)!.Invoke(v.Model, [games]);
+        v.Open(1);
+        await Settle(200);
+        GameTile[] Tiles() => v.GetVisualDescendants().OfType<GameTile>().ToArray();
+        bool Seen(GameTile t) => t.TranslatePoint(default, w) is { } p && p.Y > -t.Height && p.Y < 1080;
+        void Check() => Assert.All(Tiles().Where(Seen), t => Assert.NotEmpty(t.Art!.Children));
+        Assert.Equal(316, Tiles().Length);
+        Check();
+        Assert.True(Tiles().Count(t => t.Art!.Children.Count > 0) < 90);
+        // Ganz nach unten springen und Zeile für Zeile zurück
+        v.Nav.FocusKey(Tiles()[^1].Key);
+        for (var i = 0; i < 12; i++) await Settle(50);
+        Check();
+        Assert.True(Seen(Tiles()[^1]));
+        for (var i = 0; i < 12; i++) { Press(v, PadAction.Up); await Settle(30); Check(); }
+        await Shot(w, skin + "-bibliothek-gross");
+    }, skin);
+
     [Fact]
     public Task Lichtrennen_beginnt_auf_Wunsch_neu_und_geht_nach_einem_Crash_weiter() => Run(async (v, w) =>
     {

@@ -46,7 +46,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _pitch = h + gap;
         _title = Ui.Text(" ", 26, Skin.Text, FontWeight.SemiBold, 900);
         _info = Ui.Text(" ", 24, Skin.Muted);
-        _tiles = games.Select(g => new GameTile(Skin, g, w, h, true)
+        _tiles = games.Select(g => new GameTile(Skin, g, w, h, true, later: true)
         {
             Key = g.Id, Confirm = () => View.Launch(g), LeftKey = Skin.Id == "xbox" ? "f:" + _filter : null,
             OnFocus = () => { (_title.Text, _info.Text) = (g.Title, $"{g.Store}   ·   {(g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))}"); View.Music?.Want(g); }

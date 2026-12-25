@@ -4,6 +4,7 @@
 - **Lichtrennen** statt Nachtfahrt: Startampel, Kurven, Turboringe, mit 300 durch die Lichtmauer und dann voll in die Bremse. Bogen und Dauerfeuer leuchten wieder aus Lichtpunkten
 - **Spielstart wie auf der Konsole:** Gameview bleibt vorne, bis das Spiel wirklich zu sehen ist. Launcher und Desktop blitzen nicht mehr auf
 - **Flüssiger:** nutzt die starke Grafikkarte und mehr von ihrem Speicher, die Welten werden vor dem ersten Bild vorbereitet
+- **Große Bibliotheken ohne Hänger:** Öffnen und Filtern auch mit 300 Spielen ohne spürbare Pause
 
 ### Highlights
 - **Neu: Jeder Skin durch und durch eigen**, von Trophäen und Tastatur bis Spielstart, Jahresrückblick und Ruhemodus
@@ -33,5 +34,6 @@
 - FPS werden bis zur Bildwiederholrate des Monitors gemessen. Die Anzeige im Spiel braucht ein randloses Fenster statt exklusivem Vollbild.
 - Eine Temperatur der CPU gibt es nicht, dafür wäre ein Treiber mit Administratorrechten nötig.
 - Emulatoren und Spieldateien bringt Gameview nicht mit.
+- Der neue Spielstart wurde mit einem Testprogramm geprüft, noch nicht mit jedem Launcher. Hängt es, holt „Steam zeigen“ (oder der jeweilige Launcher) das Fenster nach vorne.
 - Aufnahmen und Share-Taste wurden noch nicht mit echter Spiele-Hardware getestet.
 - Adaptive Trigger wurden bisher nur mit einem virtuellen Controller getestet.

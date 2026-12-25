@@ -23,10 +23,12 @@ public class NavItem : Border
     public Shelf? Shelf { get; set; }
     public bool Focused { get; private set; }
 
+    private static readonly Cursor Hand = new(StandardCursorType.Hand);
+
     public NavItem()
     {
         Background = Avalonia.Media.Brushes.Transparent; // sonst reagiert die Fläche nicht auf Klicks
-        Cursor = new Cursor(StandardCursorType.Hand);
+        Cursor = Hand;
     }
 
     internal void SetFocused(bool on)
