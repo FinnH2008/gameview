@@ -754,6 +754,7 @@ public sealed class IntroWorld : IDisposable
             // Kurz vor dem Knall bebt das Bild, danach klingt der Stoß nach
             var shake = _charge * _charge * _charge * 7 + 26 * MathF.Exp(-(t - _shockAt) * 3.2f);
             var flash = Math.Min(1, MathF.Exp(-(t - _flashAt) * 2.6f));
+            if (Ui.Calm) (shake, flash) = (0, flash * 0.2f);
             _film = context is not null && Ready(context);
             if (context is null || _warm > 0 || _progress >= 1) _warm = Math.Min(9, _warm + 1);
 

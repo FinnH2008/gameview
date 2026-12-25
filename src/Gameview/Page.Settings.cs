@@ -153,9 +153,12 @@ public sealed class SettingsPage(MainView view) : Page(view)
             [
             .. Skin.All.Select(Card),
             Row("Skins erleben", "Jeder Skin als eigene Welt zum Anfassen. Geht auch jederzeit über die Menü-Taste.", () => "", View.ChooseSkin),
+            Row("Größere Schrift", "Vergrößert vor allem die kleinen Texte. Gut vom Sofa aus.", () => Model.Config.LargeText, Change(c => c.LargeText ^= true, View.Restyle)),
+            Row("Weniger Bewegung", "Ruhiger Hintergrund, keine Blitze, keine Startanimation und kein Ruhemodus.", () => Ui.Calm, Change(c => c.LessMotion = !Ui.Calm, View.Restyle)),
             Row("Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
             Row("Ruhemodus", "Nach einer Weile ohne Eingabe schweben deine Spiele durch die Lichtpunkt-Welt.", () => Model.Config.IdleMinutes == 0 ? "Aus" : $"Nach {Model.Config.IdleMinutes} Min.",
                 Change(c => c.IdleMinutes = c.IdleMinutes switch { 0 => 2, 2 => 5, 5 => 10, 10 => 20, _ => 0 })),
+            Row("Bildschirm", "Auf welchem Monitor oder Fernseher Gameview läuft.", () => View.ScreenSummary, View.ChooseScreen),
             Row("Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen))
             ],
             1 => // Profile
@@ -171,6 +174,8 @@ public sealed class SettingsPage(MainView view) : Page(view)
             Row("Adaptive Trigger im Menü", "Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein.", () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
             Row("Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne." + (Model.Unix is null ? " Mit der Tastatur geht das über Strg+Alt+G." : ""), () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
             .. Model.Unix is null ? new[] { Row("Share-Taste für Screenshots und Clips", "Kurz drücken: Screenshot. Lange drücken: Clip starten und beenden. Auf der DualSense ist es die Stummtaste. Tastatur: Strg+Alt+S und Strg+Alt+R.", () => Model.Config.ShareButton, Change(c => c.ShareButton ^= true)) } : [],
+            .. Model.Unix is null ? new[] { Row("Controller als Maus", $"Außerhalb von Gameview, etwa zum Anmelden bei Steam: Linker Stick bewegt, {Ui.GlyphText(PadAction.Confirm, Pads)} klickt, {Ui.GlyphText(PadAction.Menu, Pads)} öffnet eine Tastatur. Bewegt Steam den Zeiger schon selbst, schalte es hier aus.",
+                () => Model.Config.PadMouse, Change(c => c.PadMouse ^= true)) } : [],
             Row("Controller-Demo", "Bewegung, Vibration und Trigger ausprobieren.", () => "", () => View.PlayIntro(start: Chapter.Device))
             ],
             3 => // Ton
@@ -192,6 +197,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             5 => // Spiele
             [
             Row("Neu suchen", Model.ScanErrors.Count > 0 ? "Letzte Suche mit Fehlern: " + string.Join("; ", Model.ScanErrors) : $"{Model.Games.Count} Spiele gefunden", () => "", View.Rescan),
+            Row("Speicherplatz", "Wie viel jedes Spiel belegt. Von dort aus löschst du es auch.", () => View.FreeText, View.ShowStorage),
             Row("Alte Konsolen", "Findet installierte Emulatoren wie RetroArch, Dolphin oder PCSX2 und deine Spiele dazu.", () => Model.Config.Retro, Change(c => c.Retro ^= true, View.Rescan)),
             Row("Ordner mit alten Spielen", Model.Config.RomFolders.Count == 0 ? "Ordner namens „ROMs“ findet Gameview selbst. Andere fügst du hier mit Maus oder Tastatur hinzu." : string.Join(", ", Model.Config.RomFolders), () => "", View.EditRomFolders),
             Row("Spiel hinzufügen", "Für Spiele ohne Launcher. Zum Auswählen der .exe brauchst du Maus oder Tastatur.", () => "", View.AddGame)
@@ -200,7 +206,9 @@ public sealed class SettingsPage(MainView view) : Page(view)
             [
             Row("Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
                 Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
-            Row("Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true))
+            Row("Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),
+            Row("Spielstatus in Discord", "Deine Freunde sehen dort, was du spielst. Ausgeblendete Spiele bleiben geheim.",
+                () => !Model.Config.Discord ? false : Model.DiscordApp is null ? "Einrichten" : Model.Discord.Refused ? "Nummer abgelehnt" : true, View.ToggleDiscord)
             ],
             _ => // System
             [
@@ -272,6 +280,9 @@ public sealed class SettingsPage(MainView view) : Page(view)
         item.Look(false);
         return item;
     }
+
+    /// <summary>Tasten des benutzten Controllers, ohne Controller die des Skins.</summary>
+    private GlyphSet Pads => View.Controller ?? Skin.Glyphs;
 
     internal static string HudText(HudMode mode) => mode switch { HudMode.Fps => "Nur FPS", HudMode.Full => "FPS, Temperatur, Auslastung", _ => "Aus" };
 

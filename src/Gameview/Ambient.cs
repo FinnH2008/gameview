@@ -18,7 +18,9 @@ public abstract class Animated : Control
     private int _run;
     /// <summary>Kürzester Abstand zwischen zwei Bildern in Millisekunden.</summary>
     protected virtual int Interval => 0;
-    protected double Time => Steady ? _steady : (Now - _start) / 1000.0;
+    protected double Time => Steady ? _steady : Ui.Calm ? Rest : (Now - _start) / 1000.0;
+    /// <summary>Dieser Augenblick steht als Bild, wenn sich nichts bewegen soll.</summary>
+    protected virtual double Rest => 7;
     /// <summary>Hakt der Rechner, wartet die Bewegung, statt Teile auszulassen. Für Auftritte, die man ganz sehen soll.</summary>
     public bool Steady { get; init; }
     private double _steady;
@@ -68,7 +70,7 @@ public sealed class Ambient : Animated
     private bool? _gpu;
     private RenderTargetBitmap? _still;
 
-    protected override void Frame() { if (_gpu != false) InvalidateVisual(); }
+    protected override void Frame() { if (_gpu != false && !Ui.Calm) InvalidateVisual(); }
 
     private sealed class Probe(Rect bounds, Action<bool> found) : ICustomDrawOperation
     {

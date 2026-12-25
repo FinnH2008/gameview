@@ -191,7 +191,7 @@ public sealed partial class MainView
 
     internal void WatchIdle()
     {
-        if (Model.Config.IdleMinutes is > 0 and var minutes && Quiet && (IsWindowActive || Model.Demo) && DateTime.UtcNow - _touched > TimeSpan.FromMinutes(minutes)) StartDream();
+        if (!Ui.Calm && Model.Config.IdleMinutes is > 0 and var minutes && Quiet && (IsWindowActive || Model.Demo) && DateTime.UtcNow - _touched > TimeSpan.FromMinutes(minutes)) StartDream();
     }
 
     public void StartDream() { if (Quiet) Present(new Dream(this)); }

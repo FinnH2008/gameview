@@ -302,6 +302,7 @@ public static class Style
     /// <summary>Lässt Elemente nacheinander erscheinen.</summary>
     public static void Cascade(Skin skin, IReadOnlyList<Control> items)
     {
+        if (Ui.Calm) return; // alles steht sofort da
         for (var i = 0; i < items.Count && i < 24; i++)
         {
             var (item, wait) = (items[i], TimeSpan.FromMilliseconds(70 + 55 * i));
@@ -327,6 +328,7 @@ public static class Style
             ("gameview", _) => ("translate(0px,46px) scale(1)", 340, new QuarticEaseOut()),
             _ => ("translate(0px,28px) scale(1)", 260, new CubicEaseOut())
         };
+        if (Ui.Calm) from = "translate(0px,0px) scale(1)";
         c.Transitions = null;
         c.Opacity = 0;
         c.RenderTransform = TransformOperations.Parse(from);

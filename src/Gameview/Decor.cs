@@ -41,7 +41,7 @@ public static class Decor
         var scroll = new ScrollViewer
         {
             Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Transitions = [new VectorTransition { Property = ScrollViewer.OffsetProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = new CubicEaseOut() }]
+            Transitions = [new VectorTransition { Property = ScrollViewer.OffsetProperty, Duration = Ui.Span(220), Easing = new CubicEaseOut() }]
         };
         var (shownTop, shownBottom, shownHeight) = (0.0, 0.0, 0.0);
         scroll.PropertyChanged += (_, e) =>
@@ -99,6 +99,7 @@ public static class Decor
     /// <summary>Etwas über eine kurze Zeit laufen lassen, von 0 bis 1 und sanft auslaufend.</summary>
     public static void Tween(Control c, double ms, Action<double> step)
     {
+        if (Ui.Calm) { step(1); return; }
         step(0);
         var started = false;
         c.AttachedToVisualTree += (_, _) =>
@@ -217,7 +218,7 @@ public sealed class Cup : Control
 
     public void Shine()
     {
-        if (!_won) return;
+        if (!_won || Ui.Calm) return;
         _from = Environment.TickCount64;
         if (_shine < 0) { _shine = 0; Step(); }
     }

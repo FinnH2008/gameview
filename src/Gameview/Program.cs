@@ -77,6 +77,9 @@ public sealed partial class MainWindow : Window
     private const int HotkeyId = 0x4756, ShotId = 0x4757, ClipId = 0x4758;
     private readonly Capture.Recorder? _recorder;
     private readonly Watchtower? _tower;
+    private readonly Pilot? _pilot;
+    /// <summary>Gameview wurde zuletzt mit dem Controller bedient. Erst dann übernimmt er außerhalb die Maus.</summary>
+    private bool _sofa, _byHand;
     private readonly MainView _view;
     private readonly Gamepads _pads = new();
     private readonly DispatcherTimer _poll = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };
@@ -93,6 +96,8 @@ public sealed partial class MainWindow : Window
         MinWidth = 800;
         MinHeight = 450;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Gameview/Assets/gameview.ico")));
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        PlaceOnScreen();
         if (!windowed && model.Config.Fullscreen) WindowState = WindowState.FullScreen;
         if (background) { WindowState = WindowState.Minimized; ShowActivated = false; }
         Content = _view = new MainView(model);
@@ -111,9 +116,14 @@ public sealed partial class MainWindow : Window
             _tower = new Watchtower(model, _recorder, () => IsActive || Topmost);
             _view.Vitals = () => _tower.Now;
             _view.Notice += _tower.Say;
+            _pilot = new Pilot(new Core.Host.WindowsPointer(), () => _view.Skin, () => _pads.Active ?? _view.Skin.Glyphs);
+            _view.TakeMouse = () => _pilot.Forced = true;
+            model.Session.Ended += (_, _, _) => _pilot.Forced = false;
+            Activated += (_, _) => _pilot.Stop();
             _pads.Shared += hold => { if (!model.Config.ShareButton) return; if (hold) _view.ToggleClip(); else _view.TakeShot(); };
         }
-        Deactivated += (_, _) => { if (_view.Show is Dream dream) dream.Close(); };
+        Deactivated += (_, _) => { if (_view.Show is Dream dream) dream.Close(); _sofa = _view.Controller is not null && !_byHand; };
+        AddHandler(PointerPressedEvent, (_, _) => _byHand = true, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         Activated += (_, _) =>
         {
             _view.Touched();
@@ -132,10 +142,12 @@ public sealed partial class MainWindow : Window
         _pads.Pressed += a =>
         {
             _view.SetController(_pads.Active);
+            _byHand = false;
             if (IsActive) Model.System.StayAwake();
-            if (a != PadAction.Home) _view.Handle(a);
+            var away = _pilot is { On: true };
+            if (a != PadAction.Home) { if (away) _pilot!.Handle(a); else _view.Handle(a); }
             else if (IsActive || Topmost) _view.OnHome();
-            else if (Model.Config.HomeButton) BringToFront();
+            else if (away || Model.Config.HomeButton) { if (_pilot is not null) _pilot.Forced = false; BringToFront(); }
         };
         _pads.Connection += (name, on) =>
         {
@@ -145,13 +157,14 @@ public sealed partial class MainWindow : Window
         _poll.Tick += (_, _) =>
         {
             // Im Hintergrund nur noch gemächlich nach der Home-Taste sehen
-            var wanted = TimeSpan.FromMilliseconds(IsActive ? _view.Show is null ? 8 : 30 : 40);
+            var wanted = TimeSpan.FromMilliseconds(IsActive ? _view.Show is null ? 8 : 30 : _pilot is { On: true } ? 8 : 40);
             if (_poll.Interval != wanted) _poll.Interval = wanted;
             (_pads.Triggers, _pads.HoldTriggers) = _view.WantedTriggers;
             var light = _view.Light;
             _pads.Light = (light.R, light.G, light.B);
             _pads.Motion = IsActive && _view.Introduction is { Leaving: false };
-            _pads.Poll(IsActive || Topmost);
+            _pads.Poll(IsActive || Topmost || _pilot is { On: true });
+            _pilot?.Tick(Model.Config.PadMouse, IsActive || Topmost, _sofa, Model.Session.Phase, IsActive ? null : _pads.Feel(), _pads.Held);
             if (_view.Introduction is { } i)
             {
                 i.Hold(IsActive && (_enter || _pads.IsHeld(PadAction.Confirm)));
@@ -176,6 +189,8 @@ public sealed partial class MainWindow : Window
                 if (Model.Config.Profiles.Count > 0) DispatcherTimer.RunOnce(() => { if (!_view.HasOverlay && _view.Introduction is null && Model.Session.Phase == Core.Host.SessionPhase.Idle) _view.ShowProfiles(); }, TimeSpan.FromSeconds(Model.Config.BootAnimation ? 2.4 : 0.1));
             }
             RegisterHotkey();
+            // Wird der Fernseher erst später eingeschaltet, zieht Gameview dann dorthin um
+            Screens.Changed += (_, _) => { if (Model.Config.Screen is not null && Model.Session.Phase == Core.Host.SessionPhase.Idle) PlaceOnScreen(); };
             // Erst der Auftritt, dann die Arbeit: die Suche nach Spielen soll dem Anfang nicht den Prozessor wegnehmen
             for (var i = 0; i < 40 && _view.Introduction is { Started: false }; i++) await Task.Delay(100);
             if (_view.Introduction is not null) await Task.Delay(1500);
@@ -187,7 +202,7 @@ public sealed partial class MainWindow : Window
             _view.HintYear();
         };
         Opened += (_, _) => GpuTest.Start(this, _view, Environment.GetCommandLineArgs());
-        Closed += (_, _) => { _poll.Stop(); _tower?.Dispose(); _recorder?.Dispose(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
+        Closed += (_, _) => { _poll.Stop(); _pilot?.Dispose(); _tower?.Dispose(); _recorder?.Dispose(); _pads.Dispose(); if (_view.Music is { } m) { m.WindowActive = false; m.Update(); } };
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -209,6 +224,18 @@ public sealed partial class MainWindow : Window
         _view.SetController(null); // ab jetzt Tastaturzeichen, bis wieder ein Controller benutzt wird
         _view.Handle(action);
         e.Handled = true;
+    }
+
+    /// <summary>Auf den gewählten Bildschirm. Ist er nicht angeschlossen, auf den Hauptbildschirm.</summary>
+    public void PlaceOnScreen()
+    {
+        if (MainView.PickScreen(MainView.Places(Screens), Model.Config.Screen) is not { } target) return;
+        if (IsVisible && Screens.ScreenFromWindow(this)?.Bounds == target.Area) return;
+        var state = WindowState;
+        if (state == WindowState.FullScreen) WindowState = WindowState.Normal; // im Vollbild lässt sich ein Fenster nicht verschieben
+        var size = PixelSize.FromSize(new Size(Width, Height), target.Scaling);
+        Position = target.Area.TopLeft + new PixelVector(Math.Max(0, (target.Area.Width - size.Width) / 2), Math.Max(0, (target.Area.Height - size.Height) / 2));
+        WindowState = state;
     }
 
     public void BringToFront()

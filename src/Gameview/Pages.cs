@@ -323,7 +323,7 @@ public sealed class HomePage(MainView view) : Page(view)
     private Control Center(List<Game> games)
     {
         _title.Foreground = Ui.Brush(Skin.Accent);
-        _title.Transitions = [new ThicknessTransition { Property = Layoutable.MarginProperty, Duration = TimeSpan.FromMilliseconds(180), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+        _title.Transitions = [new ThicknessTransition { Property = Layoutable.MarginProperty, Duration = Ui.Span(180), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
         _meta.Margin = new Thickness(Edge + 10, 8, 0, 0);
         return new Panel
         {

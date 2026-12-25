@@ -58,6 +58,7 @@ public sealed partial class MainView
                 new("output", "Tonausgabe", "headphones", ChooseOutput, OutputName())
             ]);
             deeds.Insert(6, new("hud", "Anzeige im Spiel", "gauge", () => { Model.Store.Update(c => c.Hud = (HudMode)(((int)c.Hud + 1) % 3)); Requick("hud"); }, SettingsPage.HudText(Model.Config.Hud)));
+            deeds.Insert(7, new("mouse", "Controller als Maus", "pointer", () => { Resume(); TakeMouse?.Invoke(); }));
         }
 
         var board = new Board(g, resume, deeds, Ui.Text(Status(), 21, Skin.Muted), [new("FPS", 144), new("Grafik", 100), new("CPU", 100)]);
@@ -215,7 +216,7 @@ public sealed partial class MainView
         foreach (var d in b.Deeds) grid.Children.Add(GuideTile(d, tile, 134));
         Style.Cascade(Skin, grid.Children);
         var head = Ui.Column(4, Wrapped(b.Game.Title, 32, Skin.Text, 2, 400, Skin.TitleWeight), b.Info);
-        foreach (var line in head.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
+        foreach (var word in head.Children) word.HorizontalAlignment = HorizontalAlignment.Left;
         head.VerticalAlignment = VerticalAlignment.Center;
         return new Border
         {
@@ -265,11 +266,13 @@ public sealed partial class MainView
         var list = Ui.Column(0);
         foreach (var d in b.Deeds.Prepend(b.Resume))
         {
-            list.Children.Add(SideLine(d, width));
+            var line = SideLine(d, width);
+            line.Height = Math.Min(line.Height, 720.0 / (b.Deeds.Count + 1)); // auch der letzte Eintrag muss noch auf den Schirm
+            list.Children.Add(line);
         }
         Style.Cascade(Skin, list.Children);
         var head = Ui.Column(4, Wrapped(b.Game.Title, 32, Skin.Text, 2, 360, Skin.TitleWeight), b.Info);
-        foreach (var line in head.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
+        foreach (var word in head.Children) word.HorizontalAlignment = HorizontalAlignment.Left;
         head.VerticalAlignment = VerticalAlignment.Center;
         var stats = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 18, Margin = new Thickness(46, 0, 46, 0) };
         foreach (var (i, d) in b.Dials.Index())

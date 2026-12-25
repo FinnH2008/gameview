@@ -118,6 +118,9 @@ public sealed partial class Legendary(ToolStore tools, WindowsRunner runner, str
         }, cancel) == 0;
     }
 
+    /// <summary>Löscht das Spiel samt Dateien.</summary>
+    public async Task<bool> Uninstall(string app) => await Run(Command("-y", "uninstall", app), null, default) == 0;
+
     public static int? Percent(string line) =>
         Progress().Match(line) is { Success: true } m && double.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out var p) ? (int)Math.Clamp(p, 0, 100) : null;
 

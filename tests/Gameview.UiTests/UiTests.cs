@@ -34,6 +34,8 @@ public sealed partial class UiTests
         return true;
     }, CancellationToken.None);
 
+    internal static Task OnStage(Func<Task> test) => Session.Dispatch(async () => { await test(); return true; }, CancellationToken.None);
+
     private static async Task Settle(int ms = 60)
     {
         await Task.Delay(ms);

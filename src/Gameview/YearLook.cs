@@ -138,7 +138,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
     private T Pop<T>(T control, double at, double tilt) where T : Control
     {
         control.RenderTransform = Turned(0, tilt - 14);
-        control.Transitions = [new Avalonia.Animation.TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(620), Easing = new BackEaseOut() }];
+        control.Transitions = [new Avalonia.Animation.TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = Ui.Span(620), Easing = new BackEaseOut() }];
         after(at, () => control.RenderTransform = Turned(1, tilt));
         return control;
     }

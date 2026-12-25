@@ -131,7 +131,7 @@ public sealed partial class MainView
 
     public void PlayBoot()
     {
-        if (_boot is not null) return;
+        if (_boot is not null || Ui.Calm) return;
         Sound(Sfx.Boot);
         var funke = new FunkeSprite(BootFx.Flight, BootFx.Coat(Skin)) { Steady = true };
         var logo = new BootFx(Skin) { Steady = true };

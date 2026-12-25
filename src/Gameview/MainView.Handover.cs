@@ -70,6 +70,9 @@ public sealed partial class MainView
     {
         EndHandover();
         _handed = true;
+        BringGameHere();
+        // Viele Spiele öffnen ihr Fenster nach dem Ladebild noch einmal neu
+        DispatcherTimer.RunOnce(() => { if (Model.Session.Phase == SessionPhase.Running && !IsWindowActive) BringGameHere(); }, TimeSpan.FromSeconds(6));
         if (!there || !BackToGame()) Minimize?.Invoke();
         // Erst wenn das Spiel alles verdeckt, wird dahinter umgeräumt
         DispatcherTimer.RunOnce(() => { if (_handed && !Waiting && Model.Session is { Phase: SessionPhase.Running, Game: { } g }) SwapToQuick(g); }, TimeSpan.FromSeconds(there ? 2.5 : 0.1));

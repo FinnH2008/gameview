@@ -57,6 +57,7 @@ public sealed class GameArt : Panel
         Children.Add(new Viewbox { Stretch = Stretch.UniformToFill, Child = shapes });
         // Titel in fester Größe setzen und dann skalieren, damit er beim Wachsen der Kachel nicht neu umbricht
         var title = Ui.Text(game.Title, 23, Avalonia.Media.Colors.White, FontWeight.Bold);
+        title.FontSize = 23; // gehört zum Bild und wächst mit der Kachel, nicht mit der Schrift
         title.TextWrapping = TextWrapping.Wrap;
         title.LineHeight = 26;
         title.MaxLines = 4;

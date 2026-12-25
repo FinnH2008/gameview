@@ -86,6 +86,7 @@ public sealed partial class MainView : Panel
 
     private void BuildAll()
     {
+        (Ui.Large, Ui.Calm) = (Model.Config.LargeText, Model.Config.LessMotion ?? Core.Host.WindowsTools.PrefersCalm);
         if (Model.Config.Sound) Sounds.Warm(Skin.Id);
         Backdrop = new Backdrop(Skin);
         _content = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -187,6 +188,14 @@ public sealed partial class MainView : Panel
         var card = Nav.Current?.Key;
         BuildAll();
         if (card?.StartsWith("skin:") == true && !HasOverlay) Nav.FocusKey(card);
+    }
+
+    /// <summary>Schriftgröße oder Bewegung geändert: alles neu aufbauen.</summary>
+    internal void Restyle()
+    {
+        var here = Nav.Current?.Key;
+        BuildAll();
+        Nav.FocusKey(here);
     }
 
     private GlyphSet Glyphs => Model.Config.Glyphs switch
@@ -362,7 +371,7 @@ public sealed partial class MainView : Panel
 
     /// <summary>Das übliche Zeichen zu einer Antwort, damit jede Zeile eines hat.</summary>
     private static string Sign(string label) =>
-        label.Contains("löschen") || label.Contains("entfernen") ? "trash"
+        label.Contains("löschen") || label.Contains("entfernen") || label.StartsWith("Deinstall") ? "trash"
         : label is "Schließen" or "Abbrechen" or "Später" || label.StartsWith("Nicht") ? "close"
         : label.Contains("beenden", StringComparison.CurrentCultureIgnoreCase) || label.Contains("herunterfahren", StringComparison.CurrentCultureIgnoreCase) ? "power"
         : label.Contains("neu starten", StringComparison.CurrentCultureIgnoreCase) ? "again"
@@ -412,9 +421,10 @@ public sealed partial class MainView : Panel
             Model.Store.Update(c => { if (!c.NoDetect.Remove(g.Id)) c.NoDetect.Add(g.Id); });
             Toast(watched ? $"{g.Title} wird nur noch begleitet, wenn du es hier startest" : $"{g.Title} wird wieder überall erkannt");
         }));
+        if (Model.RemovalOf(g).Kind != Core.Library.RemovalKind.None) options.Add(("Deinstallieren", "trash", () => AskRemove(g)));
         if (g.Store == "Eigene") options.Add(("Aus Gameview entfernen", null, () => _ = Model.RemoveManual(g)));
         options.Add(("Schließen", null, () => { }));
-        Menu(g.Title, $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}", options, about: g);
+        Menu(g.Title, $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}{(Model.SizeOf(g) is > 0 and { } size ? $"   ·   {Ui.Size(size)}" : "")}", options, about: g);
     }
 
     public void ToggleFavorite(Game g)

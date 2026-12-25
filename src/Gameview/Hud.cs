@@ -35,11 +35,15 @@ internal sealed partial class Hud : Window
 
     private void Dress()
     {
-        if (!OperatingSystem.IsWindows() || TryGetPlatformHandle()?.Handle is not { } handle) return;
-        // Durchklickbar, nie aktiv, nicht in Alt+Tab
+        (ClickThrough, Hidden) = Float(this);
+    }
+
+    /// <summary>Fenster, das nur zu sehen ist: durchklickbar, nie aktiv, nicht in Alt+Tab, auf Screenshots und Clips unsichtbar (ab Windows 10 2004).</summary>
+    internal static (bool ClickThrough, bool Hidden) Float(Window window)
+    {
+        if (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle()?.Handle is not { } handle) return default;
         SetWindowLongPtr(handle, -20, GetWindowLongPtr(handle, -20) | 0x20 | 0x80000 | 0x08000000 | 0x80);
-        ClickThrough = (GetWindowLongPtr(handle, -20) & 0x08000020) == 0x08000020;
-        Hidden = SetWindowDisplayAffinity(handle, 0x11); // auf Screenshots und Clips unsichtbar, ab Windows 10 2004
+        return ((GetWindowLongPtr(handle, -20) & 0x08000020) == 0x08000020, SetWindowDisplayAffinity(handle, 0x11));
     }
 
     public void Say(string text) { _message.Text = text; _until = DateTime.UtcNow.AddSeconds(2.5); Refresh(HudMode.Off, null, null); }

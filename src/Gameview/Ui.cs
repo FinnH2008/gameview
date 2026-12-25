@@ -15,9 +15,41 @@ public static class Ui
 {
     public static SolidColorBrush Brush(Color c, double opacity = 1) => new(c, opacity);
 
-    public static TextBlock Text(string text, double size, Color color, FontWeight weight = FontWeight.Normal, double maxWidth = double.PositiveInfinity) => new()
+    /// <summary>Kaum Bewegung: Dinge sind sofort da, wo sie hingehören, und nichts blitzt.</summary>
+    public static bool Calm { get; set; }
+    /// <summary>Größere Schrift.</summary>
+    public static bool Large { get; set; }
+
+    /// <summary>Kleines wächst am meisten, Überschriften ab 36 bleiben. So passt alles in die gewohnten Flächen.</summary>
+    public static double Size(double text) => Large ? text + Math.Clamp((36 - text) * 0.32, 0, 5) : text;
+
+    /// <summary>Dauer einer Bewegung.</summary>
+    public static TimeSpan Span(double ms) => TimeSpan.FromMilliseconds(Calm ? 1 : ms);
+
+    /// <summary>Text, der wieder klein wird, wenn er vergrößert nicht mehr ganz zu sehen wäre.</summary>
+    private sealed class Words(double normal) : TextBlock
     {
-        Text = text, FontSize = size, Foreground = Brush(color), FontWeight = weight, MaxWidth = maxWidth,
+        private readonly double _large = Size(normal);
+        protected override Type StyleKeyOverride => typeof(TextBlock);
+
+        protected override Size MeasureOverride(Size available)
+        {
+            var size = base.MeasureOverride(available);
+            if (_large == normal || FontSize != _large || !TextLayout.TextLines.Any(l => l.HasCollapsed)) return size;
+            FontSize = normal;
+            return base.MeasureOverride(available);
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            if (change.Property == TextProperty && _large != normal && FontSize == normal) FontSize = _large; // neuer Text, neuer Versuch
+            base.OnPropertyChanged(change);
+        }
+    }
+
+    public static TextBlock Text(string text, double size, Color color, FontWeight weight = FontWeight.Normal, double maxWidth = double.PositiveInfinity) => new Words(size)
+    {
+        Text = text, FontSize = Size(size), Foreground = Brush(color), FontWeight = weight, MaxWidth = maxWidth,
         TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -38,10 +70,10 @@ public static class Ui
     }
 
     public static ITransition Move(double ms = 180) => new TransformOperationsTransition
-    { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(ms), Easing = new CubicEaseOut() };
+    { Property = Visual.RenderTransformProperty, Duration = Span(ms), Easing = new CubicEaseOut() };
 
     public static ITransition Number(AvaloniaProperty<double> property, double ms = 180) => new DoubleTransition
-    { Property = property, Duration = TimeSpan.FromMilliseconds(ms), Easing = new CubicEaseOut() };
+    { Property = property, Duration = Calm && property == Visual.OpacityProperty ? TimeSpan.FromMilliseconds(Math.Min(ms, 120)) : Span(ms), Easing = new CubicEaseOut() };
 
     public static TransformOperations Scale(double s) => TransformOperations.Parse(FormattableString.Invariant($"scale({s})"));
     public static TransformOperations Translate(double x) => TransformOperations.Parse(FormattableString.Invariant($"translateX({x}px)"));
@@ -49,6 +81,8 @@ public static class Ui
     // Strichsymbole auf 24×24
     private static readonly Dictionary<string, string> Icons = new()
     {
+        ["pointer"] = "M5 3 V18.5 L9.2 15 L12 21 L14.6 19.8 L11.9 14 L17.2 13.4 Z",
+        ["screen"] = "M3 5 H21 V16.5 H3 Z M12 16.5 V20 M8 20 H16",
         ["home"] = "M3 11 L12 3 L21 11 M5.5 9.5 V20 H18.5 V9.5",
         ["library"] = "M4 4 H8.5 V20 H4 Z M10.5 4 H15 V20 H10.5 Z M17 5 L20.5 4.3 L22 19 L18.6 19.7 Z",
         ["gauge"] = "M4 18 A9 9 0 1 1 20 18 M12 14 L16 8.5",
@@ -251,6 +285,8 @@ public static class Ui
     {
         < 1024 * 1024 => $"{bytes / 1024.0:N0} KB",
         < 1024L * 1024 * 1024 => $"{bytes / 1024.0 / 1024:N0} MB",
-        _ => $"{bytes / 1024.0 / 1024 / 1024:N1} GB"
+        < 100L << 30 => $"{bytes / 1024.0 / 1024 / 1024:N1} GB",
+        < 1000L << 30 => $"{bytes / 1024.0 / 1024 / 1024:N0} GB",
+        _ => $"{bytes / 1024.0 / 1024 / 1024 / 1024:N1} TB"
     };
 }

@@ -79,7 +79,9 @@ public sealed partial class MainView
 
     private Control TypeHints() => OverlayHints((PadAction.Confirm, "Eingeben"), (PadAction.Favorite, "Löschen"), (PadAction.Back, "Schließen"));
 
-    private NavItem KeyCap(string label, string? icon, double w, double h, Action action, bool primary = false)
+    private NavItem KeyCap(string label, string? icon, double w, double h, Action action, bool primary = false) => KeyCap(Skin, label, icon, w, h, action, primary);
+
+    internal static NavItem KeyCap(Skin Skin, string label, string? icon, double w, double h, Action action, bool primary = false)
     {
         var item = new NavItem { Key = label, Group = "overlay", Confirm = action, Width = w, Height = h, BorderThickness = new Thickness(3) };
         item.Look = on =>

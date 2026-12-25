@@ -47,7 +47,7 @@ public sealed partial class MainView
                 ("Spielzeit", Ui.PlayTime(g.PlaySeconds), "gauge"), ("Zuletzt gespielt", g.LastPlayed is { } last ? Ui.Ago(last) : "noch nie", "play"),
                 (g.Emulator is null ? "Launcher" : "Konsole", g.Emulator is null ? g.Store : $"{g.Store}, läuft mit {g.Emulator}", "grid")
             ];
-            if (g.Folders.Count > 0) facts.Add(("Installiert in", g.Folders[0], "folder"));
+            if (g.Folders.Count > 0) facts.Add(("Installiert in", Model.SizeOf(g) is > 0 and { } size ? $"{g.Folders[0]}   ·   {Ui.Size(size)}" : g.Folders[0], "folder"));
             var sheet = new Sheet(g, new("Spielen", "Spielen", "play", () => { Remove(me!); Launch(g); }), deeds, trophies, facts, Model.Info.Get(g)?.Description ?? "");
             page.Children.Clear();
             page.Children.AddRange(Skin.Id switch

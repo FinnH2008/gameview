@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Gameview.Core;
@@ -25,6 +26,7 @@ public sealed partial class MainView
                 var games = Model.Games;
                 if (await Task.Run(() => Model.Watcher.Check(games)) is { } game && Model.Session.Phase == SessionPhase.Idle) _ = Model.Session.Attach(game);
             }
+            if (Model.Session.Phase == SessionPhase.Idle) await WatchRemovals();
             if (_round++ % (Model.Waiting ? 2 : 12) == 0 && Model.Session.Phase == SessionPhase.Idle)
                 foreach (var title in await Model.CheckDownloads()) Toast($"{title} ist installiert");
             if (DateTime.UtcNow >= _nextUpdate && Model.Config.CheckUpdates && Model.Session.Phase == SessionPhase.Idle && !HasOverlay && _boot is null && _intro is null && IsWindowActive)
@@ -119,7 +121,61 @@ public sealed partial class MainView
             ($"Stark: {cards[0].Name}", Model.Config.SparingGpu ? null : "check", () => Take(false)), ($"Sparsam: {cards[^1].Name}", Model.Config.SparingGpu ? "check" : null, () => Take(true)), ("Abbrechen", null, () => { })], 860);
     }
 
+    // ---------- Bildschirm ----------
+
+    internal sealed record Place(string Name, PixelRect Area, bool Primary, double Scaling)
+    {
+        /// <summary>So steht der Bildschirm in den Einstellungen. Der Platz unterscheidet zwei gleiche Geräte.</summary>
+        public string Key => $"{Name}|{Area.X},{Area.Y}";
+        public string Title => Name.Length > 0 ? Name : "Bildschirm";
+    }
+
+    internal static List<Place> Places(Screens screens) => [.. screens.All.Select(s => new Place(s.DisplayName ?? "", s.Bounds, s.IsPrimary, s.Scaling))];
+
+    /// <summary>Der gewünschte Bildschirm. Fehlt er, zählt ein gleichnamiger an anderer Stelle, sonst der Hauptbildschirm.</summary>
+    internal static Place? PickScreen(IReadOnlyList<Place> all, string? wish) =>
+        (wish is null ? null : all.FirstOrDefault(s => s.Key == wish) ?? all.FirstOrDefault(s => s.Name.Length > 0 && s.Name == wish.Split('|')[0]))
+        ?? all.FirstOrDefault(s => s.Primary) ?? all.FirstOrDefault();
+
+    /// <summary>Kurzform für die Einstellungen.</summary>
+    public string ScreenSummary
+    {
+        get
+        {
+            if (Model.Config.Screen is not { } wish) return "Hauptbildschirm";
+            var name = wish.Split('|')[0] is { Length: > 0 } n ? n : "Bildschirm";
+            return TopLevel.GetTopLevel(this)?.Screens is { } screens && PickScreen(Places(screens), wish) is { } now && now.Name != wish.Split('|')[0] ? $"{name}, gerade aus" : name;
+        }
+    }
+
+    public void ChooseScreen()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window { Screens: { } screens } window) return;
+        var all = Places(screens);
+        if (all.Count < 2 && Model.Config.Screen is null) { Toast("Es ist nur ein Bildschirm an"); return; }
+        void Take(string? key) { Model.Store.Update(c => c.Screen = key); (window as MainWindow)?.PlaceOnScreen(); if (_tab == 3) Rebuild(); }
+        string? Mark(string? key) => Model.Config.Screen == key ? "check" : null;
+        Menu("Auf welchem Bildschirm läuft Gameview?", "Die Nummern stehen gerade auf deinen Bildschirmen. Spiele holt Gameview beim Start auf denselben, außer sie laufen im exklusiven Vollbild.",
+            [("Immer auf dem Hauptbildschirm", Mark(null), () => Take(null)),
+             .. all.Select((s, i) => ($"{i + 1}: {s.Title}, {s.Area.Width} × {s.Area.Height}", Mark(s.Key), (Action)(() => Take(s.Key)))), ("Abbrechen", null, () => { })], 940);
+        if (window is not MainWindow) return;
+        // Auf jedem Bildschirm steht seine Nummer, solange die Auswahl offen ist
+        var numbers = all.Select((s, i) => new Floating(Pilot.Plate(Skin, Ui.Text($"{i + 1}", 110, Skin.Text, Avalonia.Media.FontWeight.Bold), new Avalonia.Thickness(60, 10)), s.Area, 0.03, true)).ToList();
+        numbers.ForEach(n => n.Show());
+        _overlays[^1].Root.DetachedFromVisualTree += (_, _) => numbers.ForEach(n => n.Close());
+    }
+
+    /// <summary>Ist ein Bildschirm fest gewählt, soll auch das Spiel dort laufen.</summary>
+    private void BringGameHere()
+    {
+        if (Model.Demo || Model.Config.Screen is null || TopLevel.GetTopLevel(this) is not Window window || window.Screens.ScreenFromWindow(window)?.Bounds is not { } b) return;
+        WindowsTools.MoveToMonitor(WindowsTools.GameWindow(Model.Session.Pids), b.X, b.Y, b.Width, b.Height);
+    }
+
     // ---------- Controller ----------
+
+    /// <summary>Den Controller auch im laufenden Spiel zur Maus machen, vom Fenster gesetzt.</summary>
+    public Action? TakeMouse { get; set; }
 
     private TriggerMode? _preview;
 

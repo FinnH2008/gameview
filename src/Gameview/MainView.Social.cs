@@ -13,6 +13,41 @@ namespace Gameview;
 // Steam-Freunde und Auswahl der Titelmusik.
 public sealed partial class MainView
 {
+    // ---------- Discord ----------
+
+    internal void ToggleDiscord()
+    {
+        if (Model.Config.Discord && Model.DiscordApp is not null && !Model.Discord.Refused) Set(c => c.Discord = false);
+        else if (Model.DiscordApp is not null && !Model.Discord.Refused) Set(c => c.Discord = true);
+        else SetUpDiscord();
+    }
+
+    private void Set(Action<Config> change)
+    {
+        Model.Store.Update(change);
+        Model.TellDiscord();
+        Rebuild();
+    }
+
+    /// <summary>Discord zeigt nur den Status von Apps, die dort angemeldet sind.</summary>
+    private void SetUpDiscord()
+    {
+        const string page = "https://discord.com/developers/applications";
+        var options = new List<(string, Action)>
+        {
+            ("Nummer eintragen", () => ShowKeyboard("Application ID von Discord", Model.Config.DiscordApp ?? "", text =>
+            {
+                var id = new string(text.Where(char.IsAsciiDigit).ToArray());
+                if (Core.Host.DiscordStatus.IsApp(id)) { Set(c => (c.DiscordApp, c.Discord) = (id, true)); Toast("Discord zeigt jetzt, was du spielst"); }
+                else if (text.Length > 0) Toast("Das ist keine Nummer von Discord. Sie hat 17 bis 20 Ziffern.");
+            })),
+            ("Seite von Discord öffnen", () => { Minimize?.Invoke(); WindowsTools.OpenUrl(page); })
+        };
+        if (Model.Config.Discord) options.Add(("Wieder ausschalten", () => Set(c => c.Discord = false)));
+        options.Add(("Abbrechen", () => { }));
+        Ask("Spielstatus in Discord", $"Discord möchte für jede App eine Nummer. Sie ist kostenlos und in einer Minute angelegt: Auf {page["https://".Length..]} meldest du dich an, wählst „New Application“, nennst sie „Gameview“ und trägst hier die „Application ID“ ein.", [.. options]);
+    }
+
     private static readonly Color InGame = Color.Parse("#6CC04A"), Online = Color.Parse("#4AA8E0");
     private Overlay? _friendsOverlay;
 

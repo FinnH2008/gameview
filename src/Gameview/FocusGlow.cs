@@ -16,7 +16,7 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
     internal Rect? Shown => _rect;
 
     /// <summary>Kurzer Ausschlag beim Bestätigen.</summary>
-    public void Press() => _pressed = Time;
+    public void Press() => _pressed = Ui.Calm ? -10 : Time;
 
     protected override void Frame()
     {
@@ -30,14 +30,14 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
         else if (_rect is not { } from) (_rect, _radius) = (to, radius);
         else
         {
-            var k = 1 - Math.Exp(-dt * 20);
+            var k = Ui.Calm ? 1 : 1 - Math.Exp(-dt * 20);
             double Lerp(double a, double b) => Math.Abs(b - a) < 0.4 ? b : a + (b - a) * k;
             _rect = new Rect(Lerp(from.X, to.X), Lerp(from.Y, to.Y), Lerp(from.Width, to.Width), Lerp(from.Height, to.Height));
             _radius = Lerp(_radius, radius);
         }
         // Beim Gleiten jedes Bild, im Stillstand reichen rund 30 für das Atmen
         var moving = _rect != before || now - _pressed < 0.4;
-        if (!moving && now - _drawn < 0.03) return;
+        if (!moving && (Ui.Calm || now - _drawn < 0.03)) return;
         _drawn = now;
         InvalidateVisual();
     }
@@ -62,8 +62,8 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
         if (_rect is not { } r) return;
         var s = skin();
         var t = Time;
-        var since = t - _moved;
-        var breathe = 0.5 + 0.5 * Math.Sin(since * 3.4);
+        var since = Ui.Calm ? 9 : t - _moved;
+        var breathe = Ui.Calm ? 0.5 : 0.5 + 0.5 * Math.Sin(since * 3.4);
 
         void Line(double grow, double width, IBrush brush, IDashStyle? dash = null)
         {
@@ -82,7 +82,7 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
                 Line(3, 2, Ui.Brush(Colors.White, 0.85));
                 // Ein Lichtstreif läuft um den Rand
                 var around = 2 * (r.Width + r.Height) / 4;
-                for (var i = 0; i < 3; i++)
+                for (var i = 0; i < 3 && !Ui.Calm; i++)
                     Line(3, 4, Ui.Brush(Colors.White, 0.9 - i * 0.28), new DashStyle([Math.Max(2, around * (0.05 + i * 0.05)), Math.Max(4, around * (0.95 - i * 0.05))], -t * around * 0.45));
                 for (var i = 1; i <= 4; i++) Line(3 + i * 3, 3, Ui.Brush(Color.Parse("#9DB8FF"), 0.14 * (1 - i / 5.0)));
                 break;

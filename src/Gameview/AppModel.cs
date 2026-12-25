@@ -52,6 +52,7 @@ public sealed partial class AppModel
         _trophies = new SteamTrophies(_steamRoot, _steam.OwnId);
         _library = new SteamLibrary(_steamRoot, Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "steambibliothek.json"));
         Watcher = new GameWatcher(System, Store);
+        Session.Changed += TellDiscord;
         if (!demo && OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe) Updater = new Updater(exe, typeof(AppModel).Assembly.GetName().Version!);
         if (demo) (Games, NotInstalled) = (DemoData.Games(Config), DemoData.NotInstalled);
     }
@@ -164,6 +165,76 @@ public sealed partial class AppModel
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
             await Task.Delay(1500);
         }
+    }
+
+    // ---- Discord ----
+
+    public DiscordStatus Discord { get; } = new();
+    public string? DiscordApp => DiscordStatus.IsApp(Config.DiscordApp) ? Config.DiscordApp : DiscordStatus.IsApp(DiscordStatus.OwnApp) ? DiscordStatus.OwnApp : null;
+
+    /// <summary>Was Discord gerade zeigen darf. Ausgeblendete Spiele bleiben geheim.</summary>
+    internal DiscordActivity? DiscordNow => Config.Discord && Session is { Phase: SessionPhase.Running, Game: { } g } && !Config.Hidden.Contains(g.Id)
+        ? new(g.Title, g.Emulator is null ? $"über {g.Store}" : g.Store, Session.RunningSince ?? DateTime.UtcNow, PublicCover(g)) : null;
+
+    private static string? PublicCover(Game g) => g.Id.StartsWith("steam:") && uint.TryParse(g.Id[6..], out var id) ? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg"
+        : new[] { g.Cover, g.FoundCover }.FirstOrDefault(c => c?.StartsWith("https://") == true);
+
+    public void TellDiscord() { if (!Demo) Discord.Show(DiscordApp, DiscordNow); }
+
+    // ---- Speicherplatz und Löschen ----
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _sizes = [];
+    /// <summary>Spiele, die gerade gelöscht werden, und seit wann.</summary>
+    private readonly Dictionary<string, (Game Game, DateTime Since)> _leaving = [];
+
+    /// <summary>Platz auf der Festplatte, null solange noch nicht gemessen.</summary>
+    public long? SizeOf(Game g) => Demo ? DemoData.Size(g) : g.Size ?? (_sizes.TryGetValue(g.Id, out var s) ? s : null);
+
+    /// <summary>Misst nach, was die Launcher nicht verraten.</summary>
+    public async Task Measure(IEnumerable<Game> games, CancellationToken cancel, Action? each = null)
+    {
+        foreach (var g in games.Where(g => SizeOf(g) is null && g.Folders.Count > 0 && g.Emulator is null).ToList())
+        {
+            if (cancel.IsCancellationRequested) return;
+            try { _sizes[g.Id] = await Task.Run(() => DiskSpace.FolderSize(g.Folders[^1], cancel)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _sizes[g.Id] = 0; }
+            catch (OperationCanceledException) { return; }
+            each?.Invoke();
+        }
+    }
+
+    public IReadOnlyList<Disk> Disks() => Demo ? DemoData.Disks : DiskSpace.Of(Games);
+
+    public Removal RemovalOf(Game g)
+    {
+        if (Demo) return g.Installed ? new Removal(RemovalKind.Url) : Removal.None;
+        if (Unix is not { } u) return Removal.For(g, _registry);
+        // Unter Linux und macOS: Steam selbst oder legendary. Alles andere hat keinen einheitlichen Weg
+        if (g.Id.StartsWith("epic:") && u.Epic.Ready) return new Removal(RemovalKind.Launcher, g.Id["epic:".Length..]);
+        return g.Id.StartsWith("steam:") && !u.IsWindowsSteam(g.Prefix) ? Removal.For(g, _registry) : Removal.None;
+    }
+
+    /// <returns>false, wenn sich das Löschen nicht anstoßen ließ.</returns>
+    public async Task<bool> Remove(Game g)
+    {
+        if (Demo) return true;
+        var removal = RemovalOf(g);
+        _leaving[g.Id] = (g, DateTime.UtcNow);
+        var ok = Unix is { } u && g.Id.StartsWith("epic:") ? await u.Epic.Uninstall(removal.Target) : await Task.Run(() => WindowsTools.Remove(removal));
+        if (!ok) _leaving.Remove(g.Id);
+        return ok;
+    }
+
+    /// <summary>Welche Spiele inzwischen wirklich weg sind. Wer es sich im Launcher anders überlegt, fällt nach einer halben Stunde heraus.</summary>
+    public async Task<IReadOnlyList<Game>> CheckRemovals()
+    {
+        if (_leaving.Count == 0) return [];
+        var waiting = _leaving.Values.Select(v => v.Game).ToList();
+        var gone = await Task.Run(() => waiting.Where(DiskSpace.Gone).ToList());
+        foreach (var g in gone) _leaving.Remove(g.Id);
+        foreach (var (id, v) in _leaving.ToArray()) if (DateTime.UtcNow - v.Since > TimeSpan.FromMinutes(30)) _leaving.Remove(id);
+        if (gone.Count > 0) await Scan();
+        return gone;
     }
 
     // ---- Freunde ----
@@ -326,6 +397,9 @@ internal static class DemoData
         new(5, "Emre") { State = FriendState.Offline }, new(6, "Nachtfalke") { State = FriendState.Offline }, new(7, "Lotte") { State = FriendState.Unknown }
     ]);
 
+    public static long Size(Game g) => (long)((new[] { 68.4, 24.1, 112.7, 8.3, 96.5, 3.2, 71.9, 0.9, 14.6, 5.4, 2.1, 51.3, 33.8, 1.7, 45.2, 0.4 })[int.Parse(g.Id[(g.Id.IndexOf(':') + 1)..]) % 16] * (1L << 30));
+    public static readonly IReadOnlyList<Disk> Disks = [new(@"C:\", "System", 118L << 30, 953L << 30), new(@"D:\", "Spiele", 642L << 30, 1862L << 30)];
+
     public static IReadOnlyList<Trophy> Trophies(Game g)
     {
         if (g.Store != "Steam" || g.PlaySeconds == 0) return [];
@@ -369,7 +443,7 @@ internal static class DemoData
         {
             var g = new Game
             {
-                Id = "demo:" + i, Store = d.Store, Title = d.Title, Launch = LaunchKind.Uri, LaunchTarget = "", Folders = [@"C:\Demo"],
+                Id = "demo:" + i, Store = d.Store, Title = d.Title, Launch = LaunchKind.Uri, LaunchTarget = "", Folders = [i % 3 == 1 ? @"C:\Demo" : @"D:\Demo"],
                 PlaySeconds = d.Hours * 3600L, LastPlayed = d.DaysAgo < 0 ? null : DateTime.UtcNow.AddDays(-d.DaysAgo)
             };
             GameLibrary.Apply(g, config);

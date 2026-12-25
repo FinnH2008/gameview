@@ -30,6 +30,21 @@ public sealed class FunkeSprite : Animated
     protected override void Frame()
     {
         var now = Time;
+        if (Ui.Calm && !Steady)
+        {
+            // Funke schwebt still an seinem Platz
+            if (_last >= 0) return;
+            var still = _path(now);
+            lock (_funke)
+            {
+                _funke.Place(still.X, still.Y);
+                (_funke.Goal, _funke.Size, _funke.Mood, _funke.Shown) = ((still.X, still.Y), still.Size, still.Mood, still.Shown);
+                for (var i = 0; i < 60; i++) _funke.Step((float)now, 0.016f);
+                _last = now;
+            }
+            InvalidateVisual();
+            return;
+        }
         var dt = _last < 0 ? 0.016 : Math.Clamp(now - _last, 0, 0.1);
         _last = now;
         var p = _path(now);
@@ -279,6 +294,8 @@ public sealed class BootFx(Skin skin) : Animated
 public sealed class LaunchFx(Skin skin, Color color) : Animated
 {
     protected override int Interval => 24;
+    protected override double Rest => 1.3;
+    protected override void Frame() { if (!Ui.Calm) InvalidateVisual(); }
 
     public override void Render(DrawingContext g)
     {

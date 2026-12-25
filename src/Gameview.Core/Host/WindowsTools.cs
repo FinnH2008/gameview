@@ -67,6 +67,38 @@ public static partial class WindowsTools
         catch (System.ComponentModel.Win32Exception) { } // kein passendes Programm installiert
     }
 
+    /// <summary>Startet das Deinstallieren. Gefragt wird danach immer noch einmal, vom Launcher oder von Windows.</summary>
+    public static bool Remove(Library.Removal removal)
+    {
+        try
+        {
+            switch (removal.Kind)
+            {
+                case Library.RemovalKind.Url or Library.RemovalKind.Launcher when new[] { "steam://", "uplay://", "com.epicgames.launcher://" }.Any(removal.Target.StartsWith):
+                    if (!OperatingSystem.IsWindows()) UnixTools.Open(removal.Target);
+                    else Process.Start(new ProcessStartInfo(removal.Target) { UseShellExecute = true })?.Dispose();
+                    return true;
+                case Library.RemovalKind.Program when OperatingSystem.IsWindows() && (File.Exists(removal.Target) || !Path.IsPathRooted(removal.Target)):
+                    Process.Start(new ProcessStartInfo(removal.Target, removal.Arguments) { UseShellExecute = true })?.Dispose(); // Windows fragt nach Administratorrechten
+                    return true;
+                case Library.RemovalKind.StoreApp when OperatingSystem.IsWindows() && Library.Removal.PackageFamily.IsMatch(removal.Target):
+                    var name = removal.Target[..removal.Target.LastIndexOf('_')];
+                    var command = $"Get-AppxPackage -Name '{name}' | Where-Object PackageFamilyName -eq '{removal.Target}' | Remove-AppxPackage";
+                    Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -NonInteractive -Command \"{command}\"") { CreateNoWindow = true, UseShellExecute = false })?.Dispose();
+                    return true;
+                default: return false;
+            }
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; } // abgelehnt oder kein Launcher da
+    }
+
+    /// <summary>Hat jemand die Animationen in den Windows-Einstellungen abgeschaltet?</summary>
+    public static bool PrefersCalm => OperatingSystem.IsWindows() && SystemParametersInfo(0x1042, 0, out var animated, 0) && animated == 0;
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SystemParametersInfo(uint action, uint param, out int value, uint flags);
+
     // ---- Fenster ----
     /// <summary>Kleinere Fenster sind Ladebilder und Hinweise, noch nicht das Spiel.</summary>
     private const int MinWidth = 480, MinHeight = 270;
@@ -142,6 +174,43 @@ public static partial class WindowsTools
     }
 
     public static nint FrontWindow => OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
+
+    /// <summary>Fläche des Fensters im Vordergrund in Bildpunkten.</summary>
+    public static (int X, int Y, int W, int H)? FrontArea =>
+        OperatingSystem.IsWindows() && GetWindowRect(GetForegroundWindow(), out var r) ? (r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
+
+    /// <summary>Füllt ein fremdes Programm den ganzen Bildschirm? Dann ist es vermutlich ein Spiel, das den Controller selbst braucht.</summary>
+    public static bool FullscreenApp()
+    {
+        if (!OperatingSystem.IsWindows() || GetForegroundWindow() is var w && (w == 0 || IsZoomed(w))) return false;
+        var name = new char[32];
+        if (new string(name, 0, GetClassName(w, name, name.Length)) is "Progman" or "WorkerW" or "Shell_TrayWnd") return false; // der Desktop
+        return GetWindowRect(w, out var r) && MonitorOf(w) is { } m && r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+    }
+
+    private static Rect? MonitorOf(nint window)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetMonitorInfo(MonitorFromWindow(window, 2), ref info) ? info.All : null;
+    }
+
+    /// <summary>
+    /// Holt ein Spiel auf den Bildschirm, auf dem Gameview liegt. Füllt es seinen bisherigen ganz aus, füllt es danach auch den neuen.
+    /// Exklusives Vollbild lässt sich von außen nicht umziehen.
+    /// </summary>
+    /// <returns>true, wenn das Fenster danach dort liegt.</returns>
+    public static bool MoveToMonitor(nint window, int x, int y, int width, int height)
+    {
+        if (!OperatingSystem.IsWindows() || window == 0 || !GetWindowRect(window, out var r) || MonitorOf(window) is not { } from) return false;
+        if (from.Left == x && from.Top == y) return true;
+        var full = r.Left <= from.Left && r.Top <= from.Top && r.Right >= from.Right && r.Bottom >= from.Bottom;
+        var zoomed = IsZoomed(window);
+        if (zoomed) ShowWindow(window, 9);
+        var (w, h) = full ? (width, height) : (Math.Min(r.Right - r.Left, width), Math.Min(r.Bottom - r.Top, height));
+        SetWindowPos(window, 0, x + (width - w) / 2, y + (height - h) / 2, w, h, 0x4 | 0x10); // Reihenfolge und Fokus lassen
+        if (zoomed) ShowWindow(window, 3);
+        return MonitorOf(window) is { } to && to.Left == x && to.Top == y;
+    }
 
     // ---- Dateien ----
     [StructLayout(LayoutKind.Sequential)]
@@ -271,6 +340,16 @@ public static partial class WindowsTools
     private static partial uint GetCurrentThreadId();
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public Rect All, Work; public uint Flags; }
+    [LibraryImport("user32.dll")]
+    private static partial nint MonitorFromWindow(nint window, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsZoomed(nint window);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsIconic(nint window);
     [LibraryImport("user32.dll", EntryPoint = "keybd_event")]

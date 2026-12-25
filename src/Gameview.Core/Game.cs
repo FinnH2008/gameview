@@ -31,6 +31,8 @@ public sealed class Game
     public string Launcher => Emulator ?? Store;
     /// <summary>false = gehört dir bei Steam, liegt aber nicht auf der Platte.</summary>
     public bool Installed { get; init; } = true;
+    /// <summary>Platz auf der Festplatte, wenn der Launcher ihn nennt. Sonst misst Gameview nach.</summary>
+    public long? Size { get; init; }
 
     /// <summary>Vom Nutzer gewählte Bilder gehen vor.</summary>
     public string? CustomCover { get; set; }
