@@ -174,7 +174,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
             Row("Größere Schrift", "Vergrößert vor allem die kleinen Texte. Gut vom Sofa aus.", () => Model.Config.LargeText, Change(c => c.LargeText ^= true, View.Restyle)),
             Row("Weniger Bewegung", "Ruhiger Hintergrund, keine Blitze, keine Startanimation und kein Ruhemodus.", () => Ui.Calm, Change(c => c.LessMotion = !Ui.Calm, View.Restyle)),
             Row("Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
-            Row("Ruhemodus", "Nach einer Weile ohne Eingabe schweben deine Spiele durch die Lichtpunkt-Welt.", () => Model.Config.IdleMinutes == 0 ? "Aus" : $"Nach {Model.Config.IdleMinutes} Min.",
+            Row("Ruhemodus", "Nach einer Weile ohne Eingabe schweben deine Spiele durch die Welt deines Skins.", () => Model.Config.IdleMinutes == 0 ? "Aus" : $"Nach {Model.Config.IdleMinutes} Min.",
                 Change(c => c.IdleMinutes = c.IdleMinutes switch { 0 => 2, 2 => 5, 5 => 10, 10 => 20, _ => 0 })),
             Row("Bildschirm", "Auf welchem Monitor oder Fernseher Gameview läuft.", () => View.ScreenSummary, View.ChooseScreen),
             Row("Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen))

@@ -2,11 +2,17 @@
 
 Macht aus einem PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native Programmdatei für Windows, Linux und macOS (C#/.NET, Avalonia), ohne Browser und ohne Installation.
 
-![Startseite im Xbox-Stil](docs/xbox.jpg)
+![Startseite im Gameview-Skin](docs/gameview.jpg)
 
-| PS5-Stil | PS4-Stil | Switch-Stil | Gameview |
+Der eigene Skin: Jedes Spiel ist ein schmaler Spalt. Was du auswählst, geht auf, und die Schrift wird mit ihm breit. Farbe hat nur, was gerade offen ist.
+
+![Bibliothek, Spielseite, Trophäen, Ausschalten-Menü und Jahresrückblick im Gameview-Skin](docs/gameview-menus.jpg)
+
+| Xbox-Stil | PS5-Stil | PS4-Stil | Switch-Stil |
 |---|---|---|---|
-| ![PS5-Stil](docs/ps5.jpg) | ![PS4-Stil](docs/ps4.jpg) | ![Switch-Stil](docs/switch.jpg) | ![Gameview](docs/gameview.jpg) |
+| ![Xbox-Stil](docs/xbox.jpg) | ![PS5-Stil](docs/ps5.jpg) | ![PS4-Stil](docs/ps4.jpg) | ![Switch-Stil](docs/switch.jpg) |
+
+Die Spiele auf den Bildern sind erfunden (Startoption `--demo`), die Motive gemeinfreie Gemälde und Fotos.
 
 ## Der erste Start
 
@@ -31,7 +37,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Alles im Skin:** Startseite, Trophäen, Freunde, Galerie, Einstellungen, Tastatur, Dialoge, Spielstart, Jahresrückblick und Ruhemodus sind in jedem Skin anders gebaut, auch Übergänge und Töne. Die Töne berechnet Gameview selbst, in Stereo mit Raumklang.
 - **Jederzeit zurück:** Menü-Taste › „Skin wechseln“ führt von jeder Seite in die Skin-Auswahl. Mit Menü-Taste › „Einführung und Controller-Test“ siehst du die ganze Einführung oder nur die Demo noch einmal, etwa mit einem neuen Controller.
 
-![Trophäen in jedem Skin anders, dazu der Jahresrückblick](docs/menus.jpg)
+![Trophäen in den anderen vier Skins](docs/menus.jpg)
 
 ## Was es kann
 
@@ -43,7 +49,13 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Titelmusik** wie auf der PS5: aus dem Spielordner, als Hörprobe von iTunes oder deine eigene Datei.
 - **Steam-Freunde**: sehen, wer online ist und was gespielt wird, Nachricht schreiben, dasselbe Spiel starten.
 - **Schnellmenü im Spiel**: Home-Taste oder Strg+Alt+G öffnet Lautstärke, Spielzeit und „Spiel beenden“, dazu Tonausgabe wechseln, Akkustand, FPS, Temperatur der Grafikkarte und Auslastung.
-- **Trophäen**: Steam-Erfolge auf der Spielseite, mit Fortschritt und Seltenheit. Gelesen aus den lokalen Steam-Dateien, ohne Schlüssel und ohne öffentliches Profil.
+- **Trophäen** auf der Spielseite, mit Fortschritt und Seltenheit. Steam und GOG gehen von selbst, aus den Dateien der Launcher. Epic braucht eine Anmeldung in den Einstellungen. Für Xbox und Game Pass ist alles gebaut, es fehlt noch eine Anwendungs-ID von Microsoft.
+- **Controller als Maus** (Windows): Will ein Launcher eine Anmeldung, bewegst du den Zeiger mit dem Stick und tippst auf einer Bildschirmtastatur.
+- **Bluetooth und WLAN** direkt in Gameview: Controller koppeln, Netz auswählen, Passwort mit dem Controller eintippen. Auf dem Mac öffnen sich dafür die Systemeinstellungen.
+- **Speicherplatz**: zeigt, wie viel jedes Spiel belegt, und löscht Spiele über ihren Launcher.
+- **Bildschirm wählen**, wenn mehrere Monitore oder ein Fernseher angeschlossen sind.
+- **Größere Schrift** und **weniger Bewegung** für bessere Lesbarkeit vom Sofa.
+- **Spielstatus in Discord**, wenn du ihn einschaltest. Dafür trägst du einmal eine kostenlose Anwendungs-ID von Discord ein.
 - **Screenshots und Clips** per Share-Taste, Tastatur oder Schnellmenü, mit Galerie und eingebautem Player.
 - **Dein Jahr**: animierter Rückblick mit Spielzeit, Rangliste und Trophäen, in jedem Skin eine eigene Schau, auf Wunsch als Bild zum Teilen.
 - **Ruhemodus**: Nach ein paar Minuten ohne Eingabe schweben deine Spiele durch die Welt des Skins, mit passender Uhr.
@@ -96,7 +108,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 
 ## Was ins Internet geht
 
-Kein Konto, kein API-Schlüssel, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Für Trophäen fragt es dort die Seltenheit ab, Cover alter Konsolenspiele kommen aus der libretro-Sammlung auf GitHub. Dazu kommt die Suche nach Updates bei GitHub. Alles lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
+Kein Gameview-Konto, keine eigenen Server. Gameview fragt den Steam-Shop und iTunes nach den Namen und Nummern deiner Spiele und die Steam-Community nach den öffentlichen Profilen deiner Freunde. Für Trophäen fragt es dort die Seltenheit ab. Meldest du dich für Trophäen bei Epic oder Microsoft an, gehen diese Abfragen direkt dorthin, und die Anmeldung bleibt auf deinem PC. Der Spielstatus geht nur an das Discord auf deinem PC. Cover alter Konsolenspiele kommen aus der libretro-Sammlung auf GitHub. Dazu kommt die Suche nach Updates bei GitHub. Alles lässt sich in den Einstellungen abschalten. Freunde mit privatem Profil erscheinen als „Status verborgen“.
 
 ## Bedienung
 
@@ -151,5 +163,6 @@ Liegt der Workflow auf `main`, geht es auch über *Actions › Windows-Build ›
 Gameview steht unter der [MIT-Lizenz](LICENSE): Du darfst den Code frei nutzen, ändern und weitergeben, solange der Lizenztext dabei bleibt.
 
 - **Ausnahme Wine:** Die Änderung in [steam-browser.patch](packaging/wine/steam-browser.patch) und die daraus gebaute `kernelbase.dll` im Mac-Programm stehen wie Wine selbst unter der [LGPL 2.1](https://gitlab.winehq.org/wine/wine/-/blob/master/COPYING.LIB) oder neuer. Den Quelltext holt und übersetzt [build.sh](packaging/wine/build.sh).
-- **Eingebaute Bausteine** behalten ihre eigenen Lizenzen: Avalonia, SkiaSharp, HarfBuzzSharp, NAudio, NVorbis, Vortice und SDL3-CS (MIT), SDL (zlib), ANGLE (BSD) und die Schrift Inter (OFL).
+- **Eingebaute Bausteine** behalten ihre eigenen Lizenzen: Avalonia, SkiaSharp, HarfBuzzSharp, NAudio, NVorbis, Vortice und SDL3-CS (MIT), SDL (zlib), ANGLE (BSD) und die Schriften Inter und [Archivo](src/Gameview/Assets/Schrift/OFL.txt) (OFL).
+- **Bilder der Beispielspiele** sind gemeinfrei. Künstler und Quellen stehen in [QUELLEN.md](src/Gameview/Assets/Demo/QUELLEN.md).
 - Programme, die Gameview bei Bedarf herunterlädt, bringen ihre eigenen Lizenzen mit.

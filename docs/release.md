@@ -1,10 +1,13 @@
 **Gameview macht aus deinem PC eine Konsole.** Lade die Datei für dein System herunter und starte sie, eine Installation ist nicht nötig: `Gameview.exe` (Windows), `Gameview-linux-x64.tar.gz` (Linux), `Gameview-mac-arm64.zip` (Mac mit Apple-Chip) oder `Gameview-mac-x64.zip` (Intel-Mac).
 
 ### Neu in dieser Version
-- **Lichtrennen** statt Nachtfahrt: Startampel, Kurven, Turboringe, mit 300 durch die Lichtmauer und dann voll in die Bremse. Bogen und Dauerfeuer leuchten wieder aus Lichtpunkten
-- **Spielstart wie auf der Konsole:** Gameview bleibt vorne, bis das Spiel wirklich zu sehen ist. Launcher und Desktop blitzen nicht mehr auf
-- **Flüssiger:** nutzt die starke Grafikkarte und mehr von ihrem Speicher, die Welten werden vor dem ersten Bild vorbereitet
-- **Große Bibliotheken ohne Hänger:** Öffnen und Filtern auch mit 300 Spielen ohne spürbare Pause
+- **Gameview-Skin komplett neu:** Jedes Spiel ist ein schmaler Spalt, das gewählte geht auf und die Schrift wird mit ihm breit. Gilt für alles, von der Startanimation bis zum Jahresrückblick
+- **Controller als Maus:** Launcher-Fenster und Anmeldungen bedienen, samt Bildschirmtastatur (Windows)
+- **Bluetooth und WLAN** direkt in Gameview, etwa um einen Controller zu koppeln
+- **Trophäen auch von GOG und Epic**
+- **Speicherplatz:** sehen, was wie viel belegt, und Spiele löschen
+- **Bildschirm wählen**, **größere Schrift** und **weniger Bewegung**
+- **Spielstatus in Discord**, auf Wunsch
 
 ### Highlights
 - **Neu: Jeder Skin durch und durch eigen**, von Trophäen und Tastatur bis Spielstart, Jahresrückblick und Ruhemodus
@@ -15,7 +18,7 @@
 - **Neu: Linux und macOS**, mit Proton beziehungsweise Wine für Windows-Spiele und Epic-Spielen ohne Epic-Launcher
 - **Neu: Windows-Steam auf dem Mac**, von Gameview eingerichtet (DirectX 10 und 11, kein DirectX 12)
 - **Spiele aus allen Launchern** (Steam, Epic, GOG, Xbox und mehr) mit Covern, Hintergrundbildern und Titelmusik
-- **Neu: Trophäen** mit Fortschritt und Seltenheit (Steam)
+- **Trophäen** mit Fortschritt und Seltenheit (Steam, GOG, Epic)
 - **Neu: Schnellmenü** mit Tonausgabe, Akkustand, FPS und Temperatur
 - **Neu: Screenshots und Clips** per Share-Taste, mit Galerie
 - **Neu: „Dein Jahr“**, der animierte Rückblick
@@ -36,4 +39,5 @@
 - Emulatoren und Spieldateien bringt Gameview nicht mit.
 - Der neue Spielstart wurde mit einem Testprogramm geprüft, noch nicht mit jedem Launcher. Hängt es, holt „Steam zeigen“ (oder der jeweilige Launcher) das Fenster nach vorne.
 - Aufnahmen und Share-Taste wurden noch nicht mit echter Spiele-Hardware getestet.
+- Bluetooth, WLAN, mehrere Monitore, Discord sowie die Trophäen von GOG und Epic wurden mit nachgestellten Geräten und Antworten geprüft, noch nicht mit echten.
 - Adaptive Trigger wurden bisher nur mit einem virtuellen Controller getestet.
