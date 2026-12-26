@@ -35,13 +35,14 @@ internal static class CoverArt
         return list;
     }
 
-    private static SKImage? ToSkia(Bitmap bitmap)
+    /// <param name="portrait">Querformat auf Hochformat zuschneiden.</param>
+    public static SKImage? ToSkia(Bitmap bitmap, bool portrait = true)
     {
         var type = bitmap.Format == PixelFormat.Rgba8888 ? SKColorType.Rgba8888 : bitmap.Format == PixelFormat.Bgra8888 ? SKColorType.Bgra8888 : SKColorType.Unknown;
         if (type == SKColorType.Unknown) return null;
         var (w, h) = (bitmap.PixelSize.Width, bitmap.PixelSize.Height);
-        // Querformat-Bilder wie Programmsymbole auf Hochformat zuschneiden
-        var cut = Math.Min(w, h * 2 / 3);
+        // Programmsymbole und andere Querformate
+        var cut = portrait ? Math.Min(w, h * 2 / 3) : w;
         var info = new SKImageInfo(w, h, type, SKAlphaType.Premul);
         var buffer = Marshal.AllocHGlobal(info.BytesSize);
         try

@@ -20,6 +20,7 @@ public sealed class GameArt : Panel
     /// <summary>Steht der Titel ohnehin daneben, bleibt das gemalte Cover ohne Schrift.</summary>
     public bool Named { init { _named = value; if (_filled) _label!.IsVisible = value; } }
     private Control? _label;
+    private Panel? _shade;
 
     /// <param name="wide">Querformat mit dem Hintergrundbild und dem Titel darüber.</param>
     /// <param name="later">Erst malen, wenn das Bild zum ersten Mal gebraucht wird. Hunderte Kacheln auf einmal halten sonst die Oberfläche an.</param>
@@ -44,19 +45,22 @@ public sealed class GameArt : Panel
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
             GradientStops = { new GradientStop(a, 0), new GradientStop(b, 1) }
         };
-        var seed = Hash(game.Title);
+        // Spalten, die sich in Wellen öffnen. Jedes Spiel hat sein eigenes Muster.
+        var random = new Random(Hash(game.Title));
         var shapes = new Canvas { Width = 100, Height = 100 };
-        for (var i = 0; i < 3; i++)
+        var (bars, wave, phase) = (8 + random.Next(6), 0.6 + random.NextDouble() * 1.2, random.NextDouble() * Math.Tau);
+        for (var i = 0; i < bars * 2; i++)
         {
-            var size = 38 + (seed >> (i * 5)) % 45;
-            var ring = new Ellipse { Width = size, Height = size, Stroke = Ui.Brush(c, 0.5 - i * 0.12), StrokeThickness = 3 + (seed >> (i * 3)) % 9 };
-            Canvas.SetLeft(ring, (seed >> (i * 4)) % 90 - 10);
-            Canvas.SetTop(ring, (seed >> (i * 6)) % 60 - 15);
-            shapes.Children.Add(ring);
+            var open = 0.5 + 0.44 * Math.Sin(i % bars / (double)bars * Math.Tau * wave + phase + (i < bars ? 0 : 1.9));
+            var bar = new Rectangle { Width = 100.0 / bars * open, Height = 50, Fill = Ui.Brush(c, 0.10 + 0.30 * open) };
+            Canvas.SetLeft(bar, (i % bars + (1 - open) / 2) * 100 / bars);
+            Canvas.SetTop(bar, i < bars ? 0 : 50);
+            shapes.Children.Add(bar);
         }
         Children.Add(new Viewbox { Stretch = Stretch.UniformToFill, Child = shapes });
         // Titel in fester Größe setzen und dann skalieren, damit er beim Wachsen der Kachel nicht neu umbricht
         var title = Ui.Text(game.Title, 23, Avalonia.Media.Colors.White, FontWeight.Bold);
+        title.FontSize = 23; // gehört zum Bild und wächst mit der Kachel, nicht mit der Schrift
         title.TextWrapping = TextWrapping.Wrap;
         title.LineHeight = 26;
         title.MaxLines = 4;
@@ -66,7 +70,7 @@ public sealed class GameArt : Panel
         if (!wide)
         {
             // Etwas Schatten unter die Schrift, sonst verschwindet sie auf hellen Farben
-            Children.Add(new Panel { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#66000000"), 1) } } });
+            Children.Add(_shade = new Panel { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#66000000"), 1) } } });
             Children.Add(label);
             Children.Add(_image);
             return;
@@ -87,6 +91,12 @@ public sealed class GameArt : Panel
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); _game.ArtChanged -= Reload; }
     private void Reload() { if (_wanted) { _wanted = false; Show(true); } }
 
+    private static readonly LinearGradientBrush Dusk = new()
+    {
+        StartPoint = new RelativePoint(0, 0.3, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#A8000000"), 0.5), new GradientStop(Color.Parse("#D8000000"), 1) }
+    };
+
     public static (Color, Color, Color) Colors(Game game)
     {
         var hue = Hash(game.Title) % 360;
@@ -103,9 +113,18 @@ public sealed class GameArt : Panel
         _wanted = on;
         if (!on) { _image.Source = null; _image.Opacity = 0; return; }
         Fill();
-        var bitmap = (_wide ? _game.HeroImage ?? _game.CoverImage : _game.CoverImage) is { } cover ? await Images.Load(cover, _decode) : null;
+        // Fehlt das Cover, wird aus dem Hintergrundbild eins: Der Titel bleibt dann darüber stehen
+        var borrowed = !_wide && _game.CoverImage is null && _game.HeroImage is not null;
+        var bitmap = (_wide ? _game.HeroImage ?? _game.CoverImage : _game.CoverImage ?? _game.HeroImage) is { } cover ? await Images.Load(cover, borrowed ? _decode * 2 : _decode) : null;
         var icon = bitmap is null && _game.IconExe is { } exe ? await Images.Load("icon:" + exe, 256) : null;
         if (!_wanted || (bitmap ?? icon) is not { } image) return;
+        if (!_wide && Children.IndexOf(_image) is var place && place != (borrowed && icon is null ? 1 : Children.Count - 1))
+        {
+            Children.Remove(_image);
+            Children.Insert(borrowed && icon is null ? 1 : Children.Count, _image);
+        }
+        // Auf einem fremden Bild braucht die Schrift mehr Schatten als auf dem gemalten Cover
+        if (borrowed && icon is null) _shade!.Background = Dusk;
         _image.Source = image;
         _image.Opacity = 1;
         if (icon is null)
@@ -166,7 +185,7 @@ public sealed class GameTile : NavItem
 }
 
 /// <summary>Waagerechte Reihe. Die gewählte Kachel steht immer links, die Reihe gleitet darunter hinweg.</summary>
-public sealed class Shelf : Panel
+public sealed class Shelf : Panel, IShelf
 {
     private readonly StackPanel _strip;
     private readonly List<NavItem> _items = [];

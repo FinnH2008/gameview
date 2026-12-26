@@ -18,7 +18,7 @@ internal sealed partial class Hud : Window
 
     public Hud()
     {
-        (Title, ShowInTaskbar, ShowActivated, Topmost, CanResize) = ("Gameview Anzeige", false, false, true, false);
+        (Title, ShowInTaskbar, ShowActivated, Topmost, CanResize) = (T("Gameview Anzeige"), false, false, true, false);
         WindowDecorations = WindowDecorations.None;
         SizeToContent = SizeToContent.WidthAndHeight;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
@@ -35,11 +35,15 @@ internal sealed partial class Hud : Window
 
     private void Dress()
     {
-        if (!OperatingSystem.IsWindows() || TryGetPlatformHandle()?.Handle is not { } handle) return;
-        // Durchklickbar, nie aktiv, nicht in Alt+Tab
+        (ClickThrough, Hidden) = Float(this);
+    }
+
+    /// <summary>Fenster, das nur zu sehen ist: durchklickbar, nie aktiv, nicht in Alt+Tab, auf Screenshots und Clips unsichtbar (ab Windows 10 2004).</summary>
+    internal static (bool ClickThrough, bool Hidden) Float(Window window)
+    {
+        if (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle()?.Handle is not { } handle) return default;
         SetWindowLongPtr(handle, -20, GetWindowLongPtr(handle, -20) | 0x20 | 0x80000 | 0x08000000 | 0x80);
-        ClickThrough = (GetWindowLongPtr(handle, -20) & 0x08000020) == 0x08000020;
-        Hidden = SetWindowDisplayAffinity(handle, 0x11); // auf Screenshots und Clips unsichtbar, ab Windows 10 2004
+        return ((GetWindowLongPtr(handle, -20) & 0x08000020) == 0x08000020, SetWindowDisplayAffinity(handle, 0x11));
     }
 
     public void Say(string text) { _message.Text = text; _until = DateTime.UtcNow.AddSeconds(2.5); Refresh(HudMode.Off, null, null); }
@@ -53,9 +57,9 @@ internal sealed partial class Hud : Window
             if (mode != HudMode.Off) parts.Add(v.Fps is { } f ? $"{f:N0} FPS" : "– FPS");
             if (mode == HudMode.Full)
             {
-                if (v.GpuTemperature is { } t) parts.Add($"Grafik {t:N0} °C");
-                if (v.Gpu is { } g) parts.Add($"{g:N0} %");
-                if (v.Cpu is { } c) parts.Add($"CPU {c:N0} %");
+                if (v.GpuTemperature is { } t) parts.Add(T($"Grafik {t:N0} °C"));
+                if (v.Gpu is { } g) parts.Add(Percent(g, "N0"));
+                if (v.Cpu is { } c) parts.Add("CPU " + Percent(c));
             }
             if (recording is { } since) parts.Add($@"● {DateTime.UtcNow - since:m\:ss}");
             _values.Text = string.Join("   ", parts);

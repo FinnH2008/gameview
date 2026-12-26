@@ -161,7 +161,7 @@ internal sealed class SoundTap : IDisposable
     {
         _capture = new WasapiLoopbackCapture();
         var format = _capture.WaveFormat;
-        if (format.BitsPerSample != 32) { _capture.Dispose(); throw new InvalidOperationException("Unbekanntes Tonformat"); }
+        if (format.BitsPerSample != 32) { _capture.Dispose(); throw new InvalidOperationException(T("Unbekanntes Tonformat")); }
         var step = (double)format.SampleRate / ClipWriter.Rate;
         _capture.DataAvailable += (_, e) =>
         {

@@ -53,19 +53,19 @@ public static class Tuning
     {
         TuneKind.Proton =>
         [
-            new("Standard"),
-            new("Ohne schnelle Synchronisation", ("PROTON_NO_NTSYNC", "1"), ("PROTON_NO_FSYNC", "1"), ("PROTON_NO_ESYNC", "1")),
-            new("Ohne DirectX 12", ("PROTON_NO_D3D12", "1")),
-            new("OpenGL statt Vulkan", ("PROTON_USE_WINED3D", "1"))
+            new(T("Standard")),
+            new(T("Ohne schnelle Synchronisation"), ("PROTON_NO_NTSYNC", "1"), ("PROTON_NO_FSYNC", "1"), ("PROTON_NO_ESYNC", "1")),
+            new(T("Ohne DirectX 12"), ("PROTON_NO_D3D12", "1")),
+            new(T("OpenGL statt Vulkan"), ("PROTON_USE_WINED3D", "1"))
         ],
-        TuneKind.LinuxWine => [new("Standard"), new("Ohne schnelle Synchronisation", ("WINEFSYNC", "0"), ("WINEESYNC", "0"))],
+        TuneKind.LinuxWine => [new(T("Standard")), new(T("Ohne schnelle Synchronisation"), ("WINEFSYNC", "0"), ("WINEESYNC", "0"))],
         TuneKind.MacWine =>
         [
-            new("Standard"),
-            new("Ohne schnelle Synchronisation", ("WINEMSYNC", "0"), ("WINEESYNC", "0")),
-            new("Ohne AVX", ("ROSETTA_ADVERTISE_AVX", "0"))
+            new(T("Standard")),
+            new(T("Ohne schnelle Synchronisation"), ("WINEMSYNC", "0"), ("WINEESYNC", "0")),
+            new(T("Ohne AVX"), ("ROSETTA_ADVERTISE_AVX", "0"))
         ],
-        _ => [new("Standard")]
+        _ => [new(T("Standard"))]
     };
 
     public static Recipe RecipeOf(TuneKind kind, GameTuning t)
@@ -90,9 +90,9 @@ public static class Tuning
     }
 
     public static string Label(TuneKind kind, string key) => string.Join(" + ", key.Split('-').Select(p =>
-        p == "standard" ? "Standard"
+        p == "standard" ? T("Standard")
         : p == "fsr" ? "FSR"
-        : p.StartsWith("limit") ? p[5..] + "er-Limit"
+        : p.StartsWith("limit") ? T($"{p[5..]}er-Limit")
         : p.StartsWith("start") && int.TryParse(p[5..], out var i) && i < Recipes(kind).Count ? Recipes(kind)[i].Name
         : p));
 

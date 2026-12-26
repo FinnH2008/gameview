@@ -110,6 +110,41 @@ internal static class SelfTest
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
 
+    /// <summary>Bewegt den echten Mauszeiger, klickt in ein eigenes Fenster und schreibt hinein, so wie der Controller in ein Anmeldefenster.</summary>
+    private static void CheckPointer(Action<string, bool, object?> check, List<string> log)
+    {
+        // Ein eigener Durchlauf, damit auch Klicks und Tasten von Windows ankommen
+        void Wait(int ms)
+        {
+            var frame = new Avalonia.Threading.DispatcherFrame();
+            Avalonia.Threading.DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromMilliseconds(ms));
+            Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame);
+        }
+        var pointer = new WindowsPointer();
+        WindowsPointer.Put(200, 200);
+        pointer.Move(40, 25);
+        check("Mauszeiger bewegt", WindowsPointer.Where == (240, 225), WindowsPointer.Where);
+        var field = new Avalonia.Controls.TextBox { FontSize = 30 };
+        var window = new Avalonia.Controls.Window { Width = 500, Height = 220, Position = new PixelPoint(100, 100), Content = field, Topmost = true };
+        window.Show();
+        window.Activate();
+        var halo = new PointerHalo(Skin.All[0]);
+        halo.Show();
+        halo.Follow(false);
+        Wait(500);
+        pointer.Press(MouseKey.Left, true);
+        pointer.Press(MouseKey.Left, false);
+        Wait(200);
+        pointer.Type("Größe@1");
+        pointer.Tap(SysKey.Back);
+        Wait(400);
+        var there = halo.Position + new PixelVector((int)(60 * halo.RenderScaling), (int)(60 * halo.RenderScaling));
+        check("Ring um den Zeiger", Math.Abs(there.X - 240) < 3 && Math.Abs(there.Y - 225) < 3, there);
+        log.Add($"INFO   Geschrieben: „{field.Text}“, Zeiger sichtbar: {WindowsPointer.Visible}, Vollbild vorne: {WindowsTools.FullscreenApp()}, Bildschirme: {string.Join(", ", MainView.Places(window.Screens).Select(p => $"{p.Key} {p.Area.Size}"))}");
+        halo.Close();
+        window.Close();
+    }
+
     /// <summary>Fragt die echten Dienste. Nur zur Ansicht, weil sie auch mal ausfallen dürfen.</summary>
     private static async Task CheckOnline(List<string> log)
     {
@@ -178,6 +213,18 @@ internal static class SelfTest
                 system.StayAwake();
                 helper.Kill();
             }
+            if (OperatingSystem.IsWindows())
+            {
+                // Beide Schnittstellen müssen antworten, auch wenn der PC gar kein Funkgerät hat
+                var wifi = new WindowsWifi().Look(true);
+                Check("WLAN antwortet", true, $"{wifi.State}, {wifi.Nets.Count} Netze");
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+                    using (var blue = new WindowsBluetooth())
+                    {
+                        var ready = Task.Run(blue.Start);
+                        Check("Bluetooth antwortet", Task.WhenAny(ready, Task.Delay(15000)).Result == ready && ready.IsCompletedSuccessfully, $"{blue.State}, {blue.Devices.Count} Geräte{(blue.Trouble is { } t ? ", " + t : "")}");
+                    }
+            }
             using (var pads = new Gamepads()) { pads.Poll(true); Check("SDL geladen", pads.Ready); }
 
             if (OperatingSystem.IsWindows()) CheckMusic(Check);
@@ -225,6 +272,7 @@ internal static class SelfTest
                 Check("Anzeige im Spiel", hud is { IsVisible: true, ClickThrough: true } && WindowsTools.FrontWindow == before, $"{hud.Bounds.Size}, durchklickbar {hud.ClickThrough}, Vordergrund unverändert {WindowsTools.FrontWindow == before}, auf Aufnahmen unsichtbar {hud.Hidden}");
                 hud.Refresh(HudMode.Off, new Vitals(null, null, null, null), null);
                 hud.Close();
+                CheckPointer(Check, log);
             }
         }
         catch (Exception e) { Check("Unerwarteter Fehler", false, e); }

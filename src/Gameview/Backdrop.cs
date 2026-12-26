@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -19,17 +20,22 @@ public sealed class Backdrop : Panel
     public Backdrop(Skin skin)
     {
         _skin = skin;
+        if (skin.Layout == HomeLayout.Rows)
+        {
+            // Nur Tinte, die einen Hauch von der Farbe des gewählten Spiels annimmt
+            Background = _ink = new SolidColorBrush(Blick.Ink) { Transitions = [new ColorTransition { Property = SolidColorBrush.ColorProperty, Duration = Ui.Span(700) }] };
+            _delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+            _delay.Tick += (_, _) => { _delay.Stop(); Tint(); };
+            return;
+        }
         Background = Vertical((skin.BgTop, 0), (skin.BgBottom, 1));
         // PS4- und Switch-Stil bleiben bewusst ruhig
-        if (skin.Layout is HomeLayout.Rows or HomeLayout.Dashboard or HomeLayout.Spotlight)
+        if (skin.Layout is HomeLayout.Dashboard or HomeLayout.Spotlight)
         {
-            _art.Opacity = skin.Layout == HomeLayout.Rows ? 0.6 : 1;
             Children.Add(_art);
             Children.Add(skin.Layout == HomeLayout.Spotlight
                 ? new Panel { Background = Vertical((Fade(skin.BgBottom, 0.65), 0), (Fade(skin.BgBottom, 0.10), 0.35), (Fade(skin.BgBottom, 0.92), 1)) }
-                : skin.Layout == HomeLayout.Dashboard
-                ? new Panel { Background = Vertical((Fade(skin.BgBottom, 0.60), 0), (Fade(skin.BgBottom, 0.15), 0.25), (Fade(skin.BgBottom, 0.88), 0.8), (skin.BgBottom, 1)) }
-                : new Panel { Background = Vertical((Fade(skin.BgBottom, 0.35), 0), (Fade(skin.BgBottom, 0.75), 0.35), (skin.BgBottom, 0.62)) });
+                : new Panel { Background = Vertical((Fade(skin.BgBottom, 0.60), 0), (Fade(skin.BgBottom, 0.15), 0.25), (Fade(skin.BgBottom, 0.88), 0.8), (skin.BgBottom, 1)) });
         }
         Children.Add(new Ambient(skin));
         // Beim schnellen Durchblättern nicht jedes Bild laden
@@ -60,7 +66,16 @@ public sealed class Backdrop : Panel
 
     private void Reload() { _delay.Stop(); _delay.Start(); }
 
-    public void Clear() { Show(null); _delay.Stop(); Update(); }
+    public void Clear() { if (_ink is not null) return; Show(null); _delay.Stop(); Update(); }
+
+    private readonly SolidColorBrush? _ink;
+
+    private async void Tint()
+    {
+        if (_game is not { } game) return;
+        var shot = (game.HeroImage ?? game.CoverImage) is { } source ? await Blick.Load(source, 640) : null;
+        if (_game == game) _ink!.Color = Blick.Tinted((shot ?? Blick.Poster(game, 192, 124)).Tint);
+    }
 
     private async void Update()
     {

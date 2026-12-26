@@ -7,6 +7,20 @@ namespace Gameview;
 
 public enum PadAction { Up, Down, Left, Right, Confirm, Back, Favorite, Menu, PrevTab, NextTab, PrevFilter, NextFilter, Search, System, Home }
 
+/// <summary>Eine Reihe, in der man seitlich blättert und die sich ihre Stelle merkt.</summary>
+public interface IShelf
+{
+    NavItem? Selected { get; }
+    NavItem? Neighbor(NavItem item, int step);
+    void Select(NavItem item);
+}
+
+/// <summary>Eine Wand, in der sich Felder öffnen. Sie weiß selbst, was darüber und darunter liegt.</summary>
+public interface IWall
+{
+    NavItem? Next(NavItem item, PadAction dir);
+}
+
 /// <summary>Alles, was man mit dem Controller anwählen kann.</summary>
 public class NavItem : Border
 {
@@ -20,8 +34,11 @@ public class NavItem : Border
     public Action? Confirm { get; set; }
     public Action? OnFocus { get; set; }
     public Action<bool>? Look { get; set; }
-    public Shelf? Shelf { get; set; }
+    public IShelf? Shelf { get; set; }
+    public IWall? Wall { get; set; }
     public bool Focused { get; private set; }
+    /// <summary>false: zeigt selbst deutlich genug, dass es gewählt ist, und braucht keinen Rahmen.</summary>
+    public bool Framed { get; set; } = true;
 
     private static readonly Cursor Hand = new(StandardCursorType.Hand);
 
@@ -111,6 +128,7 @@ public sealed class Navigator(Visual root)
             Focus(next);
             return true;
         }
+        if (Current.Wall?.Next(Current, dir) is { } field) { Focus(field); return true; }
         if (dir == PadAction.Right && Current.RightGroup is { } column)
         {
             var into = _last.TryGetValue(column, out var before) && items.Contains(before) ? before : items.FirstOrDefault(i => i.Group == column);
@@ -154,7 +172,7 @@ public sealed class Navigator(Visual root)
     private static void Reveal(NavItem item)
     {
         if (item.FindAncestorOfType<ScrollViewer>() is not { Content: Control content } scroll) return;
-        Control target = item.Shelf is { } s ? s : item;
+        var target = item.Shelf as Control ?? item;
         if (target.TranslatePoint(default, content) is not { } p) return;
         var y = p.Y + target.Bounds.Height / 2 - scroll.Viewport.Height / 2;
         var max = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);

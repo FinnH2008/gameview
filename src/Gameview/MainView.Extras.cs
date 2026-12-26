@@ -36,9 +36,9 @@ public sealed partial class MainView
 
     private void ChangeArt(Game g, bool hero, Action done)
     {
-        void Pick() => PickImage(hero ? "Hintergrund wählen" : "Cover wählen", !hero, file => { Model.SetArt(g, hero, file); done(); });
+        void Pick() => PickImage(hero ? T("Hintergrund wählen") : T("Cover wählen"), !hero, file => { Model.SetArt(g, hero, file); done(); });
         if ((hero ? g.CustomHero : g.CustomCover) is null) { Pick(); return; }
-        Menu(hero ? "Hintergrund" : "Cover", "", [("Anderes Bild wählen", "image", Pick), ("Original wiederherstellen", null, () => { Model.SetArt(g, hero, null); done(); }), ("Abbrechen", null, () => { })]);
+        Menu(hero ? T("Hintergrund") : T("Cover"), "", [(T("Anderes Bild wählen"), "image", Pick), (T("Original wiederherstellen"), null, () => { Model.SetArt(g, hero, null); done(); }), (T("Abbrechen"), null, () => { })]);
     }
 
     // ---------- Ordner ----------
@@ -48,30 +48,30 @@ public sealed partial class MainView
         void Toggle(string name)
         {
             Model.ToggleInFolder(name, g);
-            Toast(Model.Folder(name)!.Games.Contains(g.Id) ? $"{g.Title} liegt jetzt in „{name}“" : $"{g.Title} ist nicht mehr in „{name}“");
+            Toast(Model.Folder(name)!.Games.Contains(g.Id) ? T($"{g.Title} liegt jetzt in „{name}“") : T($"{g.Title} ist nicht mehr in „{name}“"));
             if (done is null) Rebuild(); else done();
         }
         var options = Model.Config.Folders.Take(7).Select(f => (f.Name, (string?)(f.Games.Contains(g.Id) ? "check" : "folder"), (Action)(() => Toggle(f.Name)))).ToList();
-        options.Add(("Neuer Ordner", "plus", () => ShowKeyboard("Name des Ordners", "", name =>
+        options.Add((T("Neuer Ordner"), "plus", () => ShowKeyboard(T("Name des Ordners"), "", name =>
         {
-            if (Model.Folder(name) is { } existing && existing.Games.Contains(g.Id)) Toast($"{g.Title} liegt schon in „{existing.Name}“");
+            if (Model.Folder(name) is { } existing && existing.Games.Contains(g.Id)) Toast(T($"{g.Title} liegt schon in „{existing.Name}“"));
             else Toggle(name);
         })));
-        options.Add(("Abbrechen", null, () => { }));
-        Menu("In Ordner legen", g.Title, options, about: g);
+        options.Add((T("Abbrechen"), null, () => { }));
+        Menu(T("In Ordner legen"), g.Title, options, about: g);
     }
 
     /// <param name="done">Bekommt den neuen Namen oder null, wenn der Ordner gelöscht wurde.</param>
     public void EditFolder(GameFolder folder, Action<string?> done) => Menu(folder.Name, "", [
-        ("Umbenennen", null, () => ShowKeyboard("Name des Ordners", folder.Name, name =>
+        (T("Umbenennen"), null, () => ShowKeyboard(T("Name des Ordners"), folder.Name, name =>
         {
-            if (Model.Folder(name) is { } other && other != folder) { Toast($"Den Ordner „{other.Name}“ gibt es schon"); return; }
+            if (Model.Folder(name) is { } other && other != folder) { Toast(T($"Den Ordner „{other.Name}“ gibt es schon")); return; }
             Model.Store.Update(_ => folder.Name = name);
             done(name);
         })),
-        ("Ordner löschen", null, () => Ask($"„{folder.Name}“ löschen?", "Die Spiele bleiben installiert und in deiner Bibliothek.",
-            ("Löschen", () => { Model.Store.Update(c => c.Folders.Remove(folder)); done(null); }), ("Abbrechen", () => { }))),
-        ("Schließen", null, () => { })
+        (T("Ordner löschen"), null, () => Ask(T($"„{folder.Name}“ löschen?"), T("Die Spiele bleiben installiert und in deiner Bibliothek."),
+            (T("Löschen"), () => { Model.Store.Update(c => c.Folders.Remove(folder)); done(null); }), (T("Abbrechen"), () => { }))),
+        (T("Schließen"), null, () => { })
     ]);
 
     // ---------- Bildauswahl ----------
@@ -85,7 +85,7 @@ public sealed partial class MainView
         {
             Remove(me!);
             try { done(file); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast("Das Bild ließ sich nicht kopieren: " + e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast(T("Das Bild ließ sich nicht kopieren: ") + e.Message); }
         }
         double w = portrait ? 180 : 288, h = portrait ? 270 : 162;
         var grid = new WrapPanel { ItemSpacing = 12, LineSpacing = 12 };
@@ -103,13 +103,13 @@ public sealed partial class MainView
             grid.Children.Add(item);
         }
         var scroll = new ScrollViewer { Content = grid, Height = 580, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
-        var browse = Option("Andere Datei suchen (Maus nötig)", "folder", async () =>
+        var browse = Option(T("Andere Datei suchen (Maus nötig)"), "folder", async () =>
         {
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             var chosen = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = [FilePickerFileTypes.ImageAll] });
             if (chosen.FirstOrDefault()?.TryGetLocalPath() is { } file) Choose(file);
         });
-        var text = files.Count == 0 ? "In Bilder, Downloads und auf dem Desktop liegen keine Bilder." : "Neueste Bilder aus Bilder, Downloads und Desktop";
+        var text = files.Count == 0 ? T("In Bilder, Downloads und auf dem Desktop liegen keine Bilder.") : T("Neueste Bilder aus Bilder, Downloads und Desktop");
         me = Push(files.Count == 0 ? Card(title, text, 900, browse) : Card(title, text, 1590, scroll, browse));
     }
 
@@ -131,11 +131,12 @@ public sealed partial class MainView
 
     public void PlayBoot()
     {
-        if (_boot is not null) return;
+        if (_boot is not null || Ui.Calm) return;
         Sound(Sfx.Boot);
         var funke = new FunkeSprite(BootFx.Flight, BootFx.Coat(Skin)) { Steady = true };
         var logo = new BootFx(Skin) { Steady = true };
-        var boot = _boot = new Panel { Children = { logo, funke }, Transitions = [Ui.Number(OpacityProperty, 450)] };
+        var boot = _boot = new Panel { Children = { logo }, Transitions = [Ui.Number(OpacityProperty, 450)] };
+        if (Skin.Id != "gameview") boot.Children.Add(funke);
         _surface.Children.Add(boot);
         void End() { if (_boot == boot) SkipBoot(); }
         logo.Done += End;

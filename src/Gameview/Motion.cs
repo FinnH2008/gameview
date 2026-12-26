@@ -19,6 +19,10 @@ public readonly record struct PadFeel
     public bool Touchpad { get; init; }
     /// <summary>Finger auf dem Touchfeld, je Achse 0 bis 1.</summary>
     public (double X, double Y)? Touch { get; init; }
+    /// <summary>Touchfeld eingedrückt.</summary>
+    public bool TouchClick { get; init; }
+    /// <summary>Steuerkreuz, je Achse -1, 0 oder 1.</summary>
+    public (int X, int Y) Cross { get; init; }
     public bool Adaptive { get; init; }
 }
 

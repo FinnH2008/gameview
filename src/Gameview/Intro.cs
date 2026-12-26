@@ -35,7 +35,7 @@ public sealed partial class Intro : Panel
         ["ps5"] = (Shape.Ribbons, "#24408F", "#04060F", [-3, 4, 9, 12], 0.7),
         ["ps4"] = (Shape.Waves, "#0E4FA8", "#020A22", [-5, 2, 10, 14], 0.4),
         ["switch"] = (Shape.Halves, "#8C1030", "#06202C", [5, 12, 16, 21], 0.8),
-        ["gameview"] = (Shape.Shelf, "#7A4A12", "#04140F", [-7, 5, 9, 16], 0.6)
+        ["gameview"] = (Shape.Slits, "#A8401C", "#0D0E14", [-7, 5, 9, 16], 0.6)
     };
 
     private readonly MainView _view;
@@ -159,7 +159,7 @@ public sealed partial class Intro : Panel
         {
             _waitBar = new Border { Height = 3, Width = 0, CornerRadius = new CornerRadius(1.5), Background = Ui.Brush(Color.Parse("#FFD9A0"), 0.9), HorizontalAlignment = HorizontalAlignment.Left, Transitions = [Ui.Number(WidthProperty, 220)] };
             var line = new Panel { Width = 300, Height = 3, Children = { new Border { CornerRadius = new CornerRadius(1.5), Background = Ui.Brush(Colors.White, 0.12) }, _waitBar } };
-            _wait = Ui.Column(24, Ui.Text("Gleich geht das Licht an.", 28, Color.Parse("#A8B0C4")).At(HorizontalAlignment.Center, VerticalAlignment.Center), line).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 150));
+            _wait = Ui.Column(24, Ui.Text(T("Gleich geht das Licht an."), 28, Color.Parse("#A8B0C4")).At(HorizontalAlignment.Center, VerticalAlignment.Center), line).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 150));
             _wait.Transitions = [Ui.Number(OpacityProperty, 500)];
             Children.Add(_wait);
         }
@@ -245,8 +245,8 @@ public sealed partial class Intro : Panel
                 Title("");
                 Hints();
                 _woke = false;
-                After(1.6, () => Title("Da ist etwas."));
-                After(3.4, () => Hints((PadAction.Confirm, "gedrückt halten")));
+                After(1.6, () => Title(T("Da ist etwas.")));
+                After(3.4, () => Hints((PadAction.Confirm, T("gedrückt halten"))));
                 break;
 
             case Chapter.Bang:
@@ -265,8 +265,8 @@ public sealed partial class Intro : Panel
                 {
                     World.Form(IntroFigure.Text("GAMEVIEW", new SKColor(150, 200, 255), new SKColor(255, 150, 220)), 1.9, 0.9);
                     WriteName();
-                    Title("Und er macht aus deinem PC eine Konsole.");
-                    Hints((PadAction.Confirm, "Weiter"), (PadAction.System, "Überspringen"));
+                    Title(T("Und er macht aus deinem PC eine Konsole."));
+                    Hints((PadAction.Confirm, T("Weiter")), (PadAction.System, T("Überspringen")));
                 });
                 break;
 
@@ -283,8 +283,8 @@ public sealed partial class Intro : Panel
                 Score.Chord(-7, 5, 9, 12);
                 (Score.Pad, Score.Brightness, Score.Energy, Score.Pulse) = (0.75, 0.6, 0.45, true);
                 World.Funke.Coat = Funke.Warm;
-                After(0.3, () => Say(Funke.Stars > 1 ? $"{Funke.Stars} Sterne! Kommt alle her!" : "Kommt alle her!", Mood.Happy, 2.4));
-                Hints((PadAction.Confirm, "Weiter"), (PadAction.Back, "Zurück"), (PadAction.System, "Überspringen"));
+                After(0.3, () => Say(Funke.Stars > 1 ? T($"{Funke.Stars} Sterne! Kommt alle her!") : T("Kommt alle her!"), Mood.Happy, 2.4));
+                Hints((PadAction.Confirm, T("Weiter")), (PadAction.Back, T("Zurück")), (PadAction.System, T("Überspringen")));
                 ShowGames();
                 break;
 
@@ -303,7 +303,7 @@ public sealed partial class Intro : Panel
                 World.Tint(Color.Parse("#3C6BE0"), Color.Parse("#0A0F2C"));
                 World.Warp();
                 (Score.Pulse, Score.Energy) = (false, 0);
-                Say("Mir nach!", Mood.Happy, 1.2);
+                Say(T("Mir nach!"), Mood.Happy, 1.2);
                 Score.Whoosh(0, 0.5, 2.1, true);
                 Score.Chord(0, 7, 12, 19);
                 for (var i = 0; i < 6; i++)
@@ -353,13 +353,13 @@ public sealed partial class Intro : Panel
         World.Tint(Color.Parse("#173A8A"), Color.Parse("#050A1E"));
         World.Form(IntroFigure.Device(set), 1.7, 0.6);
         var her = set == GlyphSet.PlayStation ? "sie" : "ihn";
-        var how = _feel?.Pose is null ? $"Kipp {her} mit dem linken Stick." : $"Beweg {her}, {(her == "sie" ? "sie" : "er")} macht alles mit.";
+        var how = _feel?.Pose is null ? T($"Kipp {her} mit dem linken Stick.") : T($"Beweg {her}, {(her == "sie" ? "sie" : "er")} macht alles mit.");
         Title(set switch
         {
-            GlyphSet.PlayStation => "Das ist deine DualSense.", GlyphSet.Ps4 => "Das ist dein DualShock 4.", GlyphSet.Switch => "Das ist dein Switch-Controller.",
-            GlyphSet.Keyboard => "Das ist deine Tastatur.", GlyphSet.Xbox360 => "Das ist dein Xbox-360-Controller.", _ => "Das ist dein Xbox-Controller."
-        }, set == GlyphSet.Keyboard ? "Drück ein paar Tasten. Oder schließ einen Controller an und sieh zu, was passiert." : $"{how} Drück ein paar Tasten{(_feel?.Touchpad == true ? " und streich über das Touchfeld" : "")}.");
-        if (_feel is null) Hints((PadAction.Confirm, "Weiter")); else Hints((PadAction.Confirm, "Demo starten"), (PadAction.System, "Demo überspringen"));
+            GlyphSet.PlayStation => T("Das ist deine DualSense."), GlyphSet.Ps4 => T("Das ist dein DualShock 4."), GlyphSet.Switch => T("Das ist dein Switch-Controller."),
+            GlyphSet.Keyboard => T("Das ist deine Tastatur."), GlyphSet.Xbox360 => T("Das ist dein Xbox-360-Controller."), _ => T("Das ist dein Xbox-Controller.")
+        }, set == GlyphSet.Keyboard ? T("Drück ein paar Tasten. Oder schließ einen Controller an und sieh zu, was passiert.") : T($"{how} Drück ein paar Tasten{(_feel?.Touchpad == true ? T(" und streich über das Touchfeld") : "")}."));
+        if (_feel is null) Hints((PadAction.Confirm, T("Weiter"))); else Hints((PadAction.Confirm, T("Demo starten")), (PadAction.System, T("Demo überspringen")));
     }
 
     private void ShowGames()
@@ -391,10 +391,10 @@ public sealed partial class Intro : Panel
     private void CountGames(bool animate)
     {
         var games = _view.Model.Visible.ToList();
-        if (_view.Model.Scanning) { Title("Ich suche deine Spiele …", "", animate); return; }
-        if (games.Count == 0) { Title("Noch ist hier Platz.", "Sobald du ein Spiel installierst, erscheint es von selbst.", animate); return; }
-        var stores = games.GroupBy(g => g.Store).OrderByDescending(g => g.Count()).Take(4).Select(g => $"{g.Key} {g.Count()}");
-        Title(games.Count == 1 ? "Ein Spiel gehört dir schon." : $"{games.Count} Spiele warten auf dich.", string.Join("   ·   ", stores), animate);
+        if (_view.Model.Scanning) { Title(T("Ich suche deine Spiele …"), "", animate); return; }
+        if (games.Count == 0) { Title(T("Noch ist hier Platz."), T("Sobald du ein Spiel installierst, erscheint es von selbst."), animate); return; }
+        var stores = games.GroupBy(g => g.From).OrderByDescending(g => g.Count()).Take(4).Select(g => $"{g.Key} {g.Count()}");
+        Title(games.Count == 1 ? T("Ein Spiel gehört dir schon.") : T($"{games.Count} Spiele warten auf dich."), string.Join("   ·   ", stores), animate);
     }
 
     private void OnGames() => Dispatcher.UIThread.Post(() =>
@@ -440,9 +440,9 @@ public sealed partial class Intro : Panel
         (Score.Energy, Score.Pulse) = (0.35, false);
         for (var i = 0; i < 5; i++) Score.Ring(i + 4, 0.12, i * 0.4 - 0.8);
         WriteName();
-        After(2.3, () => Say(_name == new Config().ProfileName ? "Wie heißt du?" : $"Hallo {_name}!", Mood.Happy));
-        Title("Das hier ist jetzt deins.");
-        Hints((PadAction.Confirm, "Los geht’s"), (PadAction.Menu, "Name ändern"), (PadAction.Back, "Zurück"));
+        After(2.3, () => Say(Config.Unnamed(_name) ? T("Wie heißt du?") : T($"Hallo {_name}!"), Mood.Happy));
+        Title(T("Das hier ist jetzt deins."));
+        Hints((PadAction.Confirm, T("Los geht’s")), (PadAction.Menu, T("Name ändern")), (PadAction.Back, T("Zurück")));
     }
 
     // ---------- Eingabe ----------
@@ -504,7 +504,7 @@ public sealed partial class Intro : Panel
             case Chapter.Name:
                 if (!ready) return;
                 if (action == PadAction.Confirm) Enter(Chapter.Leaving);
-                else if (action == PadAction.Menu) _view.ShowKeyboard("Dein Name", _name == new Config().ProfileName ? "" : _name, name => { if (name.Trim() is { Length: > 0 } n) { _name = n; ShowName(); } });
+                else if (action == PadAction.Menu) _view.ShowKeyboard(T("Dein Name"), Config.Unnamed(_name) ? "" : _name, name => { if (name.Trim() is { Length: > 0 } n) { _name = n; ShowName(); } });
                 else if (action == PadAction.Back) Enter(Chapter.Skins);
                 return;
         }

@@ -20,7 +20,7 @@ public static class Decor
     private static Color C(string s) => Color.Parse(s);
 
     public static Metal Of(Trophy t) => t.Percent switch { > 0 and < 10 => Metal.Gold, > 0 and < 35 => Metal.Silver, _ => Metal.Bronze };
-    public static string Rarity(double percent) => percent switch { < 5 => "Extrem selten", < 10 => "Sehr selten", < 35 => "Selten", < 60 => "Ungewöhnlich", _ => "Häufig" };
+    public static string Rarity(double percent) => percent switch { < 5 => T("Extrem selten"), < 10 => T("Sehr selten"), < 35 => T("Selten"), < 60 => T("Ungewöhnlich"), _ => T("Häufig") };
 
     public static Color Tint(Metal m) => m switch { Metal.Gold => C("#F2BE45"), Metal.Silver => C("#C9D3DF"), Metal.Platinum => C("#A9DBFF"), _ => C("#D08A55") };
 
@@ -41,7 +41,7 @@ public static class Decor
         var scroll = new ScrollViewer
         {
             Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Transitions = [new VectorTransition { Property = ScrollViewer.OffsetProperty, Duration = TimeSpan.FromMilliseconds(220), Easing = new CubicEaseOut() }]
+            Transitions = [new VectorTransition { Property = ScrollViewer.OffsetProperty, Duration = Ui.Span(220), Easing = new CubicEaseOut() }]
         };
         var (shownTop, shownBottom, shownHeight) = (0.0, 0.0, 0.0);
         scroll.PropertyChanged += (_, e) =>
@@ -99,6 +99,7 @@ public static class Decor
     /// <summary>Etwas über eine kurze Zeit laufen lassen, von 0 bis 1 und sanft auslaufend.</summary>
     public static void Tween(Control c, double ms, Action<double> step)
     {
+        if (Ui.Calm) { step(1); return; }
         step(0);
         var started = false;
         c.AttachedToVisualTree += (_, _) =>
@@ -119,12 +120,6 @@ public static class Decor
             Next();
         };
     }
-
-    /// <summary>Lichtkegel einer Lampe von oben.</summary>
-    public static Control Spot(double width, double height, Color color, double strength) => new Path
-    {
-        Width = width, Height = height, IsHitTestVisible = false, Stretch = Stretch.Fill, Data = Geometry.Parse("M38 0 H62 L100 100 H0 Z"), Fill = Fade(Alpha(color, strength), Alpha(color, 0))
-    };
 
     private static readonly string[] StickerShapes =
     [
@@ -217,7 +212,7 @@ public sealed class Cup : Control
 
     public void Shine()
     {
-        if (!_won) return;
+        if (!_won || Ui.Calm) return;
         _from = Environment.TickCount64;
         if (_shine < 0) { _shine = 0; Step(); }
     }
@@ -388,48 +383,17 @@ public sealed class Gauge : Control
                 break;
             }
             default:
-                Dial(g, w, h);
+            {
+                // Spalten, die sich öffnen, soweit der Wert reicht
+                const int slits = 24;
+                var pitch = w / slits;
+                for (var i = 0; i < slits; i++)
+                {
+                    var open = Math.Clamp(Value * slits - i, 0, 1);
+                    g.DrawRectangle(Ui.Brush(open > 0 ? Blick.Bone : Color.Parse("#4A4C53")), null, new Rect(i * pitch, 0, 1.5 + (pitch * 0.66 - 1.5) * open, h));
+                }
                 break;
+            }
         }
-    }
-
-    /// <summary>Instrument mit Messingrand und Zeiger.</summary>
-    private void Dial(DrawingContext g, double w, double h)
-    {
-        var r = Math.Min(w, h) / 2 - 2;
-        var c = new Point(w / 2, h / 2);
-        LinearGradientBrush Brass(bool turned) => new()
-        {
-            StartPoint = new RelativePoint(turned ? 1 : 0, turned ? 1 : 0, RelativeUnit.Relative), EndPoint = new RelativePoint(turned ? 0 : 1, turned ? 0 : 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.Parse("#FFF0C8"), 0), new GradientStop(Color.Parse("#C58C3C"), 0.45), new GradientStop(Color.Parse("#6A4314"), 1) }
-        };
-        g.DrawEllipse(Ui.Brush(Colors.Black, 0.35), null, c + new Point(0, r * 0.05), r, r);
-        g.DrawEllipse(Brass(false), null, c, r, r);
-        g.DrawEllipse(Brass(true), null, c, r * 0.92, r * 0.92);
-        g.DrawEllipse(new RadialGradientBrush { GradientStops = { new GradientStop(Color.Parse("#FFF8E8"), 0), new GradientStop(Color.Parse("#F3E3C2"), 0.8), new GradientStop(Color.Parse("#D8BE8E"), 1) } }, null, c, r * 0.86, r * 0.86);
-        const double from = Math.PI * 0.75, sweep = Math.PI * 1.5;
-        Point On(double angle, double radius) => c + new Point(Math.Cos(angle) * radius * r, Math.Sin(angle) * radius * r);
-        for (var i = 0; i <= 30; i++)
-        {
-            var a = from + sweep * i / 30;
-            var strong = i % 5 == 0;
-            g.DrawLine(new Pen(Ui.Brush(i > 25 ? Color.Parse("#C23B22") : Color.Parse("#3A2610")), strong ? r * 0.03 : r * 0.013, null, PenLineCap.Round), On(a, strong ? 0.66 : 0.72), On(a, 0.79));
-        }
-        var needle = from + sweep * Math.Clamp(Value, 0, 1);
-        var side = new Point(Math.Cos(needle + Math.PI / 2), Math.Sin(needle + Math.PI / 2)) * r * 0.035;
-        var shape = new StreamGeometry();
-        using (var s = shape.Open())
-        {
-            s.BeginFigure(On(needle, 0.72), true);
-            s.LineTo(c + side);
-            s.LineTo(On(needle + Math.PI, 0.16));
-            s.LineTo(c - side);
-            s.EndFigure(true);
-        }
-        using (g.PushTransform(Matrix.CreateTranslation(0, r * 0.03))) g.DrawGeometry(Ui.Brush(Colors.Black, 0.22), null, shape);
-        g.DrawGeometry(Ui.Brush(Color.Parse("#D0481E")), null, shape);
-        g.DrawEllipse(Brass(false), null, c, r * 0.10, r * 0.10);
-        // Glas
-        g.DrawEllipse(Decor.Fade(Color.Parse("#50FFFFFF"), Color.Parse("#00FFFFFF")), null, c - new Point(0, r * 0.36), r * 0.62, r * 0.40);
     }
 }

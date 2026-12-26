@@ -23,23 +23,23 @@ public sealed partial class MainView
         var options = new List<Control>();
         var recipes = Tuning.Recipes(kind);
         if (Tuning.CanLimit(kind))
-            options.Add(Entry("limit", "Bildraten-Limit: " + (t.FrameLimit == 0 ? "aus" : t.FrameLimit.ToString()),
+            options.Add(Entry("limit", T("Bildraten-Limit: ") + (t.FrameLimit == 0 ? T("aus") : t.FrameLimit.ToString()),
                 x => x.FrameLimit = Tuning.Limits[(Array.IndexOf(Tuning.Limits, x.FrameLimit) + 1) % Tuning.Limits.Length]));
         if (Tuning.CanUpscale(kind))
-            options.Add(Entry("fsr", "Hochskalieren (FSR): " + (t.Upscaling ? "an" : "aus"), x => x.Upscaling = !x.Upscaling));
-        options.Add(Entry("hud", "Leistungsanzeige: " + (t.Overlay ? "an" : "aus"), x => x.Overlay = !x.Overlay));
+            options.Add(Entry("fsr", T("Hochskalieren (FSR): ") + (t.Upscaling ? T("an") : T("aus")), x => x.Upscaling = !x.Upscaling));
+        options.Add(Entry("hud", T("Leistungsanzeige: ") + (t.Overlay ? T("an") : T("aus")), x => x.Overlay = !x.Overlay));
         if (recipes.Count > 1)
-            options.Add(Entry("recipe", "Start: " + Tuning.RecipeOf(kind, t).Name, x => { x.Recipe = (x.Recipe + 1) % recipes.Count; x.Proven = false; }));
+            options.Add(Entry("recipe", T("Start: ") + Tuning.RecipeOf(kind, t).Name, x => { x.Recipe = (x.Recipe + 1) % recipes.Count; x.Proven = false; }));
         if (kind == TuneKind.LinuxSteam)
-            options.Add(Option("Startoptionen für Steam kopieren", null, async () =>
+            options.Add(Option(T("Startoptionen für Steam kopieren"), null, async () =>
             {
                 var line = Tuning.LaunchOptions(Model.TuneEnvironment(g));
                 if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(line);
-                Toast("Kopiert. In Steam: Spiel › Eigenschaften › Startoptionen einfügen.");
+                Toast(T("Kopiert. In Steam: Spiel › Eigenschaften › Startoptionen einfügen."));
             }, "copy"));
-        options.Add(Option("Fertig", "check", Close));
+        options.Add(Option(T("Fertig"), "check", Close));
 
-        me = Push(Card("Leistung", TuningText(kind, t), 820, options.ToArray()), Close);
+        me = Push(Card(T("Leistung"), TuningText(kind, t), 820, options.ToArray()), Close);
         if (focus is not null) Nav.FocusKey(focus);
     }
 
@@ -49,15 +49,15 @@ public sealed partial class MainView
         if (t.Measured.Count > 0)
         {
             var best = t.Measured.MaxBy(m => m.Low)!;
-            lines.Add("Beim Spielen gemessen:");
+            lines.Add(T("Beim Spielen gemessen:"));
             lines.AddRange(t.Measured.OrderByDescending(m => m.Low).Take(4).Select(m =>
-                $"{Tuning.Label(kind, m.Key)}: {m.Fps:N0} Bilder/s, in schwachen Momenten {m.Low:N0}{(m == best && t.Measured.Count > 1 ? "  ✓" : "")}"));
+                T($"{Tuning.Label(kind, m.Key)}: {m.Fps:N0} Bilder/s, in schwachen Momenten {m.Low:N0}{(m == best && t.Measured.Count > 1 ? "  ✓" : "")}")));
         }
         else if (Tuning.CanMeasure(kind))
-            lines.Add(Model.HasMeter ? "Gameview misst beim Spielen mit. Ab etwa zwei Minuten steht hier das Ergebnis."
-                : "Zum Messen das Paket „mangohud“ installieren.");
-        if (kind == TuneKind.LinuxSteam) lines.Add("Steam startet selbst: Nach einer Änderung die Startoptionen neu kopieren.");
-        if (Tuning.CanUpscale(kind) && t.Upscaling) lines.Add("FSR wirkt, wenn im Spiel eine kleinere Auflösung als die des Bildschirms eingestellt ist (GE-Proton).");
+            lines.Add(Model.HasMeter ? T("Gameview misst beim Spielen mit. Ab etwa zwei Minuten steht hier das Ergebnis.")
+                : T("Zum Messen das Paket „mangohud“ installieren."));
+        if (kind == TuneKind.LinuxSteam) lines.Add(T("Steam startet selbst: Nach einer Änderung die Startoptionen neu kopieren."));
+        if (Tuning.CanUpscale(kind) && t.Upscaling) lines.Add(T("FSR wirkt, wenn im Spiel eine kleinere Auflösung als die des Bildschirms eingestellt ist (GE-Proton)."));
         return string.Join("\n", lines);
     }
 
@@ -74,11 +74,11 @@ public sealed partial class MainView
         if (t.Proven || seconds >= Tuning.SuspectSeconds) return;
 
         var next = (t.Recipe + 1) % recipes.Count;
-        var what = seconds > 0 ? $"war nach {seconds} Sekunden wieder zu" : "ist nicht aufgetaucht";
+        var what = seconds > 0 ? T($"war nach {seconds} Sekunden wieder zu") : T("ist nicht aufgetaucht");
         Ask($"{g.Title} {what}", next == 0
-                ? "Alle Start-Einstellungen sind durchprobiert. Ich kann wieder mit „Standard“ anfangen."
-                : $"Lief es nicht richtig? Dann probiere ich beim nächsten Start: {recipes[next].Name}.",
-            (next == 0 ? "Zurück auf Standard" : "Anders probieren", () => Model.ChangeTuning(g, x => x.Recipe = next)),
-            ("War in Ordnung", () => Model.ChangeTuning(g, x => x.Proven = true)));
+                ? T("Alle Start-Einstellungen sind durchprobiert. Ich kann wieder mit „Standard“ anfangen.")
+                : T($"Lief es nicht richtig? Dann probiere ich beim nächsten Start: {recipes[next].Name}."),
+            (next == 0 ? T("Zurück auf Standard") : T("Anders probieren"), () => Model.ChangeTuning(g, x => x.Recipe = next)),
+            (T("War in Ordnung"), () => Model.ChangeTuning(g, x => x.Proven = true)));
     }
 }

@@ -18,7 +18,7 @@ public static class Captures
         var bad = "<>:\"/\\|?*".ToHashSet();
         var name = new string(title.Select(c => bad.Contains(c) || char.IsControl(c) ? ' ' : c).ToArray());
         name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.', ' ');
-        return name.Length == 0 ? "Spiel" : name.Length > 80 ? name[..80].TrimEnd() : name;
+        return name.Length == 0 ? T("Spiel") : name.Length > 80 ? name[..80].TrimEnd() : name;
     }
 
     public static string NewFile(string title, bool clip, DateTime now)

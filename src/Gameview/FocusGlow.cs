@@ -16,7 +16,7 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
     internal Rect? Shown => _rect;
 
     /// <summary>Kurzer Ausschlag beim Bestätigen.</summary>
-    public void Press() => _pressed = Time;
+    public void Press() => _pressed = Ui.Calm ? -10 : Time;
 
     protected override void Frame()
     {
@@ -30,14 +30,14 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
         else if (_rect is not { } from) (_rect, _radius) = (to, radius);
         else
         {
-            var k = 1 - Math.Exp(-dt * 20);
+            var k = Ui.Calm ? 1 : 1 - Math.Exp(-dt * 20);
             double Lerp(double a, double b) => Math.Abs(b - a) < 0.4 ? b : a + (b - a) * k;
             _rect = new Rect(Lerp(from.X, to.X), Lerp(from.Y, to.Y), Lerp(from.Width, to.Width), Lerp(from.Height, to.Height));
             _radius = Lerp(_radius, radius);
         }
         // Beim Gleiten jedes Bild, im Stillstand reichen rund 30 für das Atmen
         var moving = _rect != before || now - _pressed < 0.4;
-        if (!moving && now - _drawn < 0.03) return;
+        if (!moving && (Ui.Calm || now - _drawn < 0.03)) return;
         _drawn = now;
         InvalidateVisual();
     }
@@ -62,8 +62,8 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
         if (_rect is not { } r) return;
         var s = skin();
         var t = Time;
-        var since = t - _moved;
-        var breathe = 0.5 + 0.5 * Math.Sin(since * 3.4);
+        var since = Ui.Calm ? 9 : t - _moved;
+        var breathe = Ui.Calm ? 0.5 : 0.5 + 0.5 * Math.Sin(since * 3.4);
 
         void Line(double grow, double width, IBrush brush, IDashStyle? dash = null)
         {
@@ -82,7 +82,7 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
                 Line(3, 2, Ui.Brush(Colors.White, 0.85));
                 // Ein Lichtstreif läuft um den Rand
                 var around = 2 * (r.Width + r.Height) / 4;
-                for (var i = 0; i < 3; i++)
+                for (var i = 0; i < 3 && !Ui.Calm; i++)
                     Line(3, 4, Ui.Brush(Colors.White, 0.9 - i * 0.28), new DashStyle([Math.Max(2, around * (0.05 + i * 0.05)), Math.Max(4, around * (0.95 - i * 0.05))], -t * around * 0.45));
                 for (var i = 1; i <= 4; i++) Line(3 + i * 3, 3, Ui.Brush(Color.Parse("#9DB8FF"), 0.14 * (1 - i / 5.0)));
                 break;
@@ -100,22 +100,22 @@ public sealed class FocusGlow(Func<Skin> skin, Func<NavItem?> current) : Animate
                 });
                 break;
             default:
-                Line(-1.5, 2.5, Ui.Brush(s.Ring, 0.55));
-                // Vier Ecken, die zupacken
-                var gap = 6 + 4 * breathe + 16 * Math.Exp(-since * 12);
-                var box = r.Inflate(gap);
-                var len = Math.Min(26, Math.Min(box.Width, box.Height) * 0.3);
-                var pen = new Pen(Ui.Brush(s.Ring), 4, null, PenLineCap.Round, PenLineJoin.Round);
-                foreach (var (corner, dx, dy) in new[] { (box.TopLeft, 1, 1), (box.TopRight, -1, 1), (box.BottomRight, -1, -1), (box.BottomLeft, 1, -1) })
-                {
-                    g.DrawLine(pen, corner, corner + new Point(dx * len, 0));
-                    g.DrawLine(pen, corner, corner + new Point(0, dy * len));
-                }
+                // Ein Rahmen, der sich aus der Mitte öffnet
+                if (current() is { Framed: false }) break;
+                var open = 1 - Math.Exp(-since * 11);
+                var frame = r.Inflate(6);
+                var half = frame.Width / 2 * open;
+                var pen = new Pen(Ui.Brush(s.Ring), 3);
+                var (left, right) = (frame.Center.X - half, frame.Center.X + half);
+                g.DrawLine(pen, new Point(left, frame.Top), new Point(right, frame.Top));
+                g.DrawLine(pen, new Point(left, frame.Bottom), new Point(right, frame.Bottom));
+                g.DrawLine(pen, new Point(left, frame.Top - 1.5), new Point(left, frame.Bottom + 1.5));
+                g.DrawLine(pen, new Point(right, frame.Top - 1.5), new Point(right, frame.Bottom + 1.5));
                 break;
         }
 
         var pressed = t - _pressed;
-        if (pressed is >= 0 and < 0.4)
+        if (pressed is >= 0 and < 0.4 && s.Id != "gameview")
         {
             var e = 1 - Math.Pow(1 - pressed / 0.4, 3);
             Line(4 + 22 * e, 4 * (1 - e) + 0.5, Ui.Brush(s.Id == "switch" ? s.Accent : s.Ring, 0.8 * (1 - e)));

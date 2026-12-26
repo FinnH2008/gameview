@@ -30,6 +30,21 @@ public sealed class FunkeSprite : Animated
     protected override void Frame()
     {
         var now = Time;
+        if (Ui.Calm && !Steady)
+        {
+            // Funke schwebt still an seinem Platz
+            if (_last >= 0) return;
+            var still = _path(now);
+            lock (_funke)
+            {
+                _funke.Place(still.X, still.Y);
+                (_funke.Goal, _funke.Size, _funke.Mood, _funke.Shown) = ((still.X, still.Y), still.Size, still.Mood, still.Shown);
+                for (var i = 0; i < 60; i++) _funke.Step((float)now, 0.016f);
+                _last = now;
+            }
+            InvalidateVisual();
+            return;
+        }
         var dt = _last < 0 ? 0.016 : Math.Clamp(now - _last, 0, 0.1);
         _last = now;
         var p = _path(now);
@@ -71,23 +86,6 @@ internal static class Paint
     public static double Out(double t, double from, double to) => 1 - Math.Pow(1 - Clamp((t - from) / (to - from)), 3);
     /// <summary>Schwingt über das Ziel hinaus und federt zurück.</summary>
     public static double Spring(double t, double from, double speed = 9, double damp = 5) { var x = t - from; return x <= 0 ? 0 : 1 - Math.Exp(-damp * x) * Math.Cos(speed * x); }
-    /// <summary>Fällt und hüpft aus. 1 heißt oben, 0 unten.</summary>
-    public static double Bounce(double t, double from, double fall = 0.34)
-    {
-        var x = (t - from) / fall;
-        if (x < 0) return 1;
-        if (x < 1) return 1 - x * x;
-        var (height, length) = (0.16, 0.8);
-        x -= 1;
-        for (var i = 0; i < 3; i++)
-        {
-            if (x < length) { var u = x / length * 2 - 1; return height * (1 - u * u); }
-            x -= length;
-            (height, length) = (height * 0.25, length * 0.5);
-        }
-        return 0;
-    }
-
     public static void Glow(DrawingContext g, Color c, double x, double y, double rx, double ry, double strength = 1)
     {
         if (strength <= 0.004) return;
@@ -255,20 +253,25 @@ public sealed class BootFx(Skin skin) : Animated
             }
             default:
             {
-                // Die Lampe geht an, drei Spiele fallen ins Regal
-                var lamp = t < 0.25 ? 0 : t < 0.33 ? 0.8 : t < 0.42 ? 0.15 : Paint.Ease(t, 0.42, 0.7);
-                var cone = new StreamGeometry();
-                using (var s = cone.Open()) { s.BeginFigure(new Point(cx - 60 * u, -10), true); s.LineTo(new Point(cx + 60 * u, -10)); s.LineTo(new Point(cx + 520 * u, cy + 260 * u)); s.LineTo(new Point(cx - 520 * u, cy + 260 * u)); s.EndFigure(true); }
-                g.DrawGeometry(Decor.Fade(Decor.Alpha(Color.Parse("#FFD48A"), 0.42 * lamp), Decor.Alpha(Color.Parse("#FFD48A"), 0.02)), null, cone);
-                Paint.Glow(g, Color.Parse("#FFE3A8"), cx, 0, 300 * u, 150 * u, lamp);
-                foreach (var (a, b, c) in _dots.Take(60))
-                    g.DrawEllipse(Ui.Brush(Color.Parse("#FFE9C0"), lamp * 0.5 * c), null, new Point(cx + (a - 0.5) * 900 * (0.2 + b) * u + 20 * Math.Sin(t + a * 9), (b * 700 + 30 * t * c) * u), 1.6 * u + c, 1.6 * u + c);
-                var floor = cy + 95 * big;
-                var plank = new Rect(cx - 380 * u, floor, 760 * u, 24 * u);
-                g.DrawRectangle(Decor.Fade(Color.Parse("#A9703A"), Color.Parse("#4A2A12")), null, new RoundedRect(plank, 4 * u), BoxShadows.Parse("0 24 50 0 #90000000"));
-                double D(double at) => -620 * Paint.Bounce(t, Hit - 0.34 + at);
-                Paint.Logo(g, cx, cy, big, (xm, D(0), 0.10 * Paint.Bounce(t, Hit - 0.34), 1), (xi, 23 + D(0.14), 0.25 * Paint.Bounce(t, Hit - 0.2), 1), (xl, 43 + D(0.26), 0.4 * Paint.Bounce(t, Hit - 0.08), 1), Color.Parse("#FFF6E2"), Color.Parse("#B4632A"), 0.10);
-                break;
+                // Ein Strich wird zu dreien, der erste geht auf. Dann öffnet sich der Name.
+                g.FillRectangle(Ui.Brush(Blick.Ink), new Rect(0, 0, w, h));
+                var (grow, part, wide) = (Paint.Out(t, 0.05, 0.5), Paint.Ease(t, 0.42, Hit), Paint.Out(t, Hit, Hit + 0.75));
+                void Slit(double x, double width, double height, double seen)
+                {
+                    var (sw, sh) = (3 + (width * big - 3) * wide, h * grow + (height * big - h * grow) * part);
+                    g.FillRectangle(Ui.Brush(Blick.Bone, seen), new Rect(cx + x * big * part - sw / 2, cy - sh / 2, sw, sh));
+                }
+                Slit(xl, 30, 104, part > 0 ? 0.4 : 0);
+                Slit(xi, 42, 144, part > 0 ? 0.7 : 0);
+                Slit(xm, 150, 190, 1);
+                var s = big * 74 / 24;
+                using (g.PushClip(new Rect(cx + xm * big - 75 * big * wide, 0, 150 * big * wide, h)))
+                using (g.PushTransform(Matrix.CreateScale(s, s) * Matrix.CreateTranslation(cx + xm * big - 12 * s, cy - 12 * s)))
+                    g.DrawGeometry(Ui.Brush(Blick.Ink), null, Paint.Play);
+                var open = Paint.Out(t, Hit + 0.25, Hit + 1.15);
+                var word = Blick.Set("Gameview", (int)Math.Round(open * Blick.Steps), 92 * u, Ui.Brush(Blick.Bone, Paint.Ease(t, Hit + 0.2, Hit + 0.5)));
+                g.DrawText(word, new Point(cx - word.Width / 2, cy + 205 * u));
+                return;
             }
         }
         Paint.Name(g, "Gameview", cx, cy + 215 * u + 18 * u * (1 - name), 64 * u, Colors.White, name, skin.TitleWeight);
@@ -276,9 +279,11 @@ public sealed class BootFx(Skin skin) : Animated
 }
 
 /// <summary>Bewegtes Licht um das Cover, während ein Spiel startet.</summary>
-public sealed class LaunchFx(Skin skin, Color color) : Animated
+public sealed class LaunchFx(Skin skin) : Animated
 {
     protected override int Interval => 24;
+    protected override double Rest => 1.3;
+    protected override void Frame() { if (!Ui.Calm) InvalidateVisual(); }
 
     public override void Render(DrawingContext g)
     {
@@ -328,8 +333,14 @@ public sealed class LaunchFx(Skin skin, Color color) : Animated
                 break;
             }
             default:
-                // Der Schacht glüht im Takt
-                Paint.Glow(g, Decor.Mix(Color.Parse("#FFB454"), color, 0.25), cx, cy, w * 0.5, h * 0.5, 0.42 + 0.22 * Math.Sin(t * 3.1));
+                // Eine Reihe Spalten, durch die eine Welle läuft
+                var pitch = w / 48;
+                for (var i = 0; i < 48; i++)
+                {
+                    var open = Math.Pow(0.5 + 0.5 * Math.Sin(i * 0.26 - t * 3.4), 4);
+                    var width = 2 + (pitch - 4) * open;
+                    g.FillRectangle(Ui.Brush(Blick.Bone, 0.4 + 0.6 * open), new Rect(i * pitch + (pitch - width) / 2, 0, width, h));
+                }
                 break;
         }
     }

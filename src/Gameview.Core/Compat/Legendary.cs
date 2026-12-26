@@ -82,7 +82,7 @@ public sealed partial class Legendary(ToolStore tools, WindowsRunner runner, str
 
     private ProcessStartInfo Command(params string[] args)
     {
-        var info = new ProcessStartInfo(tools.PathOf(_tool!)) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var info = new ProcessStartInfo(tools.PathOf(_tool!)) { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in args) info.ArgumentList.Add(a);
         info.Environment["LEGENDARY_CONFIG_PATH"] = config;
         return info;
@@ -116,6 +116,26 @@ public sealed partial class Legendary(ToolStore tools, WindowsRunner runner, str
         {
             if (Percent(line) is { } p) progress.Report(p);
         }, cancel) == 0;
+    }
+
+    /// <summary>Löscht das Spiel samt Dateien.</summary>
+    public async Task<bool> Uninstall(string app) => await Run(Command("-y", "uninstall", app), null, default) == 0;
+
+    /// <summary>Trophäen eines Spiels, so wie legendary sie ausgibt. null, wenn Epic nicht antwortet.</summary>
+    public async Task<string?> Achievements(string app)
+    {
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            var info = Command("achievements", app, "--json", "--hidden");
+            using var p = Process.Start(info)!;
+            var (text, log) = (p.StandardOutput.ReadToEndAsync(limit.Token), p.StandardError.ReadToEndAsync(limit.Token));
+            try { await p.WaitForExitAsync(limit.Token); }
+            catch (OperationCanceledException) { p.Kill(true); return null; }
+            await log;
+            return p.ExitCode == 0 ? await text : null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or OperationCanceledException or IOException) { return null; }
     }
 
     public static int? Percent(string line) =>

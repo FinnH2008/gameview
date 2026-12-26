@@ -73,6 +73,9 @@ public sealed unsafe class Gamepads : IDisposable
     /// <summary>Wird die Taste gerade auf irgendeinem Controller gehalten?</summary>
     public bool IsHeld(PadAction action) => _pads.Values.Any(p => p.Held.Contains(action));
 
+    /// <summary>Alles, was auf dem zuletzt benutzten Controller gerade gedrückt ist.</summary>
+    public IReadOnlySet<PadAction> Held => _recent is { } pad ? pad.Held : System.Collections.Immutable.ImmutableHashSet<PadAction>.Empty;
+
     /// <summary>Sticks, Trigger, Lage und Touchfeld des zuletzt benutzten Controllers.</summary>
     public PadFeel? Feel()
     {
@@ -89,8 +92,11 @@ public sealed unsafe class Gamepads : IDisposable
         SDLBool down = false;
         float tx = 0, ty = 0, pressure = 0;
         if (touchpad) SDL_GetGamepadTouchpadFinger(pad.Handle, 0, 0, &down, &tx, &ty, &pressure);
+        int Key(SDL_GamepadButton b) => SDL_GetGamepadButton(pad.Handle, b) ? 1 : 0;
         return new PadFeel
         {
+            TouchClick = Key(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_TOUCHPAD) == 1,
+            Cross = (Key(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - Key(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT), Key(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN) - Key(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP)),
             LeftX = lx, LeftY = ly, RightX = rx, RightY = ry,
             LeftRaw = Math.Min(1, Math.Sqrt(Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX), 2) + Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY), 2))),
             RightRaw = Math.Min(1, Math.Sqrt(Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX), 2) + Math.Pow(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY), 2))),

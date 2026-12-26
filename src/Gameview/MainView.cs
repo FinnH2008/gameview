@@ -18,7 +18,7 @@ public sealed partial class MainView : Panel
 {
     private sealed record Overlay(Control Root, Action? OnBack, NavItem? Previous, Func<PadAction, bool>? Handle, IReadOnlyList<(PadAction, string)> Hints);
 
-    private static readonly (string Label, string Icon)[] Tabs = [("Start", "home"), ("Bibliothek", "library"), ("Leistung", "gauge"), ("Einstellungen", "settings")];
+    private static (string Label, string Icon)[] Tabs => [(T("Start"), "home"), (T("Bibliothek"), "library"), (T("Leistung"), "gauge"), (T("Einstellungen"), "settings")];
 
     public AppModel Model { get; }
     public Skin Skin { get; private set; }
@@ -37,7 +37,7 @@ public sealed partial class MainView : Panel
     private readonly LayoutTransformControl _scaler;
     private readonly ScaleTransform _scale = new(1, 1);
     private Panel _base = new(), _layers = new();
-    private ContentControl _content = new();
+    private ContentControl _content = new(), _left = new();
     private StackPanel _hints = new();
     private readonly StackPanel _toasts = Ui.Column(10);
     private TextBlock _clock = new();
@@ -86,6 +86,7 @@ public sealed partial class MainView : Panel
 
     private void BuildAll()
     {
+        (Ui.Large, Ui.Calm) = (Model.Config.LargeText, Model.Config.LessMotion ?? Core.Host.WindowsTools.PrefersCalm);
         if (Model.Config.Sound) Sounds.Warm(Skin.Id);
         Backdrop = new Backdrop(Skin);
         _content = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -95,7 +96,8 @@ public sealed partial class MainView : Panel
         UpdateClock();
         Grid.SetRow(_content, 1);
         grid.Children.Add(_content);
-        var foot = new Panel { Margin = new Thickness(Skin.Light ? 50 : 0, 0), Children = { _hints } };
+        _left = new ContentControl().At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(100, 0, 0, 0));
+        var foot = new Panel { Margin = new Thickness(Skin.Light ? 50 : 0, 0), Children = { _left, _hints } };
         if (Skin.Light) foot.Children.Add(new Border { Height = 1.5, Background = Ui.Brush(Skin.Muted), VerticalAlignment = VerticalAlignment.Top });
         _hints.Margin = new Thickness(0, 0, Skin.Light ? 50 : 100, 0);
         Grid.SetRow(foot, 3);
@@ -112,6 +114,7 @@ public sealed partial class MainView : Panel
         TextElement.SetForeground(_surface, Ui.Brush(Skin.Text));
         // Die Xbox nutzt Segoe UI, das auf jedem Windows vorhanden ist
         if (OperatingSystem.IsWindows() && Skin.Header == HeaderStyle.Xbox) TextElement.SetFontFamily(_surface, new FontFamily("Segoe UI"));
+        else if (Skin.Id == "gameview") TextElement.SetFontFamily(_surface, Blick.Body);
         else _surface.ClearValue(TextElement.FontFamilyProperty);
         _overlays.Clear();
         _sessionOverlay = _friendsOverlay = null;
@@ -132,14 +135,19 @@ public sealed partial class MainView : Panel
     /// <summary>Seite neu zeichnen und den Fokus behalten.</summary>
     public void Rebuild() => Rebuild(HasOverlay ? _overlays[0].Previous?.Key : Nav.Current?.Key, false);
 
+    /// <summary>Die Seite wird frisch geöffnet und nicht nur aufgefrischt.</summary>
+    internal bool Arriving { get; private set; }
+
     public void RebuildIf(Page page) { if (Page == page) Rebuild(); }
 
     public void Rebuild(string? key, bool resetScroll = true)
     {
         var scroll = _content.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Offset ?? default;
+        Arriving = resetScroll;
         if (Page is not HomePage) Backdrop.Clear();
         if (Page is not (HomePage or LibraryPage)) Music?.Want(null);
         _content.Content = Page.Build();
+        _left.Content = Page.Foot;
         RefreshHints();
         // Erst nach dem Layout stehen die Positionen fest
         if (!this.IsAttachedToVisualTree()) return;
@@ -187,6 +195,14 @@ public sealed partial class MainView : Panel
         var card = Nav.Current?.Key;
         BuildAll();
         if (card?.StartsWith("skin:") == true && !HasOverlay) Nav.FocusKey(card);
+    }
+
+    /// <summary>Schriftgröße oder Bewegung geändert: alles neu aufbauen.</summary>
+    internal void Restyle()
+    {
+        var here = Nav.Current?.Key;
+        BuildAll();
+        Nav.FocusKey(here);
     }
 
     private GlyphSet Glyphs => Model.Config.Glyphs switch
@@ -246,7 +262,7 @@ public sealed partial class MainView : Panel
         {
             case PadAction.Up or PadAction.Down or PadAction.Left or PadAction.Right:
                 _typedLast = false;
-                if (Nav.Move(action)) Sound(Sfx.Move);
+                if (!HasOverlay && Page.Step(action) || Nav.Move(action)) Sound(Sfx.Move);
                 else { Sound(Sfx.Edge); Vibrate(0.15, 40); }
                 return;
             case PadAction.Confirm when _typedLast && _submit is { } submit:
@@ -306,7 +322,7 @@ public sealed partial class MainView : Panel
     private Overlay Push(Control content, Action? onBack = null, Func<PadAction, bool>? handle = null, double dim = 0.62, params (PadAction, string)[] hints)
     {
         var root = new Panel { Children = { new Border { Background = Ui.Brush(Colors.Black, dim) }, content } };
-        var overlay = new Overlay(root, onBack, Nav.Current, handle, hints.Length > 0 ? hints : [(PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen")]);
+        var overlay = new Overlay(root, onBack, Nav.Current, handle, hints.Length > 0 ? hints : [(PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen"))]);
         _overlays.Add(overlay);
         Sound(Sfx.Open);
         _layers.Children.Add(root);
@@ -362,22 +378,24 @@ public sealed partial class MainView : Panel
 
     /// <summary>Das übliche Zeichen zu einer Antwort, damit jede Zeile eines hat.</summary>
     private static string Sign(string label) =>
-        label.Contains("löschen") || label.Contains("entfernen") ? "trash"
-        : label is "Schließen" or "Abbrechen" or "Später" || label.StartsWith("Nicht") ? "close"
-        : label.Contains("beenden", StringComparison.CurrentCultureIgnoreCase) || label.Contains("herunterfahren", StringComparison.CurrentCultureIgnoreCase) ? "power"
-        : label.Contains("neu starten", StringComparison.CurrentCultureIgnoreCase) ? "again"
-        : label.Contains("Controller") ? "pad"
-        : label.Contains("installieren", StringComparison.CurrentCultureIgnoreCase) || label.Contains("laden", StringComparison.CurrentCultureIgnoreCase) || label.Contains("einrichten", StringComparison.CurrentCultureIgnoreCase) ? "download"
-        : label is "OK" or "Ja" || label.StartsWith("Fertig") ? "check" : "right";
+        Has(label, "löschen", "entfernen", "deinstall", "delete", "remove", "uninstall") ? "trash"
+        : label is "Schließen" or "Abbrechen" or "Später" or "Close" or "Cancel" or "Later" || label.StartsWith("Nicht") || label.StartsWith("Stop") ? "close"
+        : Has(label, "beenden", "herunterfahren", "quit", "shut down") ? "power"
+        : Has(label, "neu starten", "restart") ? "again"
+        : Has(label, "Controller") ? "pad"
+        : Has(label, "installieren", "laden", "einrichten", "install", "download", "set up") ? "download"
+        : label is "OK" or "Ja" or "Yes" || label.StartsWith("Fertig") || label.StartsWith("Done") ? "check" : "right";
+
+    private static bool Has(string label, params string[] words) => words.Any(w => label.Contains(w, StringComparison.CurrentCultureIgnoreCase));
 
     /// <summary>Kleines Cover für den Kopf eines Dialogs.</summary>
     private Control Thumb(Game g)
     {
+        if (Skin.Id == "gameview") return new Shutter { Height = 236, Hinge = 0 }.With(s => s.Show(new Pane(g)));
         var size = Skin.Id == "switch" ? 150 : 118;
         var art = new GameArt(g, size, size, 240) { Named = false };
         art.Show(true);
-        var frame = new Border { Width = size, Height = size, ClipToBounds = true, CornerRadius = new CornerRadius(Skin.Id switch { "ps5" => 22, "ps4" => 0, "gameview" => 3, _ => 6 }), Child = art };
-        return Skin.Id != "gameview" ? frame : new Border { Padding = new Thickness(8, 8, 8, 20), Background = Ui.Brush(Color.Parse("#FBF6EA")), CornerRadius = new CornerRadius(4), RenderTransform = new RotateTransform(-4), BoxShadow = BoxShadows.Parse("0 8 18 0 #90000000"), Child = frame };
+        return new Border { Width = size, Height = size, ClipToBounds = true, CornerRadius = new CornerRadius(Skin.Id switch { "ps5" => 22, "ps4" => 0, _ => 6 }), Child = art };
     }
 
     public void ShowGameMenu(Game g)
@@ -385,42 +403,43 @@ public sealed partial class MainView : Panel
         if (!g.Installed)
         {
             (string, string?, Action) shop = g.Id.StartsWith("steam:")
-                ? ("Im Steam-Shop ansehen", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("steam://store/" + g.Id[6..]); })
-                : ("Zum Epic Games Store", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("https://store.epicgames.com/de/"); });
+                ? (T("Im Steam-Shop ansehen"), "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("steam://store/" + g.Id[6..]); })
+                : (T("Zum Epic Games Store"), "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("https://store.epicgames.com/" + (English ? "en-US/" : "de/")); });
             (string, string?, Action) install = Model.Installing.TryGetValue(g.Id, out var running)
-                ? ("Installation abbrechen", "stop", running.Cancel.Cancel)
-                : ("Installieren", "download", () => Install(g));
-            Menu(g.Title, InstallState(g), [install, shop, ("Schließen", null, () => { })], about: g);
+                ? (T("Installation abbrechen"), "stop", running.Cancel.Cancel)
+                : (T("Installieren"), "download", () => Install(g));
+            Menu(g.Title, InstallState(g), [install, shop, (T("Schließen"), null, () => { })], about: g);
             return;
         }
         var watched = !Model.Config.NoDetect.Contains(g.Id);
         var options = new List<(string, string?, Action)>
         {
-            ("Spielen", "play", () => Launch(g)),
-            ("Spielseite öffnen", "info", () => ShowDetails(g)),
-            (g.Favorite ? "Aus Favoriten entfernen" : "Zu Favoriten", "heart", () => ToggleFavorite(g)),
-            ("In Ordner legen", "folder", () => ShowFolders(g)),
-            (g.Hidden ? "Wieder anzeigen" : "Ausblenden", "grid", () =>
+            (T("Spielen"), "play", () => Launch(g)),
+            (T("Spielseite öffnen"), "info", () => ShowDetails(g)),
+            (g.Favorite ? T("Aus Favoriten entfernen") : T("Zu Favoriten"), "heart", () => ToggleFavorite(g)),
+            (T("In Ordner legen"), "folder", () => ShowFolders(g)),
+            (g.Hidden ? T("Wieder anzeigen") : T("Ausblenden"), "grid", () =>
             {
                 Model.ToggleHidden(g);
-                Toast(g.Hidden ? $"{g.Title} ist ausgeblendet. In der Bibliothek unter „Ausgeblendet“ holst du es zurück." : $"{g.Title} wird wieder angezeigt");
+                Toast(g.Hidden ? T($"{g.Title} ist ausgeblendet. In der Bibliothek unter „Ausgeblendet“ holst du es zurück.") : T($"{g.Title} wird wieder angezeigt"));
                 Rebuild();
             })
         };
-        options.Add((watched ? "Nicht mehr automatisch erkennen" : "Wieder automatisch erkennen", "gauge", () =>
+        options.Add((watched ? T("Nicht mehr automatisch erkennen") : T("Wieder automatisch erkennen"), "gauge", () =>
         {
             Model.Store.Update(c => { if (!c.NoDetect.Remove(g.Id)) c.NoDetect.Add(g.Id); });
-            Toast(watched ? $"{g.Title} wird nur noch begleitet, wenn du es hier startest" : $"{g.Title} wird wieder überall erkannt");
+            Toast(watched ? T($"{g.Title} wird nur noch begleitet, wenn du es hier startest") : T($"{g.Title} wird wieder überall erkannt"));
         }));
-        if (g.Store == "Eigene") options.Add(("Aus Gameview entfernen", null, () => _ = Model.RemoveManual(g)));
-        options.Add(("Schließen", null, () => { }));
-        Menu(g.Title, $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}", options, about: g);
+        if (Model.RemovalOf(g).Kind != Core.Library.RemovalKind.None) options.Add((T("Deinstallieren"), "trash", () => AskRemove(g)));
+        if (g.Store == "Eigene") options.Add((T("Aus Gameview entfernen"), null, () => _ = Model.RemoveManual(g)));
+        options.Add((T("Schließen"), null, () => { }));
+        Menu(g.Title, $"{g.From}   ·   {Ui.PlayTime(g.PlaySeconds)}{(Model.SizeOf(g) is > 0 and { } size ? $"   ·   {Ui.Size(size)}" : "")}", options, about: g);
     }
 
     public void ToggleFavorite(Game g)
     {
         Model.ToggleFavorite(g);
-        Toast(g.Favorite ? $"{g.Title} ist jetzt ein Favorit" : $"{g.Title} ist kein Favorit mehr");
+        Toast(g.Favorite ? T($"{g.Title} ist jetzt ein Favorit") : T($"{g.Title} ist kein Favorit mehr"));
         Rebuild();
     }
 
@@ -428,34 +447,34 @@ public sealed partial class MainView : Panel
     public void ChooseSkin() => PlayIntro(start: Chapter.Skins);
 
     /// <summary>Die Einführung noch einmal, etwa für einen neuen Controller.</summary>
-    private void ShowWizard() => Ask("Noch einmal ansehen", "Mit einem anderen Controller zeigt Gameview dessen Bild und Tasten.",
-        ("Nur den Controller testen", () => PlayIntro(start: Chapter.Device)), ("Die ganze Einführung", () => PlayIntro()), ("Abbrechen", () => { }));
+    private void ShowWizard() => Ask(T("Noch einmal ansehen"), T("Mit einem anderen Controller zeigt Gameview dessen Bild und Tasten."),
+        (T("Nur den Controller testen"), () => PlayIntro(start: Chapter.Device)), (T("Die ganze Einführung"), () => PlayIntro()), (T("Abbrechen"), () => { }));
 
     private void ShowPower()
     {
         Action Pc(Action action) => async () =>
         {
-            if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
+            if (Model.Demo) { Toast(T("In der Demo passiert hier nichts")); return; }
             await Task.Run(Model.Optimizer.Stop); // erst den Energieplan zurückstellen
             action();
         };
         List<Deed> play =
         [
-            new("Skin wechseln", "Skin wechseln", "image", ChooseSkin),
-            new("Einführung und Controller-Test", "Einführung und Test", "pad", ShowWizard),
-            new("Profil wechseln", "Profil wechseln", "friends", ShowProfiles),
+            new(T("Skin wechseln"), T("Skin wechseln"), "image", ChooseSkin),
+            new(T("Einführung und Controller-Test"), T("Einführung und Test"), "pad", ShowWizard),
+            new(T("Profil wechseln"), T("Profil wechseln"), "friends", ShowProfiles),
             // Aufnahmen gibt es nur unter Windows, dort steht stattdessen das Installieren
-            Model.Unix is null ? new("Galerie", "Galerie", "camera", () => ShowGallery()) : new("Spiele installieren", "Spiele installieren", "download", ShowInstallMenu),
-            new($"Dein Jahr {YearReview.Current(DateTime.Now)}", $"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear),
-            new("Ruhemodus", "Ruhemodus", "moon", StartDream)
+            Model.Unix is null ? new(T("Galerie"), T("Galerie"), "camera", () => ShowGallery()) : new(T("Spiele installieren"), T("Spiele installieren"), "download", ShowInstallMenu),
+            new(T($"Dein Jahr {YearReview.Current(DateTime.Now)}"), T($"Dein Jahr {YearReview.Current(DateTime.Now)}"), "star", ShowYear),
+            new(T("Ruhemodus"), T("Ruhemodus"), "moon", StartDream)
         ];
         List<Deed> pc =
         [
-            new("Gameview beenden", "Gameview beenden", "home", () => Quit?.Invoke()),
-            new("Zum Desktop", "Zum Desktop", "grid", () => Minimize?.Invoke()),
-            new("Energie sparen", "Energie sparen", "sleep", Pc(WindowsTools.Sleep)),
-            new("PC neu starten", "PC neu starten", "again", () => Ask("PC neu starten?", "Nicht gespeicherte Arbeit in anderen Programmen geht verloren.", ("Neu starten", Pc(WindowsTools.Restart)), ("Abbrechen", () => { }))),
-            new("PC herunterfahren", "PC herunterfahren", "power", () => Ask("PC herunterfahren?", "Nicht gespeicherte Arbeit in anderen Programmen geht verloren.", ("Herunterfahren", Pc(WindowsTools.Shutdown)), ("Abbrechen", () => { })))
+            new(T("Gameview beenden"), T("Gameview beenden"), "home", () => Quit?.Invoke()),
+            new(T("Zum Desktop"), T("Zum Desktop"), "grid", () => Minimize?.Invoke()),
+            new(T("Energie sparen"), T("Energie sparen"), "sleep", Pc(WindowsTools.Sleep)),
+            new(T("PC neu starten"), T("PC neu starten"), "again", () => Ask(T("PC neu starten?"), T("Nicht gespeicherte Arbeit in anderen Programmen geht verloren."), (T("Neu starten"), Pc(WindowsTools.Restart)), (T("Abbrechen"), () => { }))),
+            new(T("PC herunterfahren"), T("PC herunterfahren"), "power", () => Ask(T("PC herunterfahren?"), T("Nicht gespeicherte Arbeit in anderen Programmen geht verloren."), (T("Herunterfahren"), Pc(WindowsTools.Shutdown)), (T("Abbrechen"), () => { })))
         ];
         PowerMenu(play, pc);
     }
@@ -470,7 +489,7 @@ public sealed partial class MainView : Panel
         if (Model.Session.Phase != SessionPhase.Idle)
         {
             ShowSession(true);
-            Toast($"{Model.Session.Game?.Title} läuft noch");
+            Toast(T($"{Model.Session.Game?.Title} läuft noch"));
             return;
         }
         if (Model.NeedsRunner(g)) { OfferRunner(g); return; }
@@ -495,7 +514,7 @@ public sealed partial class MainView : Panel
         {
             // Der Prozess läuft, zu sehen ist noch nichts. Die Bühne bleibt stehen, bis das Fenster da ist
             if (kept is null && fromUser) _sessionOverlay = Push(LaunchStage(g, session.StopWatching), CloseSession, dim: 0.75);
-            if (_launchStatus is not null) _launchStatus.Text = "Gleich geht’s los …";
+            if (_launchStatus is not null) _launchStatus.Text = T("Gleich geht’s los …");
             return;
         }
         if (kept is not null) { _sessionOverlay = null; Remove(kept); }
@@ -527,8 +546,8 @@ public sealed partial class MainView : Panel
         Rebuild();
         switch (end)
         {
-            case SessionEnd.Failed: Ask($"{g.Title} ließ sich nicht starten", $"{error}\n\nPrüfe, ob {g.Launcher} noch installiert ist, und suche in den Einstellungen neu.", ("OK", () => { })); break;
-            case SessionEnd.NotDetected when !Model.Session.External: Toast($"{g.Title} wurde nicht erkannt. Die Optimierung ist wieder aus."); break;
+            case SessionEnd.Failed: Ask(T($"{g.Title} ließ sich nicht starten"), T($"{error}\n\nPrüfe, ob {g.Launcher} noch installiert ist, und suche in den Einstellungen neu."), ("OK", () => { })); break;
+            case SessionEnd.NotDetected when !Model.Session.External: Toast(T($"{g.Title} wurde nicht erkannt. Die Optimierung ist wieder aus.")); break;
         }
         if (!Model.Session.External) AfterPlaying(g, end);
     }
@@ -548,11 +567,11 @@ public sealed partial class MainView : Panel
 
     public async void Rescan()
     {
-        if (Model.Demo) { Toast("In der Demo wird nicht gesucht"); return; }
+        if (Model.Demo) { Toast(T("In der Demo wird nicht gesucht")); return; }
         if (Model.Scanning) return;
-        Toast("Suche nach Spielen …");
+        Toast(T("Suche nach Spielen …"));
         await Model.Scan();
-        Toast(Model.Games.Count == 1 ? "1 Spiel gefunden" : $"{Model.Games.Count} Spiele gefunden");
+        Toast(Model.Games.Count == 1 ? T("1 Spiel gefunden") : T($"{Model.Games.Count} Spiele gefunden"));
     }
 
     public async void AddGame()
@@ -560,11 +579,11 @@ public sealed partial class MainView : Panel
         if (Model.Demo || TopLevel.GetTopLevel(this) is not { } top) return;
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Spiel auswählen", FileTypeFilter = [new FilePickerFileType("Programme") { Patterns = OperatingSystem.IsWindows() ? ["*.exe"] : ["*.exe", "*.sh", "*.AppImage", "*.x86_64", "*.app"] }]
+            Title = T("Spiel auswählen"), FileTypeFilter = [new FilePickerFileType(T("Programme")) { Patterns = OperatingSystem.IsWindows() ? ["*.exe"] : ["*.exe", "*.sh", "*.AppImage", "*.x86_64", "*.app"] }]
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is not { } exe) return;
         await Model.AddManual(exe);
-        Toast("Spiel hinzugefügt");
+        Toast(T("Spiel hinzugefügt"));
     }
 
     public void ApplyFullscreen()

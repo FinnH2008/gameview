@@ -21,7 +21,7 @@ public sealed class WindowsRunner(ToolStore tools, string prefixes, Func<string,
     private bool Umu => Wanted == ToolCatalog.Umu && tools.Has(ToolCatalog.Umu) && _find("python3") is not null;
 
     /// <summary>Was gerade benutzt würde, für die Anzeige. Null = nichts da, erst laden.</summary>
-    public string? Current => Umu ? "Proton (GE)" : Wanted is { } t && t != ToolCatalog.Umu && tools.Has(t) ? $"{t.Name} {t.Version}" : _find("wine") is not null ? "Wine des Systems" : null;
+    public string? Current => Umu ? "Proton (GE)" : Wanted is { } t && t != ToolCatalog.Umu && tools.Has(t) ? $"{t.Title} {t.Version}" : _find("wine") is not null ? T("Wine des Systems") : null;
 
     /// <summary>Befehl samt Umgebung. Null, wenn noch kein Laufzeitwerkzeug da ist.</summary>
     public ProcessStartInfo? Command(string exe, IEnumerable<string> args, string prefix, string gameId = "umu-default")

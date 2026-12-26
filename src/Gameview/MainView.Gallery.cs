@@ -24,7 +24,7 @@ public sealed partial class MainView
         void Reopen(string? key) { Remove(me!); ShowGallery(only, key); }
         if (all.Count == 0)
         {
-            Menu("Galerie", "Noch keine Aufnahmen" + (only is null ? "" : $" aus {only.Title}") + ".\n\nIm Spiel: Share-Taste kurz drücken für einen Screenshot, lange für einen Clip. Auf der Tastatur Strg+Alt+S und Strg+Alt+R, oder über das Schnellmenü.", [("OK", null, () => { })], 760);
+            Menu(T("Galerie"), T("Noch keine Aufnahmen") + (only is null ? "" : T($" aus {only.Title}")) + T(".\n\nIm Spiel: Share-Taste kurz drücken für einen Screenshot, lange für einen Clip. Auf der Tastatur Strg+Alt+S und Strg+Alt+R, oder über das Schnellmenü."), [("OK", null, () => { })], 760);
             return;
         }
         var shown = all.Take(most).ToList();
@@ -33,8 +33,8 @@ public sealed partial class MainView
             Key = c.File, Group = "overlay", Width = w, Height = h, Confirm = () => View(shown, c, Reopen), Child = content
         };
         int clips = all.Count(c => c.Clip), shots = all.Count - clips;
-        var parts = new[] { shots == 0 ? null : shots == 1 ? "1 Screenshot" : $"{shots} Screenshots", clips == 0 ? null : clips == 1 ? "1 Clip" : $"{clips} Clips" };
-        var album = new Album(shown, only is null ? "Galerie" : $"Galerie: {only.Title}", string.Join(" und ", parts.OfType<string>()) + (all.Count > most ? $", die neuesten {most} sind zu sehen" : ""), only is not null, Pick);
+        var parts = new[] { shots == 0 ? null : shots == 1 ? T("1 Screenshot") : T($"{shots} Screenshots"), clips == 0 ? null : clips == 1 ? T("1 Clip") : T($"{clips} Clips") };
+        var album = new Album(shown, only is null ? T("Galerie") : T($"Galerie: {only.Title}"), string.Join(T(" und "), parts.OfType<string>()) + (all.Count > most ? T($", die neuesten {most} sind zu sehen") : ""), only is not null, Pick);
         var page = new Panel { Background = Ui.Brush(Skin.BgBottom) };
         page.Children.AddRange(Skin.Id switch
         {
@@ -42,9 +42,9 @@ public sealed partial class MainView
             "ps5" => GalleryFilm(album),
             "ps4" => GalleryList(album),
             "switch" => GalleryAlbum(album),
-            _ => GalleryLine(album)
+            _ => GalleryWall(album)
         });
-        page.Children.Add(OverlayHints((PadAction.Confirm, "Ansehen"), (PadAction.Menu, "Mehr"), (PadAction.Back, "Schließen")));
+        page.Children.Add(OverlayHints((PadAction.Confirm, T("Ansehen")), (PadAction.Menu, T("Mehr")), (PadAction.Back, T("Schließen"))));
         me = Push(page, handle: a =>
         {
             if (a != PadAction.Menu || shown.FirstOrDefault(c => c.File == Nav.Current?.Key) is not { } c) return false;
@@ -55,7 +55,7 @@ public sealed partial class MainView
         if (focus is not null) Nav.FocusKey(focus);
     }
 
-    private static string Taken(CaptureItem c) => c.Taken.ToString("d. MMM yyyy, HH:mm");
+    private static string Taken(CaptureItem c) => c.Taken.ToString(T("d. MMM yyyy, HH:mm"));
 
     private Panel Picture(CaptureItem c, int width)
     {
@@ -121,7 +121,7 @@ public sealed partial class MainView
         {
             now = c;
             name.Text = c.Game;
-            fact.Text = $"{(c.Clip ? "Clip" : "Screenshot")}   ·   {Taken(c)}   ·   {a.Shown.IndexOf(c) + 1} von {a.Shown.Count}";
+            fact.Text = T($"{(c.Clip ? "Clip" : T("Screenshot"))}   ·   {Taken(c)}   ·   {a.Shown.IndexOf(c) + 1} von {a.Shown.Count}");
             // Wer schnell blättert, lädt nicht jedes Bild in groß
             DispatcherTimer.RunOnce(async () =>
             {
@@ -160,7 +160,7 @@ public sealed partial class MainView
         void Tell(CaptureItem c)
         {
             now = c;
-            (name.Text, fact.Text) = (c.Game, $"{(c.Clip ? "Clip" : "Screenshot")}, {Taken(c)}");
+            (name.Text, fact.Text) = (c.Game, $"{(c.Clip ? "Clip" : T("Screenshot"))}, {Taken(c)}");
             DispatcherTimer.RunOnce(() => { if (now != c) return; preview.Children.Clear(); preview.Children.AddRange([Picture(c, 960), ClipMark(c, 110)]); }, TimeSpan.FromMilliseconds(110));
         }
         var list = Ui.Column(0);
@@ -175,7 +175,7 @@ public sealed partial class MainView
                 {
                     Children =
                     {
-                        Ui.Row(26, new Border { Width = 153, Height = 86, ClipToBounds = true, Child = Picture(c, 320) }, Ui.Text(c.Taken.ToString("d. MMMM yyyy"), 25, Skin.Text, FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
+                        Ui.Row(26, new Border { Width = 153, Height = 86, ClipToBounds = true, Child = Picture(c, 320) }, Ui.Text(c.Taken.ToString(T("d. MMMM yyyy")), 25, Skin.Text, FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
                         Ui.Row(18, Ui.Text(c.Taken.ToString("HH:mm"), 22, Skin.Muted), Ui.Icon(c.Clip ? "play" : "camera", 26, Skin.Muted)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
                     }
                 });
@@ -224,38 +224,4 @@ public sealed partial class MainView
         ];
     }
 
-    /// <summary>Gameview: Sofortbilder an der Leine.</summary>
-    private Control[] GalleryLine(Album a)
-    {
-        const int per = 5;
-        var lines = Ui.Column(34);
-        foreach (var (n, part) in a.Shown.Chunk(per).Index())
-        {
-            var row = Ui.Row(22);
-            row.Margin = new Thickness(20, 30, 0, 0);
-            foreach (var (i, c) in part.Index())
-            {
-                var tilt = ((n * 5 + i) * 37 % 9 - 4) * 0.8;
-                var sheet = new Border
-                {
-                    Background = Ui.Brush(Color.Parse("#FBF6EA")), Padding = new Thickness(12, 12, 12, 0), BoxShadow = BoxShadows.Parse("0 14 30 0 #90000000"), RenderTransformOrigin = new RelativePoint(0.5, 0, RelativeUnit.Relative), Transitions = [Ui.Move(320)],
-                    Child = Ui.Column(8, new Border { Width = 292, Height = 200, ClipToBounds = true, Child = new Panel { Children = { Picture(c, 480), ClipMark(c, 58) } } },
-                        Ui.Text(a.OneGame ? c.Taken.ToString("d. MMMM yyyy") : c.Game, 20, Color.Parse("#3A2A16"), FontWeight.SemiBold, 288).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(a.OneGame ? c.Taken.ToString("HH:mm") : c.Taken.ToString("d. MMM yyyy"), 16, Color.Parse("#8A6B40")).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, -6, 0, 10)))
-                };
-                var peg = new Border { Width = 16, Height = 46, CornerRadius = new CornerRadius(4), Background = Decor.Fade(Color.Parse("#E8B878"), Color.Parse("#8A5626")), BoxShadow = BoxShadows.Parse("0 3 6 0 #60000000") };
-                var sag = 26 * Math.Sin(Math.PI * (i + 0.5) / per);
-                var item = a.Pick(c, 322, 326, new Panel { Margin = new Thickness(0, sag, 0, 0), Children = { sheet.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 14, 0, 0)), peg.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, -6, 0, 0)) } });
-                item.CornerRadius = new CornerRadius(10);
-                item.Look = on => { sheet.RenderTransform = TransformOperations.Parse(FormattableString.Invariant($"rotate({(on ? 0 : tilt)}deg) scale({(on ? 1.05 : 1)})")); item.ZIndex = on ? 1 : 0; };
-                item.Look(false);
-                row.Children.Add(item);
-            }
-            var rope = new Path { Data = Geometry.Parse("M0 34 Q 880 86 1760 34"), Stroke = Ui.Brush(Color.Parse("#D9B98A"), 0.9), StrokeThickness = 4, IsHitTestVisible = false };
-            lines.Children.Add(new Panel { Children = { rope, row } });
-        }
-        lines.Margin = new Thickness(0, 0, 0, 70);
-        Style.Cascade(Skin, lines.Children);
-        var roll = Rolling(lines);
-        return [new Panel { Background = Decor.Fade(Color.Parse("#173630"), Color.Parse("#081210")) }, new Ambient(Skin), GalleryHead(a).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(104, 44, 0, 0)), roll.At(HorizontalAlignment.Stretch, VerticalAlignment.Stretch, new Thickness(80, 146, 60, 70))];
-    }
 }

@@ -20,7 +20,7 @@ public sealed partial class MainView
         _clock.Text = DateTime.Now.ToString("HH:mm");
         var percent = Battery?.Invoke();
         _batteryRow.IsVisible = percent is not null;
-        _battery.Text = $"{percent} %";
+        _battery.Text = Percent(percent ?? 0);
     }
 
     private void BuildHeader(Grid grid)
@@ -28,6 +28,7 @@ public sealed partial class MainView
         _clock = Ui.Text("", 27, Skin.Text, Skin.TitleWeight == FontWeight.Bold ? FontWeight.Medium : FontWeight.Normal);
         _battery = Ui.Text("", 22, Skin.Text);
         _batteryRow = Ui.Row(8, Ui.Icon("pad", 26, Skin.Text), _battery);
+        Square = Skin.Header == HeaderStyle.Slit;
         var status = Ui.Row(26, _batteryRow, _clock).At(HorizontalAlignment.Right, VerticalAlignment.Center);
         var head = new Panel { Margin = new Thickness(100, 34, 100, 0), MinHeight = 64 };
         var left = Ui.Row(14).At(HorizontalAlignment.Left, VerticalAlignment.Center);
@@ -44,7 +45,7 @@ public sealed partial class MainView
                     .At(HorizontalAlignment.Center, VerticalAlignment.Center));
                 break;
             case HeaderStyle.Ps5:
-                left.Children.AddRange([TextTab(0, "Spiele"), TextTab(1)]);
+                left.Children.AddRange([TextTab(0, T("Spiele")), TextTab(1)]);
                 status.Children.InsertRange(0, [Ui.Row(4, Bare(-2), Bare(-1), Bare(2), Bare(3), Bare(4)), ProfileItem(false)]);
                 break;
             case HeaderStyle.Ps4:
@@ -72,8 +73,10 @@ public sealed partial class MainView
                 grid.Children.Add(bottom);
                 break;
             default:
-                left.Children.AddRange([TextTab(0), TextTab(1), TextTab(2), TextTab(3)]);
-                status.Children.InsertRange(0, [Ui.Row(4, Bare(-2), Bare(-1), Bare(4)), ProfileItem(false)]);
+                left.Spacing = 0;
+                left.Margin = new Thickness(-SlitPad, 0, 0, 0);
+                left.Children.AddRange([SlitTab(0), SlitTab(1), SlitTab(2), SlitTab(3)]);
+                status.Children.InsertRange(0, [Ui.Row(0, SlitTab(-2, true), SlitTab(-1, true), SlitTab(4, true)), ProfileItem(false)]);
                 break;
         }
     }
@@ -90,7 +93,7 @@ public sealed partial class MainView
         return item;
     }
 
-    private static (string Label, string Icon) Info(int index) => index switch { -2 => ("Freunde", "friends"), -1 => ("Suche", "search"), 4 => ("Menü", "power"), _ => Tabs[index] };
+    private static (string Label, string Icon) Info(int index) => index switch { -2 => (T("Freunde"), "friends"), -1 => (T("Suche"), "search"), 4 => (T("Menü"), "power"), _ => Tabs[index] };
 
     private NavItem TextTab(int index, string? name = null)
     {
@@ -103,6 +106,24 @@ public sealed partial class MainView
             item.Background = on ? Ui.Brush(Skin.Panel) : Brushes.Transparent;
             item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
             item.Child = Ui.Text(name ?? Info(index).Label, 27, _tab == index || on ? Skin.Text : Skin.Muted, _tab == index ? FontWeight.SemiBold : FontWeight.Normal);
+        };
+        item.Look(false);
+        return item;
+    }
+
+    private const double SlitPad = 20;
+
+    /// <summary>Gameview: ein Wort, das breit wird, wenn es dran ist. Rechts stehen Symbole, die ihr Wort erst zeigen, wenn man sie anwählt.</summary>
+    private NavItem SlitTab(int index, bool icon = false)
+    {
+        var item = HeadItem(index);
+        (item.Framed, item.BorderThickness, item.Height, item.Padding) = (false, default, 54, new Thickness(SlitPad, 0));
+        item.Look = on =>
+        {
+            var active = _tab == index;
+            item.Background = on ? Ui.Brush(Blick.Bone) : Brushes.Transparent;
+            var color = on ? Blick.Ink : active || icon ? Blick.Bone : Blick.Ash;
+            item.Child = !icon ? Blick.Word(Info(index).Label, 27, active || on, color) : on ? Ui.Row(12, Ui.Icon(Info(index).Icon, 26, color), Blick.Word(Info(index).Label, 24, true, color)) : Ui.Icon(Info(index).Icon, 26, color);
         };
         item.Look(false);
         return item;
@@ -196,6 +217,9 @@ public sealed partial class MainView
 
     private static readonly string[] ProfileColors = ["#2E8B57", "#2F6FC4", "#B4447C", "#C2632B", "#6B4FC0", "#3A8C95"];
 
+    /// <summary>Im Gameview-Skin hat nichts runde Ecken.</summary>
+    private static bool Square { get; set; }
+
     private Border Avatar(double size) => Avatar(size, Model.Config.ProfileName, Model.Config.ProfilePicture, Model.Config.ProfileColor);
 
     private static Border Avatar(double size, string name, string? picture, int color)
@@ -204,7 +228,7 @@ public sealed partial class MainView
         if (picture is { } file) LoadInto(content, file, 256);
         return new Border
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Child = content,
+            Width = size, Height = size, CornerRadius = new CornerRadius(Square ? 0 : size / 2), ClipToBounds = true, Child = content,
             Background = Ui.Brush(Color.Parse(ProfileColors[color % ProfileColors.Length]))
         };
     }
@@ -225,8 +249,9 @@ public sealed partial class MainView
             row.Children.Add(name);
         }
         item.Child = row;
-        item.Look = on => item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
-        item.Look(false);
+        if (Skin.Header == HeaderStyle.Slit) (item.CornerRadius, item.BorderThickness) = (default, default);
+        else item.Look = on => item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
+        item.Look?.Invoke(false);
         return item;
     }
 
@@ -235,14 +260,14 @@ public sealed partial class MainView
         void Changed() { var key = Nav.Current?.Key; BuildAll(); Rebuild(key, false); }
         var options = new List<(string, string?, Action)>
         {
-            ("Name ändern", null, () => ShowKeyboard("Dein Name", Model.Config.ProfileName, name => { Model.Store.Update(c => c.ProfileName = name); Changed(); })),
-            ("Bild auswählen", "image", () => PickImage("Profilbild", false, file => { Model.SetProfilePicture(file); Changed(); }))
+            (T("Name ändern"), null, () => ShowKeyboard(T("Dein Name"), Model.Config.ProfileName, name => { Model.Store.Update(c => c.ProfileName = name); Changed(); })),
+            (T("Bild auswählen"), "image", () => PickImage(T("Profilbild"), false, file => { Model.SetProfilePicture(file); Changed(); }))
         };
-        if (Model.Config.ProfilePicture is not null) options.Add(("Bild entfernen", null, () => { Model.SetProfilePicture(null); Changed(); }));
-        else options.Add(("Farbe wechseln", null, () => { Model.Store.Update(c => c.ProfileColor = (c.ProfileColor + 1) % ProfileColors.Length); Changed(); }));
-        options.Insert(0, ("Profil wechseln", "friends", ShowProfiles));
-        options.Add(($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear));
-        options.Add(("Schließen", null, () => { }));
+        if (Model.Config.ProfilePicture is not null) options.Add((T("Bild entfernen"), null, () => { Model.SetProfilePicture(null); Changed(); }));
+        else options.Add((T("Farbe wechseln"), null, () => { Model.Store.Update(c => c.ProfileColor = (c.ProfileColor + 1) % ProfileColors.Length); Changed(); }));
+        options.Insert(0, (T("Profil wechseln"), "friends", ShowProfiles));
+        options.Add((T($"Dein Jahr {YearReview.Current(DateTime.Now)}"), "star", ShowYear));
+        options.Add((T("Schließen"), null, () => { }));
         Menu(Model.Config.ProfileName, "", options);
     }
 }

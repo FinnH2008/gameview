@@ -84,7 +84,7 @@ public sealed partial class GameInfoService
             if (g.Folders.Count > 0 && FolderTitle(g.Folders[0]) is { } folder) names.Add(folder);
             foreach (var name in names.Where(n => Normalize(n).Length > 1).DistinctBy(Normalize))
             {
-                if (await _fetch($"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(name)}&l=german&cc=DE") is not { } json) return false;
+                if (await _fetch($"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(name)}&l={Lang.Steam}&cc={Lang.Country}") is not { } json) return false;
                 id = MatchSearch(json, name);
                 if (id is not null) break;
             }
@@ -98,9 +98,9 @@ public sealed partial class GameInfoService
             return false;
         }
 
-        var query = $$$"""{"ids":[{"appid":{{{id}}}}],"context":{"language":"german","country_code":"DE"},"data_request":{"include_assets":true}}""";
+        var query = $$$"""{"ids":[{"appid":{{{id}}}}],"context":{"language":"{{{Lang.Steam}}}","country_code":"{{{Lang.Country}}}"},"data_request":{"include_assets":true}}""";
         var assets = await _fetch("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + Uri.EscapeDataString(query));
-        var details = await _fetch($"https://store.steampowered.com/api/appdetails?appids={id}&l=german&cc=DE");
+        var details = await _fetch($"https://store.steampowered.com/api/appdetails?appids={id}&l={Lang.Steam}&cc={Lang.Country}");
         if (assets is null && details is null) return false;
         var (cover, hero) = ReadAssets(assets);
         var (text, screenshot) = ReadDetails(details, id.Value);
@@ -223,7 +223,7 @@ public sealed partial class GameInfoService
         }
         if (!online) return null;
         if (DateTime.UtcNow - info.MusicChecked < (info.MusicUrl is null ? KeepMissing : KeepFound)) return info.MusicUrl;
-        var json = await _fetch("https://itunes.apple.com/search?media=music&entity=song&limit=100&country=DE&term=" + Uri.EscapeDataString(g.Title + " soundtrack"));
+        var json = await _fetch("https://itunes.apple.com/search?media=music&entity=song&limit=100&country=" + Lang.Country + "&term=" + Uri.EscapeDataString(g.Title + " soundtrack"));
         if (json is null) return null;
         var hit = MatchMusic(json, g.Title);
         lock (_gate)

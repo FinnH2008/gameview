@@ -44,11 +44,11 @@ public sealed partial class Intro
             Score.Impact();
             Score.Whoosh(0, 0.4, 0.8, true);
             _view.Vibrate(1, 320);
-            _meter.Call("Los!");
-            Say("Los, los, los!", Mood.Happy, 1.4);
+            _meter.Call(T("Los!"));
+            Say(T("Los, los, los!"), Mood.Happy, 1.4);
             After(3.2, () => { if (!_won && _race == race && race.Now == Race.Leg.Run && race.Wall is null && race.Speed > 60) Title(""); });
         }
-        if (news.HasFlag(Race.News.Perfect)) { _meter.Call("Perfekter Start!"); Score.Ring(11, 0.25); _view.Vibrate(1, 260); World.Funke.Spin(); }
+        if (news.HasFlag(Race.News.Perfect)) { _meter.Call(T("Perfekter Start!")); Score.Ring(11, 0.25); _view.Vibrate(1, 260); World.Funke.Spin(); }
         if (news.HasFlag(Race.News.Gear) && race.Now == Race.Leg.Run) _view.Vibrate(0.75, 55); // der Ruck beim Schalten
         if (news.HasFlag(Race.News.Gate) && fast > 0.12)
         {
@@ -64,17 +64,17 @@ public sealed partial class Intro
             Score.Whoosh(pan * 0.5, 0.34, 0.6, true);
             _view.Vibrate(0.95, 200);
             _glow = 1;
-            _meter.Call(race.Rings % 4 == 0 ? $"{race.Rings} Ringe!" : "Turbo!");
-            if (race.Rings % 4 == 2) Say("Jaaa!", Mood.Happy, 0.9);
+            _meter.Call(race.Rings % 4 == 0 ? T($"{race.Rings} Ringe!") : T("Turbo!"));
+            if (race.Rings % 4 == 2) Say(T("Jaaa!"), Mood.Happy, 0.9);
         }
         if (news.HasFlag(Race.News.Edge) && now >= _nearAt) { _nearAt = now + 0.05; _view.Vibrate(0.35 + 0.4 * Math.Min(1, fast), 60); }
         if (news.HasFlag(Race.News.Wall))
         {
             Score.Ring(11, 0.25);
-            Say("Festhalten!", Mood.Wow, 1.6);
-            Title("Da vorn: die Lichtmauer!", "Bleib voll auf dem Gas.");
+            Say(T("Festhalten!"), Mood.Wow, 1.6);
+            Title(T("Da vorn: die Lichtmauer!"), T("Bleib voll auf dem Gas."));
         }
-        if (news.HasFlag(Race.News.TooSlow)) { _meter.Call("Schneller!"); _view.Vibrate(0.8, 200); }
+        if (news.HasFlag(Race.News.TooSlow)) { _meter.Call(T("Schneller!")); _view.Vibrate(0.8, 200); }
         if (news.HasFlag(Race.News.Through))
         {
             World.Flash();
@@ -86,16 +86,16 @@ public sealed partial class Intro
             World.Funke.Spin();
             Title("");
             var left = Trigger(PadAction.PrevFilter);
-            After(0.75, () => Title("Und jetzt voll bremsen!", _feel?.Adaptive == true ? $"{left} durchtreten. Das Pedal wehrt sich." : $"{left} durchtreten, bevor die Wand kommt."));
+            After(0.75, () => Title(T("Und jetzt voll bremsen!"), _feel?.Adaptive == true ? T($"{left} durchtreten. Das Pedal wehrt sich.") : T($"{left} durchtreten, bevor die Wand kommt.")));
         }
         if (news.HasFlag(Race.News.Crash))
         {
             World.Flash();
             World.Ripple(0, -0.1);
             _view.Vibrate(1, 1000);
-            Win("Rums.", $"Einmal durch die Wand. {Result(race)}");
+            Win(T("Rums."), T($"Einmal durch die Wand. {Result(race)}"));
         }
-        if (news.HasFlag(Race.News.Stopped)) Win("Steht.", $"{race.Left:0} Meter vor der Wand. {Result(race)}");
+        if (news.HasFlag(Race.News.Stopped)) Win(T("Steht."), T($"{race.Left:0} Meter vor der Wand. {Result(race)}"));
 
         if (race.Now is Race.Leg.Run or Race.Leg.Stop && now >= _nearAt && race.Speed > 5)
         {
@@ -111,11 +111,11 @@ public sealed partial class Intro
     private string Result(Race race)
     {
         if (race.Took is not { } took) return "";
-        var text = FormattableString.CurrentCulture($"Von 0 auf 300 in {took:0.0} Sekunden");
+        var text = T($"Von 0 auf 300 in {took:0.0} Sekunden");
         var first = _bestRace == double.MaxValue;
         var better = took < _bestRace - 0.05;
         if (better) _bestRace = took;
-        return first ? $"{text}. Geht das schneller?" : better ? $"{text}. Neue Bestzeit!" : FormattableString.CurrentCulture($"{text}, deine Bestzeit ist {_bestRace:0.0}.");
+        return first ? T($"{text}. Geht das schneller?") : better ? T($"{text}. Neue Bestzeit!") : T($"{text}, deine Bestzeit ist {_bestRace:0.0}.");
     }
 
     /// <summary>Funke fährt voraus und zeigt die Ideallinie. Beim Bremsen fliegt er rückwärts an die Scheibe.</summary>

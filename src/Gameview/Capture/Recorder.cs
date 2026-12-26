@@ -29,7 +29,7 @@ public sealed class Recorder(Func<nint> window) : IDisposable
         lock (_gate)
         {
             if (_thread is not null || _closed || !OperatingSystem.IsWindows()) return;
-            _thread = new Thread(Run) { IsBackground = true, Name = "Bildschirm", Priority = ThreadPriority.AboveNormal };
+            _thread = new Thread(Run) { IsBackground = true, Name = T("Bildschirm"), Priority = ThreadPriority.AboveNormal };
             _thread.Start();
         }
     }
@@ -102,7 +102,7 @@ public sealed class Recorder(Func<nint> window) : IDisposable
         bool shot;
         lock (_gate) { file = _wanted?.File; shot = _shots.Count > 0; _wanted = null; }
         if (shot) Deliver(ScreenGrab.Plain(window()));
-        if (file is not null) End(file, "Windows erlaubt die Aufnahme hier gerade nicht");
+        if (file is not null) End(file, T("Windows erlaubt die Aufnahme hier gerade nicht"));
         if (!shot) Thread.Sleep(1000);
     }
 
@@ -167,9 +167,9 @@ public sealed class Recorder(Func<nint> window) : IDisposable
                 if (shot) Deliver(Image(grab));
             }
             writer.Finish();
-            if (!alive) error = "Die Aufnahme endete, weil sich die Anzeige geändert hat";
+            if (!alive) error = T("Die Aufnahme endete, weil sich die Anzeige geändert hat");
         }
-        catch (Exception e) when (e is SharpGenException or IOException or UnauthorizedAccessException or InvalidOperationException) { error = "Die Aufnahme ist abgebrochen: " + e.Message; }
+        catch (Exception e) when (e is SharpGenException or IOException or UnauthorizedAccessException or InvalidOperationException) { error = T("Die Aufnahme ist abgebrochen: ") + e.Message; }
         lock (_gate) _wanted = null;
         End(file, error);
         return alive;

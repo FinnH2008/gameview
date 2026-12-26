@@ -45,6 +45,7 @@ public sealed class EpicScanner(string data) : IStoreScanner
             Launch = LaunchKind.Uri,
             LaunchTarget = $"com.epicgames.launcher://apps/{key}?action=launch&silent=true",
             Folders = [Path.GetFullPath(dir)],
+            Size = m.TryGetProperty("InstallSize", out var bytes) && bytes.ValueKind == JsonValueKind.Number && bytes.TryGetInt64(out var size) && size > 0 ? size : null,
             Cover = images.Tall,
             Hero = images.Wide,
             IconExe = exe.Length > 0 ? Path.Combine(dir, exe) : null

@@ -128,7 +128,7 @@ public sealed class IntroScore : ISampleProvider, IDisposable
 
     public void Start()
     {
-        if (!OperatingSystem.IsWindows()) { new Thread(Feed) { IsBackground = true, Name = "Musik" }.Start(); return; }
+        if (!OperatingSystem.IsWindows()) { new Thread(Feed) { IsBackground = true, Name = T("Musik") }.Start(); return; }
         Task.Run(() =>
         {
             try

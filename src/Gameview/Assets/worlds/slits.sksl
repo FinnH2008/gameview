@@ -1,0 +1,90 @@
+// Gameview: ein dunkler Raum, dessen Wand aus Spalten besteht. Dahinter liegt der Abend. P: Weg, rechter und linker Trigger, Q: Zeiger und Entladung
+const float WALL = 3.1, CELL = 0.46, DEEP = 0.34, FLOOR = -0.98;
+
+// Himmel, Sonne, Berge und Wasser hinter der Wand
+float3 beyond(float3 rd) {
+    float2 d = rd.xy / max(rd.z, 0.05);
+    float3 warm = A * 3.4 + float3(0.95, 0.30, 0.06) * 0.55;
+    float y = d.y - 0.02, water = step(y, 0.0);
+    float yy = mix(y, -y * 1.15, water);
+    float2 sun = d - float2(0.34, 0.16); sun.y = mix(sun.y, -(d.y - 0.02) * 1.15 - 0.14, water);
+    sun.x += water * (noise2(float2(d.x * 9.0, d.y * 60.0 + T * 0.7)) - 0.5) * 0.12;
+    float3 c = mix(warm * 1.25, warm * float3(0.75, 0.42, 0.62), smoothstep(0.0, 0.34, yy));
+    c = mix(c, float3(0.035, 0.075, 0.21), smoothstep(0.18, 0.95, yy));
+    float cloud = fbm2(float2(d.x * 2.2 + T * 0.012, yy * 9.0 + 4.0));
+    c += (float3(1.0, 0.42, 0.20) * 0.9 - c * 0.35) * smoothstep(0.50, 0.78, cloud) * smoothstep(0.75, 0.05, yy);
+    float r = length(sun);
+    c += float3(1.0, 0.62, 0.30) * (0.10 / (r * r * 7.0 + 0.10));
+    c = mix(c, float3(5.2, 4.1, 2.7), smoothstep(0.125, 0.118, r));
+    for (int i = 0; i < 3; i++) {
+        float k = float(i);
+        float h = (0.20 - 0.055 * k) * (0.35 + 0.95 * fbm2(float2(d.x * (1.1 + 0.8 * k) + k * 7.3 + 2.0, k * 3.0)));
+        c = mix(c, mix(warm * 0.42, float3(0.012, 0.020, 0.045), 0.35 + 0.30 * k), smoothstep(0.004, -0.004, yy - h));
+    }
+    return mix(c, c * float3(0.62, 0.66, 0.78), water);
+}
+// Weiches Licht auf der Laibung und um die Spalten, ohne das Bild dahinter
+float3 glow(float y) {
+    float3 warm = A * 3.4 + float3(0.95, 0.30, 0.06) * 0.55;
+    return mix(warm, float3(0.10, 0.09, 0.20), smoothstep(-0.1, 0.9, abs(y - 0.08)));
+}
+// Halbe Breite des Spalts an dieser Stelle der Wand
+float gap(float id, float u) {
+    float h = hash(id + 3.0);
+    float wave = pow(0.5 + 0.5 * sin(id * 0.62 - T * 0.42), 3.0);
+    float near = u - Q.x * 2.48;
+    float open = 0.10 + 0.13 * h + 0.42 * wave + (0.95 * Q.z + 0.55 * P.y) * exp(-near * near * 1.6) - 0.10 * P.z;
+    return 0.5 * CELL * clamp(open + 1.1 * Q.w, 0.045, 0.94);
+}
+// x: 1 im Spalt, y: Abstand vom Rand
+float2 slit(float x, float walk) {
+    float u = x + walk, id = floor(u / CELL), f = (fract(u / CELL) - 0.5) * CELL;
+    float w = gap(id, x);
+    return float2(step(abs(f), w), w - abs(f));
+}
+float3 view(float3 ro, float3 rd, float walk, float soft) {
+    float t = (WALL - ro.z) / max(rd.z, 0.02);
+    float3 q = ro + rd * t;
+    float2 a = slit(q.x, walk);
+    float3 dark = float3(0.0065, 0.0070, 0.0085) * (0.7 + 0.5 * noise2(q.xy * float2(3.0, 0.9)));
+    float light = exp(-abs(a.y) * 16.0) * (1.0 - a.x);
+    float3 out_ = beyond(float3(rd.x, rd.y, rd.z));
+    dark += glow(rd.y / rd.z) * light * 0.045;
+    if (a.x < 0.5) return dark;
+    // Wer schräg hineinsieht, sieht die beleuchtete Laibung
+    float2 b = slit(q.x + rd.x / rd.z * DEEP, walk);
+    float same = step(abs(floor((q.x + walk) / CELL) - floor((q.x + rd.x / rd.z * DEEP + walk) / CELL)), 0.5);
+    if (b.x * same < 0.5) return glow(rd.y / rd.z) * (0.035 + 0.20 * smoothstep(0.18, 0.0, a.y)) * (1.0 - soft * 0.4);
+    return out_;
+}
+half4 main(float2 xy) {
+    float2 p = (2.0 * xy - R) / R.y; p.y = -p.y;
+    float walk = T * 0.055 + P.x * 0.45;
+    float3 ro = float3(V.x * 0.42 + 0.10 * sin(T * 0.23), V.y * 0.14 + 0.02 * sin(T * 0.6), 0.0);
+    float3 rd = normalize(float3(p.x + V.x * 0.05, p.y - 0.015, 1.25));
+    float3 col;
+    float tf = rd.y < 0.0 ? (FLOOR - ro.y) / rd.y : 99.0, tw = WALL / rd.z;
+    if (tf < tw) {
+        // Polierter Boden: Spiegelbild der Wand und die Lichtstreifen der tiefen Sonne
+        float3 g = ro + rd * tf;
+        float2 n = float2(noise2(float2(g.x * 6.0 + walk * 6.0, g.z * 1.3)), noise2(float2(g.x * 6.0 + 9.0 + walk * 6.0, g.z * 1.3))) - 0.5;
+        float3 rr = normalize(reflect(rd, normalize(float3(n.x * 0.05, 1.0, n.y * 0.012))));
+        col = view(g, rr, walk, 1.0) * (0.10 + 0.55 * pow(1.0 + rd.y, 4.0));
+        float back = WALL - g.z;
+        float2 s = slit(g.x + 0.36 * back, walk);
+        float edge = smoothstep(-0.02 - 0.03 * back, 0.02 + 0.03 * back, s.y);
+        col += (A * 1.5 + float3(1.0, 0.46, 0.16) * 0.5) * edge * 0.20 * exp(-back * 0.55);
+    }
+    else col = view(ro, rd, walk, 0.0);
+    // Licht, das durch die Spalten in den Raum fällt
+    float beam = 0.0, end = min(tf, tw);
+    for (int i = 0; i < 9; i++) {
+        float3 q = ro + rd * end * (float(i) + 0.3 + 0.7 * hash2(p * 91.0 + fract(T))) / 9.0;
+        float back = WALL - q.z;
+        float2 s = slit(q.x + 0.36 * back, walk);
+        beam += smoothstep(-0.03 - 0.05 * back, 0.05, s.y) * exp(-back * 0.8) * smoothstep(1.5, -0.8, q.y + 0.25 * back);
+    }
+    col += (A * 1.4 + float3(1.0, 0.45, 0.18) * 0.5) * beam * 0.0125;
+    col *= 1.0 + 0.5 * Q.w;
+    return paint(col * 1.05, p);
+}

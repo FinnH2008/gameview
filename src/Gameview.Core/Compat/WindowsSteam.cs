@@ -54,7 +54,7 @@ public sealed class WindowsSteam(ToolStore tools, string prefixes, Func<string, 
                 File.Copy(file, Path.Combine(Lib, folder, Path.GetFileName(file)), true);
         foreach (var arch in Archs)
         {
-            using var from = patched(arch) ?? throw new InvalidOperationException("Diese Fassung von Gameview bringt die Anpassung für Steam nicht mit.");
+            using var from = patched(arch) ?? throw new InvalidOperationException(T("Diese Fassung von Gameview bringt die Anpassung für Steam nicht mit."));
             using var to = File.Create(Path.Combine(Lib, arch, "kernelbase.dll"));
             from.CopyTo(to);
         }
@@ -73,12 +73,12 @@ public sealed class WindowsSteam(ToolStore tools, string prefixes, Func<string, 
 
     public async Task Install(IProgress<(string Step, int Percent)>? progress = null, CancellationToken cancel = default)
     {
-        if (!Available) throw new InvalidOperationException("Diese Fassung von Gameview bringt die Anpassung für Steam nicht mit.");
+        if (!Available) throw new InvalidOperationException(T("Diese Fassung von Gameview bringt die Anpassung für Steam nicht mit."));
         foreach (var tool in new[] { Wine, Dxmt })
-            await tools.Ensure(tool, progress is null ? null : new Progress<int>(p => progress.Report((tool.Name + " wird geladen", p))), cancel);
+            await tools.Ensure(tool, progress is null ? null : new Progress<int>(p => progress.Report((tool.Title + T(" wird geladen"), p))), cancel);
         Combine();
 
-        progress?.Report(("Die Windows-Umgebung wird angelegt", 0));
+        progress?.Report((T("Die Windows-Umgebung wird angelegt"), 0));
         Directory.CreateDirectory(Prefix);
         await Run(Command("wineboot", "--init"), cancel);
         CopyIntoPrefix();
@@ -86,17 +86,17 @@ public sealed class WindowsSteam(ToolStore tools, string prefixes, Func<string, 
         await Run(Command("reg", "add", @"HKCU\Software\Wine\WineDbg", "/v", "ShowCrashDialog", "/t", "REG_DWORD", "/d", "0", "/f"), cancel);
         if (File.Exists(Exe)) return;
 
-        progress?.Report(("Steam wird installiert", 0));
+        progress?.Report((T("Steam wird installiert"), 0));
         var setup = Path.Combine(Prefix, "SteamSetup.exe");
         await using (var from = await _fetch(Installer, cancel))
         await using (var to = File.Create(setup))
             await from.CopyToAsync(to, cancel);
         // Valve ändert das Setup ohne Ankündigung, eine feste Prüfsumme gibt es deshalb nicht. Es kommt per HTTPS von Valve.
         using (var check = File.OpenRead(setup))
-            if (check.ReadByte() != 'M' || check.ReadByte() != 'Z') throw new InvalidDataException("Der Download von Steam ist kein Programm.");
+            if (check.ReadByte() != 'M' || check.ReadByte() != 'Z') throw new InvalidDataException(T("Der Download von Steam ist kein Programm."));
         await Run(Command(setup, "/S"), cancel);
         File.Delete(setup);
-        if (!File.Exists(Exe)) throw new IOException("Steam wurde nicht installiert.");
+        if (!File.Exists(Exe)) throw new IOException(T("Steam wurde nicht installiert."));
     }
 
     private static async Task Run(ProcessStartInfo info, CancellationToken cancel)

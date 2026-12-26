@@ -8,7 +8,7 @@ public static class Profiles
 
     private static ProfileData Pack(Config c) => new()
     {
-        Id = c.ProfileId, Name = c.ProfileName, Picture = c.ProfilePicture, Color = c.ProfileColor, Skin = c.Skin, OwnTimesOnly = c.OwnTimesOnly,
+        Id = c.ProfileId, Name = c.ProfileName, Picture = c.ProfilePicture, Color = c.ProfileColor, Skin = c.Skin, OwnTimesOnly = c.OwnTimesOnly, LargeText = c.LargeText, LessMotion = c.LessMotion,
         Favorites = c.Favorites, Hidden = c.Hidden, Folders = c.Folders, Stats = c.Stats, Days = c.Days
     };
 
@@ -17,6 +17,7 @@ public static class Profiles
         if (id == c.ProfileId || c.Profiles.FirstOrDefault(p => p.Id == id) is not { } next) return false;
         c.Profiles[c.Profiles.IndexOf(next)] = Pack(c);
         (c.ProfileId, c.ProfileName, c.ProfilePicture, c.ProfileColor, c.Skin, c.OwnTimesOnly) = (next.Id, next.Name, next.Picture, next.Color, next.Skin, next.OwnTimesOnly);
+        (c.LargeText, c.LessMotion) = (next.LargeText, next.LessMotion);
         (c.Favorites, c.Hidden, c.Folders, c.Stats, c.Days) = (next.Favorites, next.Hidden, next.Folders, next.Stats, next.Days);
         return true;
     }

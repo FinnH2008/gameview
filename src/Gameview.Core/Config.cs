@@ -65,6 +65,8 @@ public sealed class ProfileData
     public int Color { get; set; }
     public string Skin { get; set; } = "xbox";
     public bool OwnTimesOnly { get; set; }
+    public bool LargeText { get; set; }
+    public bool? LessMotion { get; set; }
     public HashSet<string> Favorites { get; set; } = [];
     public HashSet<string> Hidden { get; set; } = [];
     public List<GameFolder> Folders { get; set; } = [];
@@ -100,15 +102,25 @@ public sealed class Config
     public bool Retro { get; set; } = true;
     public List<string> RomFolders { get; set; } = [];
 
+    /// <summary>„de“, „en“ oder „auto“ für die Sprache des Systems.</summary>
+    public string Language { get; set; } = "auto";
     public string Skin { get; set; } = "xbox";
     public string Glyphs { get; set; } = "auto";
     public bool Sound { get; set; } = true;
     public bool Fullscreen { get; set; } = true;
+    /// <summary>Bildschirm für Gameview als „Name|x,y“, null = der Hauptbildschirm.</summary>
+    public string? Screen { get; set; }
     /// <summary>In PCs mit zwei Grafikkarten die sparsame nehmen. Gilt ab dem nächsten Start.</summary>
     public bool SparingGpu { get; set; }
     public bool HomeButton { get; set; } = true;
+    /// <summary>Außerhalb von Gameview bewegt der Controller den Mauszeiger.</summary>
+    public bool PadMouse { get; set; } = true;
     public bool Vibration { get; set; } = true;
     public bool BootAnimation { get; set; } = true;
+    /// <summary>Kleine Schriften größer zeigen.</summary>
+    public bool LargeText { get; set; }
+    /// <summary>Kaum Bewegung und keine Blitze. Leer heißt: so, wie es in Windows eingestellt ist.</summary>
+    public bool? LessMotion { get; set; }
     /// <summary>Einführung schon gesehen.</summary>
     public bool Introduced { get; set; }
 
@@ -116,12 +128,20 @@ public sealed class Config
     public bool OnlineInfo { get; set; } = true;
     /// <summary>Steam-Freunde zeigen und melden, wenn jemand ein Spiel startet.</summary>
     public bool Friends { get; set; } = true;
+    /// <summary>Freunden in Discord zeigen, was gerade läuft. Aus, bis es jemand einschaltet.</summary>
+    public bool Discord { get; set; }
+    /// <summary>Eigene Nummer der App bei Discord.</summary>
+    public string? DiscordApp { get; set; }
+    /// <summary>Eigene Nummer der App bei Microsoft, für Xbox-Erfolge.</summary>
+    public string? XboxApp { get; set; }
     /// <summary>Titelmusik: 0 = aus bis 3 = laut.</summary>
     public int Music { get; set; } = 2;
     /// <summary>Eigene Musik je Spiel: Dateipfad oder "-" für keine.</summary>
     public Dictionary<string, string> GameMusic { get; set; } = [];
 
-    public string ProfileName { get; set; } = "Spieler 1";
+    public string ProfileName { get; set; } = T("Spieler 1");
+    /// <summary>Noch hat niemand einen Namen eingetragen.</summary>
+    public static bool Unnamed(string name) => name is "Spieler 1" or "Player 1";
     public string? ProfilePicture { get; set; }
     public int ProfileColor { get; set; }
 

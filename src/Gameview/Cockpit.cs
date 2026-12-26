@@ -33,7 +33,7 @@ internal sealed class Cockpit : Control
     {
         if (_race is not { } race) return;
         var middle = Width / 2;
-        FormattedText Text(string text, Typeface face, double size, IBrush brush) => new(text, CultureInfo.GetCultureInfo("de-DE"), FlowDirection.LeftToRight, face, size, brush);
+        FormattedText Text(string text, Typeface face, double size, IBrush brush) => new(text, Core.Lang.Culture, FlowDirection.LeftToRight, face, size, brush);
         void Centre(FormattedText t, double x, double y) => g.DrawText(t, new Point(x - t.Width / 2, y - t.Height / 2));
 
         // Ampel: füllt sich rot, springt auf Grün und fliegt nach oben weg
@@ -90,7 +90,7 @@ internal sealed class Cockpit : Control
                 if (on) g.DrawEllipse(Ui.Brush(flash ? Colors.White : colour, 0.28), null, c, 14, 14);
                 g.DrawEllipse(on ? Ui.Brush(flash ? Colors.White : colour) : Off, null, c, 7, 7);
             }
-            if (race.Now == Race.Leg.Stop && race.Warp < 0.45) Centre(Text($"noch {race.Left:0} m", Bold, 40, Brushes.White), middle, 246);
+            if (race.Now == Race.Leg.Stop && race.Warp < 0.45) Centre(Text(T($"noch {race.Left:0} m"), Bold, 40, Brushes.White), middle, 246);
             else if (race.Now == Race.Leg.Run) Centre(Text($"{race.Time:0.0} s", Bold, 26, Quiet), middle, 236);
         }
 

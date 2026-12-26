@@ -29,7 +29,7 @@ jobs:
         run: |
           dotnet test tests/Gameview.Tests
           if ($LASTEXITCODE) { exit 1 }
-          dotnet test tests/Gameview.UiTests -c Release
+          dotnet test tests/Gameview.UiTests -c Release --blame
       - name: Gameview.exe bauen
         run: dotnet publish src/Gameview -c Release -r win-x64 -o publish
       - name: Selbsttest auf echtem Windows
@@ -82,7 +82,7 @@ jobs:
       - name: Tests
         run: |
           dotnet test tests/Gameview.Tests
-          dotnet test tests/Gameview.UiTests -c Release
+          dotnet test tests/Gameview.UiTests -c Release --blame
       - name: Gameview für Linux bauen
         run: dotnet publish src/Gameview -c Release -r linux-x64 -o publish
       - name: Selbsttest auf echtem Linux
@@ -147,7 +147,7 @@ jobs:
         if: "!contains(github.event.head_commit.message, '[steam]')"
         run: |
           dotnet test tests/Gameview.Tests
-          dotnet test tests/Gameview.UiTests -c Release
+          dotnet test tests/Gameview.UiTests -c Release --blame
       - name: Gameview für den Mac bauen
         run: |
           dotnet publish src/Gameview -c Release -r osx-arm64 -o arm64

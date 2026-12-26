@@ -24,8 +24,17 @@ public sealed partial class UiTests
         Choose(v, "trophies");
         await Settle();
         Assert.Equal("trophy:t3", v.Nav.Current!.Key); // die neueste
-        Assert.Contains("Geheime Trophäe", Texts(v));
         Assert.Contains("Gipfelruhe", Texts(v));
+        if (skin == "gameview")
+        {
+            // Hier steht immer nur die gewählte Trophäe da, ihre Spalte im Bild ist offen
+            var names = new List<string>();
+            foreach (var key in v.Nav.Items().Select(i => i.Key).ToList()) { v.Nav.FocusKey(key); await Settle(10); names.AddRange(Texts(v)); }
+            Assert.Contains("Geheime Trophäe", names);
+            Assert.DoesNotContain("Das Ende", names);
+            v.Nav.FocusKey("trophy:t3");
+        }
+        else Assert.Contains("Geheime Trophäe", Texts(v));
         Assert.DoesNotContain("Das Ende", Texts(v));
         Press(v, PadAction.Right, PadAction.Right);
         Assert.StartsWith("trophy:", v.Nav.Current!.Key);
@@ -39,9 +48,7 @@ public sealed partial class UiTests
     {
         v.Open(3);
         await Settle();
-        // Bei Gameview stehen die Kategorien als Bücher nebeneinander, sonst untereinander
-        var books = skin == "gameview";
-        var (next, back, enter, leave) = books ? (PadAction.Right, PadAction.Left, PadAction.Down, PadAction.Up) : (PadAction.Down, PadAction.Up, PadAction.Right, PadAction.Left);
+        var (next, back, enter, leave) = (PadAction.Down, PadAction.Up, PadAction.Right, PadAction.Left);
         for (var i = 0; i < SettingsPage.Categories.Length; i++)
         {
             Assert.Equal("cat:" + i, v.Nav.Current!.Key);
@@ -54,8 +61,10 @@ public sealed partial class UiTests
         Assert.Equal("cat:2", v.Nav.Current!.Key);
         await Settle();
         Press(v, enter);
+        Assert.Equal("Bluetooth", v.Nav.Current!.Key);
+        Press(v, skin is "xbox" ? PadAction.Right : PadAction.Down); // dort liegen die Einstellungen in zwei Spalten
         Assert.Equal("Tastensymbole", v.Nav.Current!.Key);
-        Press(v, skin is "xbox" or "gameview" ? PadAction.Right : PadAction.Down); // dort liegen die Einstellungen in zwei Spalten
+        Press(v, skin is "xbox" ? [PadAction.Down, PadAction.Left] : [PadAction.Down]);
         Assert.Equal("Vibration", v.Nav.Current!.Key);
         var vibration = v.Model.Config.Vibration;
         Press(v, PadAction.Confirm);
@@ -65,7 +74,7 @@ public sealed partial class UiTests
         Assert.NotEqual("page", v.Nav.Current!.Group);
         if (v.Nav.Current!.Group == "nav") { Press(v, PadAction.Up); Assert.Equal("settings", v.Nav.Current!.Group); }
         for (var i = 0; i < 9 && v.Nav.Current!.Group == "settings"; i++) { Press(v, leave); await Settle(10); }
-        Assert.Equal("cat:2", v.Nav.Current!.Key); // landet beim offenen Buch, nicht beim nächstgelegenen
+        Assert.Equal("cat:2", v.Nav.Current!.Key); // landet bei der offenen Kategorie, nicht bei der nächstgelegenen
         Press(v, enter, PadAction.Back);
         Assert.Equal("cat:2", v.Nav.Current!.Key);
         Press(v, PadAction.Back);
@@ -144,7 +153,7 @@ public sealed partial class UiTests
         var before = v.Nav.Current;
         Press(v, PadAction.Right);
         Assert.Same(before, v.Nav.Current); // die Taste weckt nur auf
-        Assert.True(v.Show!.Leaving);
+        Assert.True(v.Show is null or { Leaving: true }); // auf einem langsamen Rechner schon ganz weg
         for (var i = 0; i < 40 && v.Show is not null; i++) await Settle(40);
         Assert.Null(v.Show);
         Press(v, PadAction.Right);

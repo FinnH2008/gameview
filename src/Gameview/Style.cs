@@ -17,12 +17,12 @@ public static class Style
     /// <summary>Der Rahmen eines Dialogs samt Titel. Jeder Skin hat eine eigene Form und einen eigenen Platz.</summary>
     public static Control Dialog(Skin skin, string title, string text, double width, Control[] children, Control? picture = null)
     {
-        var wood = skin.Id == "gameview";
+        if (skin.Id == "gameview") return Panel(title, text, width, children, picture);
         var column = Ui.Column(skin.Id is "ps4" or "switch" ? 0 : skin.Id == "ps5" ? 10 : 8);
         var centered = skin.Id is "switch";
         if (title.Length > 0)
         {
-            var t = Ui.Text(title, skin.Id == "ps4" ? 40 : 36, wood ? C("#FFF1D6") : skin.Text, skin.TitleWeight);
+            var t = Ui.Text(title, skin.Id == "ps4" ? 40 : 36, skin.Text, skin.TitleWeight);
             t.TextWrapping = TextWrapping.Wrap;
             if (centered) (t.HorizontalAlignment, t.TextAlignment) = (HorizontalAlignment.Center, TextAlignment.Center);
             t.Margin = new Thickness(0, 0, 0, 6);
@@ -30,7 +30,7 @@ public static class Style
         }
         if (text.Length > 0)
         {
-            var t = Ui.Text(text, 23, wood ? C("#EBD3A8") : skin.Muted);
+            var t = Ui.Text(text, 23, skin.Muted);
             t.TextWrapping = TextWrapping.Wrap;
             if (centered) (t.HorizontalAlignment, t.TextAlignment) = (HorizontalAlignment.Center, TextAlignment.Center);
             t.Margin = new Thickness(0, 0, 0, 14);
@@ -86,32 +86,36 @@ public static class Style
                     Background = Vertical(C("#F40E458F"), C("#F4072A63")), BorderBrush = Ui.Brush(Colors.White, 0.55), BorderThickness = new Thickness(0, 2),
                     BoxShadow = BoxShadows.Parse("0 0 90 0 #90000000")
                 };
-            case "switch":
+            default:
                 panel.Child = column;
                 panel.Background = Ui.Brush(C("#FCFCFC"));
                 panel.CornerRadius = new CornerRadius(10);
                 panel.BoxShadow = BoxShadows.Parse("0 18 70 0 #60000000");
                 return panel;
-            default:
-                // Ein Holzschild, das an zwei Ketten von oben hereinschwingt
-                panel.Child = column;
-                panel.Padding = new Thickness(46, 40);
-                panel.Background = Vertical(C("#FF7A4C26"), C("#FF452810"));
-                panel.CornerRadius = new CornerRadius(16);
-                panel.BorderBrush = Vertical(C("#F0C486"), C("#6E4520"));
-                panel.BorderThickness = new Thickness(4);
-                panel.BoxShadow = BoxShadows.Parse("0 34 90 0 #C0000000, inset 0 0 60 0 #60200E02");
-                Panel Hang(HorizontalAlignment side)
-                {
-                    var chain = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M9 0 V1100"), Width = 18, Height = 1100, Stroke = Decor.Fade(C("#A87830"), C("#F3D08A")), StrokeThickness = 9, StrokeDashArray = [1.7, 0.55], StrokeLineCap = PenLineCap.Round };
-                    var screw = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Decor.Fade(C("#FBE3AE"), C("#8A5C20")), BoxShadow = BoxShadows.Parse("0 4 6 0 #80000000") };
-                    return new Panel { Width = 30, HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(46, -1100, 46, 0), Height = 1118, Children = { chain.At(HorizontalAlignment.Center, VerticalAlignment.Top), screw.At(HorizontalAlignment.Center, VerticalAlignment.Bottom) } };
-                }
-                var swing = new RotateTransform();
-                var sign = new Panel { Width = width, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { panel, Hang(HorizontalAlignment.Left), Hang(HorizontalAlignment.Right) }, RenderTransform = swing, RenderTransformOrigin = new RelativePoint(0.5, -1.2, RelativeUnit.Relative) };
-                Decor.Tween(sign, 1500, p => swing.Angle = 2.4 * Math.Sin(p * 15) * Math.Pow(1 - p, 2.2));
-                return sign;
         }
+    }
+
+    /// <summary>Gameview: Von rechts geht eine Spalte über die ganze Höhe auf.</summary>
+    private static Control Panel(string title, string text, double width, Control[] children, Control? picture)
+    {
+        const double edge = 64;
+        width = Math.Max(width, 620) + 2 * edge - 60;
+        var room = width - 2 * edge;
+        var column = Ui.Column(0);
+        if (picture is not null) column.Children.Add(picture.At(picture is Shutter ? HorizontalAlignment.Stretch : HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(0, 0, 0, 26)));
+        // Kurzes steht groß in einer Zeile, Längeres bricht um
+        if (title.Length > 0 && Blick.Measure(title, 0, 60) <= room) column.Children.Add(Blick.Title(title, 60, room).With(t => t.Margin = new Thickness(-3, 0, 0, 10)));
+        else if (title.Length > 0) column.Children.Add(Ui.Text(title, 42, Blick.Bone, maxWidth: room).With(t => (t.TextWrapping, t.FontFamily, t.Margin) = (TextWrapping.Wrap, Blick.Width(5), new Thickness(0, 0, 0, 14))));
+        if (text.Length > 0) column.Children.Add(Ui.Text(text, 24, Decor.Alpha(Blick.Bone, 0.84), maxWidth: room).With(t => (t.TextWrapping, t.HorizontalAlignment, t.LineHeight) = (TextWrapping.Wrap, HorizontalAlignment.Left, 34)));
+        // Die Wörter der Zeilen stehen auf derselben Kante wie der Text
+        var list = Ui.Column(0);
+        list.Children.AddRange(children);
+        list.Margin = new Thickness(-22, column.Children.Count > 0 ? 34 : 0, -22, 0);
+        column.Children.Add(list);
+        var inner = new Border { Width = width, Padding = new Thickness(edge, 60), HorizontalAlignment = HorizontalAlignment.Left, Child = column.With(c => c.VerticalAlignment = VerticalAlignment.Center) };
+        var panel = new Border { Width = width, HorizontalAlignment = HorizontalAlignment.Right, ClipToBounds = true, Background = Ui.Brush(Blick.Coal), Child = inner };
+        Decor.Tween(panel, 420, t => panel.Width = Math.Max(2, width * t));
+        return panel;
     }
 
     private static LinearGradientBrush Vertical(Color top, Color bottom) => new()
@@ -155,19 +159,18 @@ public static class Style
                 else item.BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 1.5, Color = C("#FFD2D2D2") });
                 break;
             default:
-                item.CornerRadius = new CornerRadius(12);
-                item.Background = on ? Decor.Fade(C("#FFC978"), C("#F2A03C")) : Decor.Fade(C("#2B5146"), C("#1B362E"));
-                item.BoxShadow = BoxShadows.Parse("0 4 0 0 #60000000");
-                if (on) (fg, item.BorderBrush) = (skin.OnAccent, Ui.Brush(skin.Ring));
+                (item.CornerRadius, item.Framed, item.BorderThickness, item.Padding) = (default, false, default, new Thickness(22, 14));
+                item.Background = on ? Ui.Brush(Blick.Bone) : Brushes.Transparent;
+                if (on) fg = Blick.Ink;
                 break;
         }
-        var text = Ui.Text(label, 24, fg, FontWeight.Medium);
+        var text = skin.Id == "gameview" ? Blick.Word(label, 28, on, fg) : Ui.Text(label, 24, fg, FontWeight.Medium);
         var row = icon is null ? (Control)text : Ui.Row(16, Ui.Icon(icon, 24, fg), text);
         if (skin.Id == "switch") row.HorizontalAlignment = HorizontalAlignment.Center;
         item.Child = row;
     }
 
-    /// <summary>Eine Einstellung: Kachel mit Häkchen (Xbox), Zeile mit Schieber (PS5), mit Kästchen (PS4), mit Wort (Switch) oder mit Lampe (Gameview).</summary>
+    /// <summary>Eine Einstellung: Kachel mit Häkchen (Xbox), Zeile mit Schieber (PS5), mit Kästchen (PS4), mit Wort (Switch) oder mit einer Spalte, die auf oder zu ist (Gameview).</summary>
     public static void Setting(Skin skin, NavItem item, string label, string description, object value, bool on)
     {
         var tile = skin.Id == "xbox";
@@ -201,19 +204,22 @@ public static class Style
                 if (!on) item.BoxShadow = line;
                 break;
             default:
-                item.CornerRadius = new CornerRadius(12);
-                item.Background = on ? Decor.Fade(C("#3A6256"), C("#27483F")) : Decor.Fade(C("#D0234038"), C("#D01A322B"));
+                (item.CornerRadius, item.Framed, item.BorderThickness, item.Padding) = (default, false, default, new Thickness(22, 16));
+                item.Background = on ? Ui.Brush(Blick.Bone) : Brushes.Transparent;
+                if (on) fg = Blick.Ink;
                 break;
         }
-        var words = Ui.Column(3, Ui.Text(label, tile ? 23 : 24, fg, tile ? FontWeight.SemiBold : skin.Id == "ps4" ? FontWeight.Light : FontWeight.Medium));
+        var slit = skin.Id == "gameview";
+        var words = Ui.Column(3, slit ? Blick.Word(label, 27, on, fg) : Ui.Text(label, tile ? 23 : 24, fg, tile ? FontWeight.SemiBold : skin.Id == "ps4" ? FontWeight.Light : FontWeight.Medium));
         if (description.Length > 0)
         {
-            var d = Ui.Text(description, tile ? 17.5 : 18.5, !on ? skin.Muted : tile || skin.Id == "ps4" ? skin.Text : Decor.Mix(skin.Muted, skin.Text, 0.55));
+            var d = Ui.Text(description, tile ? 17.5 : slit ? 21 : 18.5, !on ? skin.Muted : slit ? C("#4A4B50") : tile || skin.Id == "ps4" ? skin.Text : Decor.Mix(skin.Muted, skin.Text, 0.55));
             d.TextWrapping = TextWrapping.Wrap;
             if (tile) d.MaxLines = 3;
             words.Children.Add(d);
         }
-        Control right = state is { } b ? Toggle(skin, b, on) : Ui.Text(value.ToString()!, tile ? 20 : 22, skin.Id switch { "switch" => skin.Accent, "xbox" => on ? skin.Text : C("#8CF09A"), _ => fg }, FontWeight.SemiBold);
+        Control right = state is { } b ? Toggle(skin, b, on) : Ui.Text(value.ToString()!, tile ? 20 : 22, skin.Id switch { "switch" => skin.Accent, "xbox" => on ? skin.Text : C("#8CF09A"), _ => fg }, slit ? FontWeight.Normal : FontWeight.SemiBold);
+        if (slit && right is TextBlock wide) (wide.FontSize, wide.FontFamily) = (Ui.Size(25.0), on ? Blick.Wide : Blick.Body);
         if (tile)
         {
             item.Child = new Panel { Children = { words.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(0, 0, state is null ? 0 : 56, state is null && value.ToString()!.Length > 0 ? 30 : 0)), right.At(state is null ? HorizontalAlignment.Left : HorizontalAlignment.Right, state is null ? VerticalAlignment.Bottom : VerticalAlignment.Top) } };
@@ -238,22 +244,11 @@ public static class Style
             case "ps4":
                 return new Border { Width = 34, Height = 34, BorderThickness = new Thickness(2), BorderBrush = Ui.Brush(Colors.White, 0.85), Background = Ui.Brush(Colors.White, on ? 0.16 : 0.03), VerticalAlignment = VerticalAlignment.Center, Child = on ? Ui.Icon("check", 26, Colors.White) : null };
             case "switch":
-                return Ui.Text(on ? "Ein" : "Aus", 24, on ? skin.Accent : skin.Muted, FontWeight.SemiBold);
+                return Ui.Text(on ? T("Ein") : T("Aus"), 24, on ? skin.Accent : skin.Muted, FontWeight.SemiBold);
             case "gameview":
-                // Kontrolllampe in einer Messingfassung
-                return new Border
-                {
-                    Width = 44, Height = 44, CornerRadius = new CornerRadius(22), VerticalAlignment = VerticalAlignment.Center, Background = Decor.Fade(C("#F0CE8C"), C("#7A5220")), Padding = new Thickness(5),
-                    BoxShadow = on ? BoxShadows.Parse("0 0 26 5 #B0FFB454") : default,
-                    Child = new Border
-                    {
-                        CornerRadius = new CornerRadius(17), Background = new RadialGradientBrush
-                        {
-                            GradientOrigin = new RelativePoint(0.4, 0.3, RelativeUnit.Relative),
-                            GradientStops = on ? [new GradientStop(C("#FFFDF0"), 0), new GradientStop(C("#FFC860"), 0.45), new GradientStop(C("#E07A10"), 1)] : [new GradientStop(C("#6B7F78"), 0), new GradientStop(C("#2C3B36"), 0.5), new GradientStop(C("#16211E"), 1)]
-                        }
-                    }
-                };
+                // Zu ist sie nur ein Strich, an steht sie offen
+                var tone = focused ? Blick.Ink : on ? Blick.Bone : Blick.Ash;
+                return Ui.Row(18, Blick.Word(on ? T("An") : T("Aus"), 25, on, tone), new Border { Width = 46, Height = 34, VerticalAlignment = VerticalAlignment.Center, Child = new Border { Width = on ? 46 : 3, Background = Ui.Brush(tone), HorizontalAlignment = HorizontalAlignment.Right } });
             default:
                 return new Border
                 {
@@ -291,9 +286,11 @@ public static class Style
                 box.HorizontalAlignment = HorizontalAlignment.Left;
                 return (box, HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(60, 0, 0, 100));
             default:
-                (box.Background, box.CornerRadius, box.Child) = (Ui.Brush(C("#F5173029")), new CornerRadius(14), Ui.Row(18, dot(C("#B9761E"), "star"), label));
-                (box.BorderBrush, box.BorderThickness, box.HorizontalAlignment) = (Ui.Brush(skin.Accent), new Thickness(6, 0, 0, 0), HorizontalAlignment.Right);
-                return (box, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 60, 100));
+                label.Foreground = Ui.Brush(Blick.Ink);
+                (label.FontSize, label.FontWeight) = (Ui.Size(25.0), FontWeight.Normal);
+                (box.Background, box.Child, box.BoxShadow, box.Padding) = (Ui.Brush(Blick.Bone), label, default, new Thickness(28, 18));
+                box.HorizontalAlignment = HorizontalAlignment.Right;
+                return (box, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 100, 96));
         }
     }
 
@@ -302,6 +299,7 @@ public static class Style
     /// <summary>Lässt Elemente nacheinander erscheinen.</summary>
     public static void Cascade(Skin skin, IReadOnlyList<Control> items)
     {
+        if (Ui.Calm) return; // alles steht sofort da
         for (var i = 0; i < items.Count && i < 24; i++)
         {
             var (item, wait) = (items[i], TimeSpan.FromMilliseconds(70 + 55 * i));
@@ -323,10 +321,12 @@ public static class Style
             ("ps4", _) => ("translate(70px,0px) scale(1)", 280, new CubicEaseOut()),
             ("switch", Entry.Toast) => ("translate(0px,40px) scale(0.8)", 320, new BackEaseOut()),
             ("switch", _) => ("translate(0px,0px) scale(0.9)", 300, new BackEaseOut()),
-            ("gameview", Entry.Dialog) => ("translate(0px,50px) scale(0.96)", 300, new QuarticEaseOut()),
-            ("gameview", _) => ("translate(0px,46px) scale(1)", 340, new QuarticEaseOut()),
+            ("gameview", Entry.Dialog) => ("translate(0px,0px)", 160, new CubicEaseOut()),
+            ("gameview", Entry.Toast) => ("translate(0px,0px) scale(0.2,1)", 320, new QuinticEaseOut()),
+            ("gameview", _) => ("translate(0px,0px) scale(1)", 260, new CubicEaseOut()),
             _ => ("translate(0px,28px) scale(1)", 260, new CubicEaseOut())
         };
+        if (Ui.Calm) from = "translate(0px,0px) scale(1)";
         c.Transitions = null;
         c.Opacity = 0;
         c.RenderTransform = TransformOperations.Parse(from);

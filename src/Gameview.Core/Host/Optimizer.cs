@@ -94,7 +94,7 @@ public sealed class Optimizer(ISystem system, ConfigStore store)
             {
                 snapshot.PowerPlan = plan;
                 store.Update(c => c.Snapshot = snapshot);
-                if (system.SetPowerPlan(HighPerformance)) done.Add("Energieplan auf Höchstleistung");
+                if (system.SetPowerPlan(HighPerformance)) done.Add(T("Energieplan auf Höchstleistung"));
                 else snapshot.PowerPlan = null;
             }
             // Viele Notebooks haben nur den Plan "Ausbalanciert". Dort zählt der Energiemodus.
@@ -102,7 +102,7 @@ public sealed class Optimizer(ISystem system, ConfigStore store)
             {
                 snapshot.PowerMode = mode;
                 store.Update(c => c.Snapshot = snapshot);
-                if (system.SetPowerMode(BestPerformance)) done.Add("Energiemodus auf beste Leistung");
+                if (system.SetPowerMode(BestPerformance)) done.Add(T("Energiemodus auf beste Leistung"));
                 else snapshot.PowerMode = null;
             }
         }
@@ -118,7 +118,7 @@ public sealed class Optimizer(ISystem system, ConfigStore store)
     private void Describe(BoostSnapshot? snapshot)
     {
         var n = snapshot?.Processes.Count ?? 0;
-        _actions = n == 0 ? _base : [.. _base, n == 1 ? "1 Hintergrundprozess gedrosselt" : $"{n} Hintergrundprozesse gedrosselt"];
+        _actions = n == 0 ? _base : [.. _base, n == 1 ? T("1 Hintergrundprozess gedrosselt") : T($"{n} Hintergrundprozesse gedrosselt")];
     }
 
     /// <summary>Bremst alle bekannten Hintergrundprogramme, die noch nicht gebremst sind. Merkt sie sich, bevor etwas passiert.</summary>

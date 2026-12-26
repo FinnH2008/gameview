@@ -63,6 +63,7 @@ public sealed class SteamScanner(IRegistry registry) : IStoreScanner
             Launch = LaunchKind.Uri,
             LaunchTarget = "steam://rungameid/" + id,
             Folders = [Path.Combine(apps, "common", app.Text("installdir"))],
+            Size = long.TryParse(app.Text("SizeOnDisk"), out var size) && size > 0 ? size : null,
             Cover = cover ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg",
             Hero = hero ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_hero.jpg",
             PlaySeconds = p.Minutes * 60,
