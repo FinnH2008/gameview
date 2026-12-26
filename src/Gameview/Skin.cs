@@ -11,8 +11,8 @@ public enum GlyphSet { Xbox, Xbox360, PlayStation, Ps4, Switch, Keyboard }
 public sealed record Skin
 {
     public required string Id { get; init; }
-    public required string Name { get; init; }
-    public required string Blurb { get; init; }
+    public required string Name { get => T(field); init; }
+    public required string Blurb { get => T(field); init; }
     public required HomeLayout Layout { get; init; }
     public required GlyphSet Glyphs { get; init; }
     public required Color BgTop { get; init; }

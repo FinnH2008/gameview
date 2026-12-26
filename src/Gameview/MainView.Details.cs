@@ -32,23 +32,23 @@ public sealed partial class MainView
             var folders = Model.Config.Folders.Where(f => f.Games.Contains(g.Id)).Select(f => f.Name).ToList();
             var deeds = new List<Deed>
             {
-                new("fav", g.Favorite ? "Kein Favorit mehr" : "Favorit", "heart", () => { Model.ToggleFavorite(g); Reopen("fav"); }),
-                new("folder", "Ordner", "folder", () => ShowFolders(g, () => Reopen("folder")), string.Join(", ", folders)),
-                new("gallery", "Galerie", "camera", () => ShowGallery(g)),
-                new("cover", "Cover ändern", "image", () => ChangeArt(g, false, () => Reopen("cover")), g.CustomCover is null ? "" : "Eigenes"),
-                new("hero", "Hintergrund ändern", "image", () => ChangeArt(g, true, () => Reopen("hero")), g.CustomHero is null ? "" : "Eigener"),
-                new("music", "Musik", "music", () => ChooseMusic(g, () => Reopen("music")), Model.Config.GameMusic.GetValueOrDefault(g.Id) switch { null => "Automatisch", "-" => "Aus", _ => "Eigene" }),
-                new("trigger", "Trigger", "pad", () => ChooseTriggers(g, () => Reopen("trigger")))
+                new("fav", g.Favorite ? T("Kein Favorit mehr") : T("Favorit"), "heart", () => { Model.ToggleFavorite(g); Reopen("fav"); }),
+                new("folder", T("Ordner"), "folder", () => ShowFolders(g, () => Reopen("folder")), string.Join(", ", folders)),
+                new("gallery", T("Galerie"), "camera", () => ShowGallery(g)),
+                new("cover", T("Cover ändern"), "image", () => ChangeArt(g, false, () => Reopen("cover")), g.CustomCover is null ? "" : T("Eigenes")),
+                new("hero", T("Hintergrund ändern"), "image", () => ChangeArt(g, true, () => Reopen("hero")), g.CustomHero is null ? "" : T("Eigener")),
+                new("music", T("Musik"), "music", () => ChooseMusic(g, () => Reopen("music")), Model.Config.GameMusic.GetValueOrDefault(g.Id) switch { null => T("Automatisch"), "-" => T("Aus"), _ => "Eigene" }),
+                new("trigger", T("Trigger"), "pad", () => ChooseTriggers(g, () => Reopen("trigger")))
             };
-            if (Model.TuneKindOf(g) != Core.Compat.TuneKind.None) deeds.Insert(3, new("tune", "Leistung", "bolt", () => ShowTuning(g, () => Reopen("tune"))));
-            if (trophies.Count > 0) deeds.Insert(0, new("trophies", TrophyWord, "trophy", () => ShowTrophies(g, trophies), $"{trophies.Count(t => t.Unlocked is not null)} von {trophies.Count}"));
+            if (Model.TuneKindOf(g) != Core.Compat.TuneKind.None) deeds.Insert(3, new("tune", T("Leistung"), "bolt", () => ShowTuning(g, () => Reopen("tune"))));
+            if (trophies.Count > 0) deeds.Insert(0, new("trophies", TrophyWord, "trophy", () => ShowTrophies(g, trophies), T($"{trophies.Count(t => t.Unlocked is not null)} von {trophies.Count}")));
             List<(string, string, string)> facts =
             [
-                ("Spielzeit", Ui.PlayTime(g.PlaySeconds), "gauge"), ("Zuletzt gespielt", g.LastPlayed is { } last ? Ui.Ago(last) : "noch nie", "play"),
-                (g.Emulator is null ? "Launcher" : "Konsole", g.Emulator is null ? g.Store : $"{g.Store}, läuft mit {g.Emulator}", "grid")
+                (T("Spielzeit"), Ui.PlayTime(g.PlaySeconds), "gauge"), (T("Zuletzt gespielt"), g.LastPlayed is { } last ? Ui.Ago(last) : T("noch nie"), "play"),
+                (g.Emulator is null ? T("Launcher") : T("Konsole"), g.Emulator is null ? g.From : T($"{g.From}, läuft mit {g.Emulator}"), "grid")
             ];
-            if (g.Folders.Count > 0) facts.Add(("Installiert in", Model.SizeOf(g) is > 0 and { } size ? $"{g.Folders[0]}   ·   {Ui.Size(size)}" : g.Folders[0], "folder"));
-            var sheet = new Sheet(g, new("Spielen", "Spielen", "play", () => { Remove(me!); Launch(g); }), deeds, trophies, facts, Model.Info.Get(g)?.Description ?? "");
+            if (g.Folders.Count > 0) facts.Add((T("Installiert in"), Model.SizeOf(g) is > 0 and { } size ? $"{g.Folders[0]}   ·   {Ui.Size(size)}" : g.Folders[0], "folder"));
+            var sheet = new Sheet(g, new(T("Spielen"), T("Spielen"), "play", () => { Remove(me!); Launch(g); }), deeds, trophies, facts, Model.Info.Get(g)?.Description ?? "");
             page.Children.Clear();
             page.Children.AddRange(Skin.Id switch
             {
@@ -58,7 +58,7 @@ public sealed partial class MainView
                 "switch" => DetailCard(sheet),
                 _ => DetailOpen(sheet)
             });
-            page.Children.Add(OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Zurück")));
+            page.Children.Add(OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Zurück"))));
         }
 
         var loading = Model.Trophies(g);
@@ -112,7 +112,7 @@ public sealed partial class MainView
             Children =
             {
                 new Border { Height = big, Child = Detach(cover), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 0) },
-                new Border { Height = 84, Background = Ui.Brush(Skin.Accent), VerticalAlignment = VerticalAlignment.Bottom, Child = Ui.Row(16, Ui.Icon("play", 32, Colors.White, true), Ui.Text("Spielen", 32, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(24, 0, 0, 0)) }
+                new Border { Height = 84, Background = Ui.Brush(Skin.Accent), VerticalAlignment = VerticalAlignment.Bottom, Child = Ui.Row(16, Ui.Icon("play", 32, Colors.White, true), Ui.Text(T("Spielen"), 32, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(24, 0, 0, 0)) }
             }
         }, true);
         var row = Ui.Row(14, play);
@@ -121,8 +121,8 @@ public sealed partial class MainView
             {
                 Children =
                 {
-                    Ui.Text("Erfolge", 26, Skin.Text, FontWeight.SemiBold).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(22, 18, 0, 0)),
-                    Decor.Ring(168, 14, s.Share, Ui.Brush(green), Ui.Brush(Colors.White, 0.15), Ui.Text($"{Math.Floor(s.Share * 100)} %", 38, Skin.Text, FontWeight.SemiBold)).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 6, 0, 0)),
+                    Ui.Text(T("Erfolge"), 26, Skin.Text, FontWeight.SemiBold).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(22, 18, 0, 0)),
+                    Decor.Ring(168, 14, s.Share, Ui.Brush(green), Ui.Brush(Colors.White, 0.15), Ui.Text(Percent(Math.Floor(s.Share * 100)), 38, Skin.Text, FontWeight.SemiBold)).At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 6, 0, 0)),
                     Ui.Text(trophies.Value, 23, Skin.Text).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(22, 0, 0, 16)),
                     Decor.Gem(26, s.Trophies.Any(t => t.Rare && t.Unlocked is not null)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 22, 20))
                 }
@@ -160,7 +160,7 @@ public sealed partial class MainView
         play.Look = on =>
         {
             play.Background = Ui.Brush(Colors.White, on ? 1 : 0.88);
-            play.Child = Ui.Row(16, Ui.Icon("play", 28, Skin.OnAccent, true), Ui.Text("Spielen", 28, Skin.OnAccent, FontWeight.SemiBold)).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+            play.Child = Ui.Row(16, Ui.Icon("play", 28, Skin.OnAccent, true), Ui.Text(T("Spielen"), 28, Skin.OnAccent, FontWeight.SemiBold)).At(HorizontalAlignment.Center, VerticalAlignment.Center);
         };
         play.Look(false);
         var buttons = Ui.Row(16, play);
@@ -204,7 +204,7 @@ public sealed partial class MainView
             {
                 Children =
                 {
-                    Words("Fortschritt", t.Value, "Trophäen"),
+                    Words(T("Fortschritt"), t.Value, T("Trophäen")),
                     Decor.Ring(132, 9, s.Share, Brushes.White, Ui.Brush(Colors.White, 0.18), new Cup(58, s.Share >= 1 ? Metal.Platinum : Metal.Gold, true, Skin.Muted)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
                 }
             }));
@@ -231,7 +231,7 @@ public sealed partial class MainView
         play.Look = on =>
         {
             play.Background = on ? Brushes.White : Ui.Brush(Colors.White, 0.8);
-            play.Child = Ui.Text("Spielen", 30, Color.Parse("#0A3C8C"), FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+            play.Child = Ui.Text(T("Spielen"), 30, Color.Parse("#0A3C8C"), FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center);
         };
         play.Look(false);
         var facts = Ui.Column(10);
@@ -244,7 +244,7 @@ public sealed partial class MainView
         var list = Ui.Column(0);
         foreach (var deed in s.Deeds)
         {
-            var d = deed.Key == "fav" ? deed with { Label = "Favorit", Value = s.Game.Favorite ? "Ja" : "Nein" } : deed;
+            var d = deed.Key == "fav" ? deed with { Label = T("Favorit"), Value = s.Game.Favorite ? "Ja" : T("Nein") } : deed;
             var item = Thing(d, width, line, 0, 0);
             item.Padding = new Thickness(18, 0);
             item.BorderThickness = new Thickness(0, 0, 0, 1.5);
@@ -281,7 +281,7 @@ public sealed partial class MainView
         var cover = new GameArt(s.Game, 430, 430, 480);
         cover.Show(true);
         var play = Thing(s.Play, 430, 88, 8, 5);
-        play.Look = _ => { play.Background = Ui.Brush(Skin.Accent); play.Child = Ui.Row(16, Ui.Icon("play", 30, Colors.White, true), Ui.Text("Spielen", 32, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Center, VerticalAlignment.Center); };
+        play.Look = _ => { play.Background = Ui.Brush(Skin.Accent); play.Child = Ui.Row(16, Ui.Icon("play", 30, Colors.White, true), Ui.Text(T("Spielen"), 32, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Center, VerticalAlignment.Center); };
         play.Look(false);
         var facts = new WrapPanel { ItemSpacing = 14, LineSpacing = 14, MaxWidth = 900 };
         foreach (var (i, (label, value, icon)) in s.Facts.Take(3).Index())

@@ -66,7 +66,7 @@ public sealed class SteamTrophies(string? root, Func<ulong?> account, Fetch? fet
 
     private static string? Local(Vdf? text) => text is null ? null
         : text.Value is { Length: > 0 } plain ? plain
-        : new[] { "german", "english" }.Select(text.Text).FirstOrDefault(t => t.Length > 0) ?? text.Children.Where(c => c.Key != "token").Select(c => c.Value.Value).FirstOrDefault(v => v is { Length: > 0 });
+        : new[] { Lang.Steam, "english" }.Select(text.Text).FirstOrDefault(t => t.Length > 0) ?? text.Children.Where(c => c.Key != "token").Select(c => c.Value.Value).FirstOrDefault(v => v is { Length: > 0 });
 
     // Steam hält die Dateien während des Spiels offen
     private static byte[] ReadShared(string file)
@@ -116,7 +116,7 @@ public sealed class SteamTrophies(string? root, Func<ulong?> account, Fetch? fet
             if (File.GetLastWriteTime(file).Year < year || !uint.TryParse(Path.GetFileNameWithoutExtension(file).Split('_')[^1], out var app)) continue;
             var schema = Path.Combine(Folder, $"UserGameStatsSchema_{app}.bin");
             if (!File.Exists(schema)) continue;
-            var name = Safe.Try(() => BinaryVdf.Parse(ReadShared(schema))[app.ToString()]?.Text("gamename")) is { Length: > 0 } n ? n : "Steam-Spiel";
+            var name = Safe.Try(() => BinaryVdf.Parse(ReadShared(schema))[app.ToString()]?.Text("gamename")) is { Length: > 0 } n ? n : T("Steam-Spiel");
             result.AddRange(Of(app).Where(t => t.Unlocked?.ToLocalTime().Year == year).Select(t => new UnlockedTrophy(app, name, t, t.Unlocked!.Value.ToLocalTime())));
         }
         if (!online) return result;

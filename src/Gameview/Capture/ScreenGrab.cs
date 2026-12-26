@@ -25,7 +25,7 @@ internal sealed partial class ScreenGrab : IDisposable
         ID3D11Device? device = null;
         foreach (var flags in new[] { DeviceCreationFlags.BgraSupport | DeviceCreationFlags.VideoSupport, DeviceCreationFlags.BgraSupport })
             if (D3D11.D3D11CreateDevice(adapter, adapter is null ? DriverType.Warp : DriverType.Unknown, flags, levels, out device).Success && device is not null) break;
-        if (device is null) throw new InvalidOperationException("Keine passende Grafikkarte");
+        if (device is null) throw new InvalidOperationException(T("Keine passende Grafikkarte"));
         using var threads = device.QueryInterfaceOrNull<ID3D11Multithread>();
         threads?.SetMultithreadProtected(true); // der Videokodierer arbeitet auf eigenen Threads mit
         return device;

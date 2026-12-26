@@ -46,7 +46,7 @@ public sealed class SteamLibrary(string? steamRoot, string? file, Fetch? fetch =
             foreach (var ids in known.Keys.Except(_cache.Asked).Order().Chunk(Batch))
             {
                 var list = string.Join(",", ids.Select(i => $$"""{"appid":{{i}}}"""));
-                var query = $$$"""{"ids":[{{{list}}}],"context":{"language":"german","country_code":"DE"},"data_request":{"include_assets":true,"include_basic_info":true}}""";
+                var query = $$$"""{"ids":[{{{list}}}],"context":{"language":"{{{Lang.Steam}}}","country_code":"{{{Lang.Country}}}"},"data_request":{"include_assets":true,"include_basic_info":true}}""";
                 if (GameInfoService.ReadItems(await _fetch("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + Uri.EscapeDataString(query))) is not { } games) break;
                 _cache.Asked.UnionWith(ids);
                 _cache.Games.AddRange(games);

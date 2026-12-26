@@ -24,7 +24,7 @@ public sealed partial class MainView
         {
             var friends = Model.Friends;
             // Ohne Freunde braucht der Controller trotzdem etwas zum Anwählen
-            var close = friends.Count == 0 ? Option("Schließen", null, Close) : null;
+            var close = friends.Count == 0 ? Option(T("Schließen"), null, Close) : null;
             page.Children.Clear();
             page.Children.Add(Skin.Id switch
             {
@@ -37,7 +37,7 @@ public sealed partial class MainView
         }
 
         var enabled = Model.Config.Friends;
-        Fill(!enabled ? "Steam-Freunde sind in den Einstellungen ausgeschaltet." : Model.Friends.Count == 0 ? "Freunde werden geladen …" : null);
+        Fill(!enabled ? T("Steam-Freunde sind in den Einstellungen ausgeschaltet.") : Model.Friends.Count == 0 ? T("Freunde werden geladen …") : null);
         var me = _friendsOverlay = Push(page, Close, dim: 0.62);
         if (!enabled) return;
         var result = await Model.RefreshFriends();
@@ -46,9 +46,9 @@ public sealed partial class MainView
         var top = _overlays.Count > 0 && _overlays[^1] == me;
         Fill(result switch
         {
-            FriendsResult.NoSteam => "Auf diesem PC ist niemand bei Steam angemeldet. Melde dich einmal in Steam an, dann erscheinen deine Freunde hier.",
-            FriendsResult.Offline => "Steam antwortet gerade nicht. Der Status ist vielleicht veraltet.",
-            _ when Model.Friends.Count == 0 => "Keine Freunde gefunden. Stelle in Steam deine Freundesliste auf öffentlich, falls hier jemand fehlt.",
+            FriendsResult.NoSteam => T("Auf diesem PC ist niemand bei Steam angemeldet. Melde dich einmal in Steam an, dann erscheinen deine Freunde hier."),
+            FriendsResult.Offline => T("Steam antwortet gerade nicht. Der Status ist vielleicht veraltet."),
+            _ when Model.Friends.Count == 0 => T("Keine Freunde gefunden. Stelle in Steam deine Freundesliste auf öffentlich, falls hier jemand fehlt."),
             _ => null
         });
         if (!top) return;
@@ -56,11 +56,11 @@ public sealed partial class MainView
         Nav.FocusKey(key);
     }
 
-    private static string GroupName(FriendState s) => s switch { FriendState.InGame => "Im Spiel", FriendState.Online => "Online", FriendState.Offline => "Offline", _ => "Status verborgen" };
-    private static string StateText(Friend f) => f.State == FriendState.InGame ? f.Game ?? "Im Spiel" : GroupName(f.State);
+    private static string GroupName(FriendState s) => s switch { FriendState.InGame => T("Im Spiel"), FriendState.Online => T("Online"), FriendState.Offline => T("Offline"), _ => T("Status verborgen") };
+    private static string StateText(Friend f) => f.State == FriendState.InGame ? f.Game ?? T("Im Spiel") : GroupName(f.State);
     private static bool Away(Friend f) => f.State is FriendState.Offline or FriendState.Unknown;
     private static Color StateColor(Friend f) => f.State switch { FriendState.InGame => InGame, FriendState.Online => Online, _ => Color.Parse("#8A9099") };
-    private static string Summary(IReadOnlyList<Friend> all) => $"{all.Count(f => f.State == FriendState.InGame)} im Spiel, {all.Count(f => f.State == FriendState.Online)} online";
+    private static string Summary(IReadOnlyList<Friend> all) => T($"{all.Count(f => f.State == FriendState.InGame)} im Spiel, {all.Count(f => f.State == FriendState.Online)} online");
 
     private Border Face(Friend f, double size, double radius, bool picture)
     {
@@ -113,7 +113,7 @@ public sealed partial class MainView
         column.Margin = new Thickness(0, 0, 0, 30);
         var roll = Rolling(column);
         Grid.SetRow(roll, 1);
-        var head = Ui.Column(2, Ui.Row(18, Ui.Icon("friends", 40, Skin.Text), Ui.Text("Freunde", 40, Skin.Text, Skin.TitleWeight)), Ui.Text(friends.Count == 0 ? " " : Summary(friends), 21, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Center));
+        var head = Ui.Column(2, Ui.Row(18, Ui.Icon("friends", 40, Skin.Text), Ui.Text(T("Freunde"), 40, Skin.Text, Skin.TitleWeight)), Ui.Text(friends.Count == 0 ? " " : Summary(friends), 21, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Center));
         return new Border
         {
             HorizontalAlignment = HorizontalAlignment.Left, Width = width + 76, Padding = new Thickness(36, 46, 34, 74), Background = Decor.Fade(Color.Parse("#FF1D231F"), Color.Parse("#FF121613")), BorderBrush = Ui.Brush(Skin.Accent), BorderThickness = new Thickness(0, 0, 5, 0),
@@ -143,9 +143,9 @@ public sealed partial class MainView
             item.Look(false);
             shelf.Add(item);
         }
-        var column = Ui.Column(24, Ui.Column(4, Ui.Text("Freunde", 54, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(Summary(friends), 24, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Center)), Note(note, 1000));
+        var column = Ui.Column(24, Ui.Column(4, Ui.Text(T("Freunde"), 54, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(Summary(friends), 24, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Center)), Note(note, 1000));
         if (close is not null) { close.HorizontalAlignment = HorizontalAlignment.Left; column.Children.Add(close); } else column.Children.Add(shelf);
-        return new Panel { Background = Decor.Fade(Color.Parse("#2005060A"), Color.Parse("#FF05060A")), Children = { column.At(HorizontalAlignment.Stretch, VerticalAlignment.Bottom, new Thickness(100, 0, 0, 130)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen")) } };
+        return new Panel { Background = Decor.Fade(Color.Parse("#2005060A"), Color.Parse("#FF05060A")), Children = { column.At(HorizontalAlignment.Stretch, VerticalAlignment.Bottom, new Thickness(100, 0, 0, 130)), OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen"))) } };
     }
 
     private Control FriendList(IReadOnlyList<Friend> friends, string? note, NavItem? close)
@@ -178,9 +178,9 @@ public sealed partial class MainView
         var head = new Border
         {
             Height = 170, Padding = new Thickness(100, 0), BorderBrush = Ui.Brush(Colors.White, 0.4), BorderThickness = new Thickness(0, 0, 0, 1.5), Margin = new Thickness(0, 0, 0, 0),
-            Child = new Panel { Children = { Ui.Row(28, Ui.Icon("friends", 62, Skin.Text), Ui.Text("Freunde", 54, Skin.Text, Skin.TitleWeight)).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(Summary(friends), 24, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Center) } }
+            Child = new Panel { Children = { Ui.Row(28, Ui.Icon("friends", 62, Skin.Text), Ui.Text(T("Freunde"), 54, Skin.Text, Skin.TitleWeight)).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(Summary(friends), 24, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Center) } }
         };
-        return new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom), Children = { new Ambient(Skin), new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(0, 0, 0, 70), ClipToBounds = true, Children = { head, hint, roll } }, OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen")) } };
+        return new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom), Children = { new Ambient(Skin), new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(0, 0, 0, 70), ClipToBounds = true, Children = { head, hint, roll } }, OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen"))) } };
     }
 
     private Control FriendCircles(IReadOnlyList<Friend> friends, string? note, NavItem? close)
@@ -207,7 +207,7 @@ public sealed partial class MainView
         }
         if (close is not null) column.Children.Add(close);
         column.Margin = new Thickness(50, 26, 40, 40);
-        var top = new Border { Height = 104, Background = Ui.Brush(Color.Parse("#8A4FC4")), Child = new Panel { Margin = new Thickness(50, 0), Children = { Ui.Row(20, Ui.Icon("friends", 46, Colors.White), Ui.Text("Freunde", 38, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(Summary(friends), 23, Colors.White).At(HorizontalAlignment.Right, VerticalAlignment.Center) } } };
+        var top = new Border { Height = 104, Background = Ui.Brush(Color.Parse("#8A4FC4")), Child = new Panel { Margin = new Thickness(50, 0), Children = { Ui.Row(20, Ui.Icon("friends", 46, Colors.White), Ui.Text(T("Freunde"), 38, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(Summary(friends), 23, Colors.White).At(HorizontalAlignment.Right, VerticalAlignment.Center) } } };
         var roll = Rolling(column);
         Grid.SetRow(roll, 1);
         return new Border
@@ -223,12 +223,12 @@ public sealed partial class MainView
 
     public void ShowProfiles()
     {
-        if (Model.Session.Phase != SessionPhase.Idle) { Toast("Das Profil lässt sich wechseln, sobald das Spiel beendet ist"); return; }
+        if (Model.Session.Phase != SessionPhase.Idle) { Toast(T("Das Profil lässt sich wechseln, sobald das Spiel beendet ist")); return; }
         var profiles = Core.Profiles.All(Model.Config);
         Overlay? me = null;
         var seats = profiles.Select(p => new Seat("profile:" + p.Id, p.Name, p, () => { Remove(me!); UseProfile(p.Id); })).ToList();
         if (profiles.Count < Config.MaxProfiles)
-            seats.Add(new("profile:new", "Neues Profil", null, () => ShowKeyboard("Name", "", name =>
+            seats.Add(new("profile:new", T("Neues Profil"), null, () => ShowKeyboard("Name", "", name =>
             {
                 string? id = null;
                 Model.Store.Update(c => id = Core.Profiles.Add(c, name)?.Id);
@@ -246,22 +246,22 @@ public sealed partial class MainView
             "switch" => ProfileBadges(seats),
             _ => ProfileSlats(seats)
         });
-        page.Children.Add(OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Menu, "Löschen"), (PadAction.Back, "Schließen")));
+        page.Children.Add(OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Menu, T("Löschen")), (PadAction.Back, T("Schließen"))));
         me = Push(page, handle: a =>
         {
             if (a != PadAction.Menu || profiles.FirstOrDefault(p => "profile:" + p.Id == Nav.Current?.Key) is not { } p) return false;
-            if (p.Id == Model.Config.ProfileId) { Toast("Das aktive Profil lässt sich nicht löschen. Wechsle vorher in ein anderes."); return true; }
-            Ask($"Profil „{p.Name}“ löschen?", "Favoriten, Ordner und Spielzeit dieses Profils sind dann weg. Die Spiele bleiben installiert.",
-                ("Löschen", () => { Model.RemoveProfile(p.Id); Remove(me!); ShowProfiles(); }), ("Abbrechen", () => { }));
+            if (p.Id == Model.Config.ProfileId) { Toast(T("Das aktive Profil lässt sich nicht löschen. Wechsle vorher in ein anderes.")); return true; }
+            Ask(T($"Profil „{p.Name}“ löschen?"), T("Favoriten, Ordner und Spielzeit dieses Profils sind dann weg. Die Spiele bleiben installiert."),
+                (T("Löschen"), () => { Model.RemoveProfile(p.Id); Remove(me!); ShowProfiles(); }), (T("Abbrechen"), () => { }));
             return true;
         });
         Nav.FocusKey("profile:" + Model.Config.ProfileId);
     }
 
-    private const string Who = "Wer spielt?";
-    private const string WhyProfiles = "Jedes Profil hat eigenen Skin, Favoriten, Ordner und Spielzeit.";
+    private static string Who => T("Wer spielt?");
+    private static string WhyProfiles => T("Jedes Profil hat eigenen Skin, Favoriten, Ordner und Spielzeit.");
     private static Color ColorOf(Seat s) => s.Data is { } p ? Color.Parse(ProfileColors[p.Color % ProfileColors.Length]) : Color.Parse("#5A6470");
-    private static string Details(Seat s) => s.Data is { } p ? $"{Skin.Get(p.Skin).Name}{(p.Stats.Values.Sum(x => x.Seconds) is >= 3600 and var played ? $", {played / 3600:N0} Std." : "")}" : "Eigene Welt anlegen";
+    private static string Details(Seat s) => s.Data is { } p ? $"{Skin.Get(p.Skin).Name}{(p.Stats.Values.Sum(x => x.Seconds) is >= 3600 and var played ? T($", {played / 3600:N0} Std.") : "")}" : T("Eigene Welt anlegen");
     private NavItem SeatItem(Seat s, double w, double h, double radius) => new() { Key = s.Key, Group = "overlay", Width = w, Height = h, CornerRadius = new CornerRadius(radius), Confirm = s.Go };
 
     private Control SeatFace(Seat s, double size, bool square = false)

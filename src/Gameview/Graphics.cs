@@ -102,7 +102,7 @@ internal static class Graphics
     }
 
     /// <summary>Kurz und lesbar für die Einstellungen.</summary>
-    public static string Summary => Used == false ? "Keine, der Prozessor zeichnet" : Chosen?.Name ?? (Used == true ? "Aktiv" : "Wird erkannt");
+    public static string Summary => Used == false ? T("Keine, der Prozessor zeichnet") : Chosen?.Name ?? (Used == true ? T("Aktiv") : T("Wird erkannt"));
 
     private static volatile bool _small;
     /// <summary>Während eines Spiels gehört der Speicher der Karte dem Spiel.</summary>

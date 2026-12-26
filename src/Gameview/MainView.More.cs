@@ -50,7 +50,7 @@ public sealed partial class MainView
     internal static string Fresh(IReadOnlySet<string> before, IReadOnlyList<Trophy> now)
     {
         var fresh = now.Where(t => t.Unlocked is not null && !before.Contains(t.Id)).ToList();
-        return fresh.Count switch { 0 => "", 1 => $"Neue Trophäe: {fresh[0].Name}", _ => $"{fresh.Count} neue Trophäen, darunter „{fresh[0].Name}“" };
+        return fresh.Count switch { 0 => "", 1 => T($"Neue Trophäe: {fresh[0].Name}"), _ => T($"{fresh.Count} neue Trophäen, darunter „{fresh[0].Name}“") };
     }
 
     // ---------- Galerie ----------
@@ -73,15 +73,15 @@ public sealed partial class MainView
     {
         var options = new List<(string, string?, Action)>();
         if (!c.Clip && Model.Games.FirstOrDefault(g => Captures.FolderName(g.Title) == c.Game) is { } game)
-            options.Add(($"Als Hintergrund von {game.Title}", "image", () =>
+            options.Add((T($"Als Hintergrund von {game.Title}"), "image", () =>
             {
                 try { Model.SetArt(game, true, c.File); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast("Das Bild ließ sich nicht kopieren: " + e.Message); return; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast(T("Das Bild ließ sich nicht kopieren: ") + e.Message); return; }
                 game.NotifyArt();
-                Toast($"{game.Title} hat einen neuen Hintergrund");
+                Toast(T($"{game.Title} hat einen neuen Hintergrund"));
             }));
-        options.Add(("Im Explorer zeigen", "folder", () => { Minimize?.Invoke(); WindowsTools.Reveal(c.File); }));
-        options.Add(("In den Papierkorb", "trash", async () =>
+        options.Add((T("Im Explorer zeigen"), "folder", () => { Minimize?.Invoke(); WindowsTools.Reveal(c.File); }));
+        options.Add((T("In den Papierkorb"), "trash", async () =>
         {
             release?.Invoke();
             // Windows löscht nichts, was noch abgespielt oder als Vorschau gelesen wird
@@ -92,10 +92,10 @@ public sealed partial class MainView
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { error = ": " + e.Message; }
                 await Task.Delay(250);
             }
-            Toast("Die Datei ließ sich nicht löschen" + error);
+            Toast(T("Die Datei ließ sich nicht löschen") + error);
         }));
-        options.Add(("Schließen", null, () => { }));
-        Menu(c.Game, $"{(c.Clip ? "Clip" : "Screenshot")} vom {c.Taken:d. MMMM yyyy, HH:mm} Uhr", options);
+        options.Add((T("Schließen"), null, () => { }));
+        Menu(c.Game, T($"{(c.Clip ? "Clip" : T("Screenshot"))} vom {c.Taken.ToString(T("d. MMMM yyyy, HH:mm"))} Uhr"), options);
     }
 
     /// <summary>Bild oder Clip in voller Größe.</summary>
@@ -114,12 +114,12 @@ public sealed partial class MainView
             var c = all[index];
             keys.Children.Clear();
             keys.Children.Add(c.Clip
-                ? OverlayHints(Skin.Get("ps5"), (PadAction.Confirm, "Pause"), (PadAction.PrevTab, ""), (PadAction.NextTab, "10 Sek. springen"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Blättern"), (PadAction.Menu, "Mehr"), (PadAction.Back, "Zurück"))
-                : OverlayHints(Skin.Get("ps5"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Blättern"), (PadAction.Menu, "Mehr"), (PadAction.Back, "Zurück")));
-            time.Text = $"{c.Game}, {c.Taken:d. MMMM yyyy}";
+                ? OverlayHints(Skin.Get("ps5"), (PadAction.Confirm, T("Pause")), (PadAction.PrevTab, ""), (PadAction.NextTab, T("10 Sek. springen")), (PadAction.PrevFilter, ""), (PadAction.NextFilter, T("Blättern")), (PadAction.Menu, T("Mehr")), (PadAction.Back, T("Zurück")))
+                : OverlayHints(Skin.Get("ps5"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, T("Blättern")), (PadAction.Menu, T("Mehr")), (PadAction.Back, T("Zurück"))));
+            time.Text = $"{c.Game}, {c.Taken.ToString(T("d. MMMM yyyy"))}";
             if (!c.Clip) { Fit(stage, c.File); return; }
             try { player = new ClipPlayer(c.File); }
-            catch (Exception e) when (e is SharpGen.Runtime.SharpGenException or IOException or DllNotFoundException) { stage.Children.Add(Ui.Text("Dieser Clip lässt sich nicht abspielen.", 28, Colors.White).At(HorizontalAlignment.Center, VerticalAlignment.Center)); return; }
+            catch (Exception e) when (e is SharpGen.Runtime.SharpGenException or IOException or DllNotFoundException) { stage.Children.Add(Ui.Text(T("Dieser Clip lässt sich nicht abspielen."), 28, Colors.White).At(HorizontalAlignment.Center, VerticalAlignment.Center)); return; }
             var mine = player;
             var surface = new WriteableBitmap(new PixelSize(mine.Width, mine.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
             var picture = new Image { Source = surface, Stretch = Stretch.Uniform };
@@ -131,7 +131,7 @@ public sealed partial class MainView
                 var at = mine.Position;
                 Dispatcher.UIThread.Post(() => { if (player != mine) return; picture.InvalidateVisual(); time.Text = $@"{c.Game}   {at:m\:ss} / {length:m\:ss}"; }, DispatcherPriority.Render);
             };
-            mine.Ended += () => Dispatcher.UIThread.Post(() => { if (player == mine) time.Text = $"{c.Game}, zu Ende"; });
+            mine.Ended += () => Dispatcher.UIThread.Post(() => { if (player == mine) time.Text = T($"{c.Game}, zu Ende"); });
             mine.Play();
         }
         var root = new Panel { Background = Brushes.Black, Children = { stage, time } };
@@ -209,7 +209,7 @@ public sealed partial class MainView
         Model.Store.Update(c => c.ReviewShown = number);
         var year = await Model.Year(number);
         if (!Quiet) return;
-        if (year.Empty) { Ask($"Dein Jahr {number}", "Dafür fehlen noch Zahlen. Spiel ein bisschen, Gameview zählt ab jetzt jeden Tag mit.", ("OK", () => { })); return; }
+        if (year.Empty) { Ask(T($"Dein Jahr {number}"), T("Dafür fehlen noch Zahlen. Spiel ein bisschen, Gameview zählt ab jetzt jeden Tag mit."), ("OK", () => { })); return; }
         var show = new YearShow(this, year, Model.Config.ProfileName, () => Glyphs, clock);
         if (Music is { } music) { music.Muted = true; music.Update(); }
         show.Closed += () => { if (Music is { } m) { m.Muted = false; m.Update(); } };
@@ -221,9 +221,9 @@ public sealed partial class MainView
                     var file = Captures.NewFile("Gameview", false, DateTime.Now);
                     Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
                     image.Save(file, new PngBitmapEncoderOptions());
-                    Toast("Gespeichert. Du findest das Bild in der Galerie.");
+                    Toast(T("Gespeichert. Du findest das Bild in der Galerie."));
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast("Speichern ging nicht: " + e.Message); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toast(T("Speichern ging nicht: ") + e.Message); }
         };
         Present(show);
     }
@@ -236,7 +236,7 @@ public sealed partial class MainView
         var number = YearReview.Current(now);
         if ((await Model.Year(number)).Empty) return;
         Model.Store.Update(c => c.ReviewShown = number);
-        Toast($"Dein Jahr {number} ist da. Du findest es über die Menü-Taste.");
+        Toast(T($"Dein Jahr {number} ist da. Du findest es über die Menü-Taste."));
     }
 
     // ---------- Profile ----------
@@ -248,24 +248,24 @@ public sealed partial class MainView
         Skin = Skin.Get(Model.Config.Skin);
         _tab = 0;
         BuildAll();
-        Toast($"Hallo, {Model.Config.ProfileName}!");
+        Toast(T($"Hallo, {Model.Config.ProfileName}!"));
     }
 
     // ---------- Ordner mit alten Spielen ----------
 
     public void EditRomFolders()
     {
-        var options = Model.Config.RomFolders.Take(7).Select(f => ($"{f} entfernen", (string?)"trash", (Action)(() => { Model.Store.Update(c => c.RomFolders.Remove(f)); Rebuild(); Rescan(); }))).ToList();
-        options.Insert(0, ("Ordner hinzufügen", "plus", async () =>
+        var options = Model.Config.RomFolders.Take(7).Select(f => (T($"{f} entfernen"), (string?)"trash", (Action)(() => { Model.Store.Update(c => c.RomFolders.Remove(f)); Rebuild(); Rescan(); }))).ToList();
+        options.Insert(0, (T("Ordner hinzufügen"), "plus", async () =>
         {
             if (Model.Demo || TopLevel.GetTopLevel(this) is not { } top) return;
-            var chosen = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Ordner mit alten Spielen" });
+            var chosen = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = T("Ordner mit alten Spielen") });
             if (chosen.FirstOrDefault()?.TryGetLocalPath() is not { } folder) return;
             Model.Store.Update(c => { if (!c.RomFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) c.RomFolders.Add(folder); });
             Rebuild();
             Rescan();
         }));
-        options.Add(("Schließen", null, () => { }));
-        Menu("Ordner mit alten Spielen", "Am besten liegt darin je Konsole ein Unterordner, etwa „snes“ oder „ps2“.", options, 900);
+        options.Add((T("Schließen"), null, () => { }));
+        Menu(T("Ordner mit alten Spielen"), T("Am besten liegt darin je Konsole ein Unterordner, etwa „snes“ oder „ps2“."), options, 900);
     }
 }

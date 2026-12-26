@@ -24,7 +24,7 @@ public sealed partial class MainView
         void Reopen(string? key) { Remove(me!); ShowGallery(only, key); }
         if (all.Count == 0)
         {
-            Menu("Galerie", "Noch keine Aufnahmen" + (only is null ? "" : $" aus {only.Title}") + ".\n\nIm Spiel: Share-Taste kurz drücken für einen Screenshot, lange für einen Clip. Auf der Tastatur Strg+Alt+S und Strg+Alt+R, oder über das Schnellmenü.", [("OK", null, () => { })], 760);
+            Menu(T("Galerie"), T("Noch keine Aufnahmen") + (only is null ? "" : T($" aus {only.Title}")) + T(".\n\nIm Spiel: Share-Taste kurz drücken für einen Screenshot, lange für einen Clip. Auf der Tastatur Strg+Alt+S und Strg+Alt+R, oder über das Schnellmenü."), [("OK", null, () => { })], 760);
             return;
         }
         var shown = all.Take(most).ToList();
@@ -33,8 +33,8 @@ public sealed partial class MainView
             Key = c.File, Group = "overlay", Width = w, Height = h, Confirm = () => View(shown, c, Reopen), Child = content
         };
         int clips = all.Count(c => c.Clip), shots = all.Count - clips;
-        var parts = new[] { shots == 0 ? null : shots == 1 ? "1 Screenshot" : $"{shots} Screenshots", clips == 0 ? null : clips == 1 ? "1 Clip" : $"{clips} Clips" };
-        var album = new Album(shown, only is null ? "Galerie" : $"Galerie: {only.Title}", string.Join(" und ", parts.OfType<string>()) + (all.Count > most ? $", die neuesten {most} sind zu sehen" : ""), only is not null, Pick);
+        var parts = new[] { shots == 0 ? null : shots == 1 ? T("1 Screenshot") : T($"{shots} Screenshots"), clips == 0 ? null : clips == 1 ? T("1 Clip") : T($"{clips} Clips") };
+        var album = new Album(shown, only is null ? T("Galerie") : T($"Galerie: {only.Title}"), string.Join(T(" und "), parts.OfType<string>()) + (all.Count > most ? T($", die neuesten {most} sind zu sehen") : ""), only is not null, Pick);
         var page = new Panel { Background = Ui.Brush(Skin.BgBottom) };
         page.Children.AddRange(Skin.Id switch
         {
@@ -44,7 +44,7 @@ public sealed partial class MainView
             "switch" => GalleryAlbum(album),
             _ => GalleryWall(album)
         });
-        page.Children.Add(OverlayHints((PadAction.Confirm, "Ansehen"), (PadAction.Menu, "Mehr"), (PadAction.Back, "Schließen")));
+        page.Children.Add(OverlayHints((PadAction.Confirm, T("Ansehen")), (PadAction.Menu, T("Mehr")), (PadAction.Back, T("Schließen"))));
         me = Push(page, handle: a =>
         {
             if (a != PadAction.Menu || shown.FirstOrDefault(c => c.File == Nav.Current?.Key) is not { } c) return false;
@@ -55,7 +55,7 @@ public sealed partial class MainView
         if (focus is not null) Nav.FocusKey(focus);
     }
 
-    private static string Taken(CaptureItem c) => c.Taken.ToString("d. MMM yyyy, HH:mm");
+    private static string Taken(CaptureItem c) => c.Taken.ToString(T("d. MMM yyyy, HH:mm"));
 
     private Panel Picture(CaptureItem c, int width)
     {
@@ -121,7 +121,7 @@ public sealed partial class MainView
         {
             now = c;
             name.Text = c.Game;
-            fact.Text = $"{(c.Clip ? "Clip" : "Screenshot")}   ·   {Taken(c)}   ·   {a.Shown.IndexOf(c) + 1} von {a.Shown.Count}";
+            fact.Text = T($"{(c.Clip ? "Clip" : T("Screenshot"))}   ·   {Taken(c)}   ·   {a.Shown.IndexOf(c) + 1} von {a.Shown.Count}");
             // Wer schnell blättert, lädt nicht jedes Bild in groß
             DispatcherTimer.RunOnce(async () =>
             {
@@ -160,7 +160,7 @@ public sealed partial class MainView
         void Tell(CaptureItem c)
         {
             now = c;
-            (name.Text, fact.Text) = (c.Game, $"{(c.Clip ? "Clip" : "Screenshot")}, {Taken(c)}");
+            (name.Text, fact.Text) = (c.Game, $"{(c.Clip ? "Clip" : T("Screenshot"))}, {Taken(c)}");
             DispatcherTimer.RunOnce(() => { if (now != c) return; preview.Children.Clear(); preview.Children.AddRange([Picture(c, 960), ClipMark(c, 110)]); }, TimeSpan.FromMilliseconds(110));
         }
         var list = Ui.Column(0);
@@ -175,7 +175,7 @@ public sealed partial class MainView
                 {
                     Children =
                     {
-                        Ui.Row(26, new Border { Width = 153, Height = 86, ClipToBounds = true, Child = Picture(c, 320) }, Ui.Text(c.Taken.ToString("d. MMMM yyyy"), 25, Skin.Text, FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
+                        Ui.Row(26, new Border { Width = 153, Height = 86, ClipToBounds = true, Child = Picture(c, 320) }, Ui.Text(c.Taken.ToString(T("d. MMMM yyyy")), 25, Skin.Text, FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
                         Ui.Row(18, Ui.Text(c.Taken.ToString("HH:mm"), 22, Skin.Muted), Ui.Icon(c.Clip ? "play" : "camera", 26, Skin.Muted)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
                     }
                 });

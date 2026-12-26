@@ -20,18 +20,18 @@ public sealed partial class MainView
         /// <summary>Alles, was kein Spiel ist. Launcher schätzen manchmal zu hoch.</summary>
         public long Other => Math.Max(0, Disk.Used - Used);
         public double Share(long part) => Disk.Total == 0 ? 0 : Math.Clamp((double)part / Disk.Total, 0, 1);
-        public string Status => Measuring > 0 ? $"Noch {Measuring} zu messen …" : Games.Count == 1 ? "1 Spiel" : $"{Games.Count} Spiele";
+        public string Status => Measuring > 0 ? T($"Noch {Measuring} zu messen …") : Games.Count == 1 ? T("1 Spiel") : T($"{Games.Count} Spiele");
     }
 
     private static string DiskName(Disk d) => d.Label.Length > 0 ? $"{d.Label} ({d.Root.TrimEnd('\\')})" : d.Root;
 
     /// <summary>Freier Platz über alle Laufwerke mit Spielen.</summary>
-    internal string FreeText => Model.Disks() is { Count: > 0 } disks ? $"{Ui.Size(disks.Sum(d => d.Free))} frei" : "";
+    internal string FreeText => Model.Disks() is { Count: > 0 } disks ? T($"{Ui.Size(disks.Sum(d => d.Free))} frei") : "";
 
     public void ShowStorage()
     {
         var disks = Model.Disks();
-        if (disks.Count == 0) { Toast("Hier liegen noch keine Spiele"); return; }
+        if (disks.Count == 0) { Toast(T("Hier liegen noch keine Spiele")); return; }
         var index = 0;
         var page = new Panel { Background = Ui.Brush(Skin.BgBottom) };
         var stop = new CancellationTokenSource();
@@ -51,8 +51,8 @@ public sealed partial class MainView
                 "switch" => StorageSheet(all),
                 _ => StorageSlats(all)
             });
-            List<(PadAction, string)> hints = [(PadAction.Confirm, "Auswählen"), (PadAction.Back, "Zurück")];
-            if (disks.Count > 1) hints.InsertRange(0, [(PadAction.PrevTab, ""), (PadAction.NextTab, "Laufwerk")]);
+            List<(PadAction, string)> hints = [(PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Zurück"))];
+            if (disks.Count > 1) hints.InsertRange(0, [(PadAction.PrevTab, ""), (PadAction.NextTab, T("Laufwerk"))]);
             page.Children.Add(OverlayHints([.. hints]));
             if (me is null) return;
             UpdateLayout();
@@ -74,8 +74,8 @@ public sealed partial class MainView
 
     private static string? DiskSpaceRoot(Game g, IReadOnlyList<Disk> disks) => DiskSpace.RootOf(g.Folders[^1], disks.Select(d => d.Root));
 
-    private void StorageMenu(Game g) => Menu(g.Title, $"{Ui.Size(Model.SizeOf(g) ?? 0)}   ·   {(g.LastPlayed is { } last ? $"Zuletzt gespielt {Ui.Ago(last)}" : "Noch nie gespielt")}",
-        [("Deinstallieren", "trash", () => AskRemove(g)), ("Spielseite öffnen", "info", () => ShowDetails(g)), ("Abbrechen", null, () => { })], about: g);
+    private void StorageMenu(Game g) => Menu(g.Title, $"{Ui.Size(Model.SizeOf(g) ?? 0)}   ·   {(g.LastPlayed is { } last ? T($"Zuletzt gespielt {Ui.Ago(last)}") : T("Noch nie gespielt"))}",
+        [(T("Deinstallieren"), "trash", () => AskRemove(g)), (T("Spielseite öffnen"), "info", () => ShowDetails(g)), (T("Abbrechen"), null, () => { })], about: g);
 
     // ---------- Löschen ----------
 
@@ -85,30 +85,30 @@ public sealed partial class MainView
         var removal = Model.RemovalOf(g);
         if (removal.Kind == RemovalKind.None)
         {
-            Ask($"{g.Title} löschen", g.Emulator is not null || g.Store == "Eigene" ? "Dieses Spiel hat kein Deinstallationsprogramm. Lösche seinen Ordner selbst, wenn du es nicht mehr brauchst."
-                : $"Für dieses Spiel hat Gameview keinen Weg gefunden. In {g.Launcher} kannst du es löschen.", ("OK", () => { }));
+            Ask(T($"{g.Title} löschen"), g.Emulator is not null || g.Store == "Eigene" ? T("Dieses Spiel hat kein Deinstallationsprogramm. Lösche seinen Ordner selbst, wenn du es nicht mehr brauchst.")
+                : T($"Für dieses Spiel hat Gameview keinen Weg gefunden. In {g.Launcher} kannst du es löschen."), ("OK", () => { }));
             return;
         }
-        var room = Model.SizeOf(g) is > 0 and { } size ? $"Das macht {Ui.Size(size)} frei. " : "";
+        var room = Model.SizeOf(g) is > 0 and { } size ? T($"Das macht {Ui.Size(size)} frei. ") : "";
         var how = removal.Kind switch
         {
-            RemovalKind.Url => $"{g.Store} öffnet sich und fragt noch einmal nach.",
-            RemovalKind.Program => "Das Deinstallationsprogramm des Spiels öffnet sich. Fragt Windows nach Erlaubnis, brauchst du dafür Maus oder Tastatur.",
-            RemovalKind.StoreApp => "Windows löscht es sofort.",
-            _ when Model.Unix is not null => "Gameview löscht es sofort.",
-            _ => "Epic erlaubt das nur in seinem eigenen Fenster. Gameview öffnet dort die Bibliothek: drei Punkte am Spiel, dann „Deinstallieren“."
+            RemovalKind.Url => T($"{g.Store} öffnet sich und fragt noch einmal nach."),
+            RemovalKind.Program => T("Das Deinstallationsprogramm des Spiels öffnet sich. Fragt Windows nach Erlaubnis, brauchst du dafür Maus oder Tastatur."),
+            RemovalKind.StoreApp => T("Windows löscht es sofort."),
+            _ when Model.Unix is not null => T("Gameview löscht es sofort."),
+            _ => T("Epic erlaubt das nur in seinem eigenen Fenster. Gameview öffnet dort die Bibliothek: drei Punkte am Spiel, dann „Deinstallieren“.")
         };
-        Ask($"{g.Title} deinstallieren?", $"{room}{how}\nSpielstände, die nicht in der Cloud liegen, können verloren gehen.", ("Deinstallieren", () => Remove(g, removal)), ("Behalten", () => { }));
+        Ask(T($"{g.Title} deinstallieren?"), T($"{room}{how}\nSpielstände, die nicht in der Cloud liegen, können verloren gehen."), (T("Deinstallieren"), () => Remove(g, removal)), (T("Behalten"), () => { }));
     }
 
     private async void Remove(Game g, Removal removal)
     {
-        if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
+        if (Model.Demo) { Toast(T("In der Demo passiert hier nichts")); return; }
         if (removal.Kind is RemovalKind.Url or RemovalKind.Program || removal.Kind == RemovalKind.Launcher && Model.Unix is null) Minimize?.Invoke();
-        else Toast($"{g.Title} wird gelöscht …");
+        else Toast(T($"{g.Title} wird gelöscht …"));
         if (await Model.Remove(g)) return;
         Restore?.Invoke();
-        Ask("Das hat nicht geklappt", $"{g.Title} ließ sich von hier aus nicht löschen. Versuch es in {g.Launcher}.", ("OK", () => { }));
+        Ask(T("Das hat nicht geklappt"), T($"{g.Title} ließ sich von hier aus nicht löschen. Versuch es in {g.Launcher}."), ("OK", () => { }));
     }
 
     /// <summary>Ist etwas verschwunden, das hier gelöscht werden sollte?</summary>
@@ -116,7 +116,7 @@ public sealed partial class MainView
     {
         foreach (var g in await Model.CheckRemovals())
         {
-            Toast(Model.SizeOf(g) is > 0 and { } size ? $"{g.Title} ist gelöscht, {Ui.Size(size)} sind wieder frei" : $"{g.Title} ist gelöscht");
+            Toast(Model.SizeOf(g) is > 0 and { } size ? T($"{g.Title} ist gelöscht, {Ui.Size(size)} sind wieder frei") : T($"{g.Title} ist gelöscht"));
             // Eine offene Übersicht zeigt sonst noch das alte Bild
             if (HasOverlay && _overlays[^1].Root.Tag is "storage") { Pop(); ShowStorage(); }
         }
@@ -133,7 +133,7 @@ public sealed partial class MainView
         return new Border { Width = w, Height = h, ClipToBounds = true, CornerRadius = new CornerRadius(radius), Child = art };
     }
 
-    private Control Nothing(Hoard all) => Ui.Text(all.Measuring > 0 ? "Gameview misst gerade nach …" : "Auf diesem Laufwerk liegen keine Spiele.", 27, Skin.Muted);
+    private Control Nothing(Hoard all) => Ui.Text(all.Measuring > 0 ? T("Gameview misst gerade nach …") : T("Auf diesem Laufwerk liegen keine Spiele."), 27, Skin.Muted);
 
     /// <summary>Kacheln, deren Fläche der Größe entspricht. Teilt immer die kürzere Seite, damit keine schmalen Streifen entstehen.</summary>
     internal static List<Rect> Treemap(IReadOnlyList<double> sizes, Rect area)
@@ -167,7 +167,7 @@ public sealed partial class MainView
         foreach (var (i, d) in all.Disks.Index())
         {
             var on = i == all.Index;
-            var words = Ui.Column(2, Ui.Text(DiskName(d), 24, Skin.Text, FontWeight.SemiBold, 380), Ui.Text($"{Ui.Size(d.Free)} frei von {Ui.Size(d.Total)}", 20, on ? Skin.Text : Skin.Muted)).At(HorizontalAlignment.Left, VerticalAlignment.Top);
+            var words = Ui.Column(2, Ui.Text(DiskName(d), 24, Skin.Text, FontWeight.SemiBold, 380), Ui.Text(T($"{Ui.Size(d.Free)} frei von {Ui.Size(d.Total)}"), 20, on ? Skin.Text : Skin.Muted)).At(HorizontalAlignment.Left, VerticalAlignment.Top);
             foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             disks.Children.Add(new Border
             {
@@ -202,7 +202,7 @@ public sealed partial class MainView
             map.Children.Add(item);
         }
         Style.Cascade(Skin, map.Children);
-        var column = Ui.Column(18, new Panel { Width = w, Children = { Ui.Text("Speicherplatz", 46, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(all.Status, 24, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Bottom) } }, disks, shown.Count == 0 ? Nothing(all) : map);
+        var column = Ui.Column(18, new Panel { Width = w, Children = { Ui.Text(T("Speicherplatz"), 46, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text(all.Status, 24, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Bottom) } }, disks, shown.Count == 0 ? Nothing(all) : map);
         foreach (var c in column.Children) c.HorizontalAlignment = HorizontalAlignment.Left;
         if (all.Games.Count > shown.Count)
         {
@@ -242,12 +242,12 @@ public sealed partial class MainView
         var one = new ContentControl();
         void Tell(Game? g, long bytes)
         {
-            (name.Text, number.Text) = g is null ? ("frei", Ui.Size(all.Disk.Free)) : (g.Title, Ui.Size(bytes));
+            (name.Text, number.Text) = g is null ? (T("frei"), Ui.Size(all.Disk.Free)) : (g.Title, Ui.Size(bytes));
             one.Content = g is null ? null : Decor.Ring(size + 44, 8, all.Share(bytes), Brushes.White, Brushes.Transparent);
         }
         Tell(null, 0);
         Control Key(IBrush brush, string label, long bytes) => Ui.Row(14, new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = brush, VerticalAlignment = VerticalAlignment.Center }, Ui.Text(label, 23, Skin.Muted), Ui.Text(Ui.Size(bytes), 23, Skin.Text, FontWeight.Medium));
-        var keys = Ui.Column(12, Key(Ui.Brush(Color.Parse("#5E93FF")), "Spiele", all.Used), Key(Ui.Brush(Color.Parse("#8891A8")), "Anderes", all.Other), Key(Ui.Brush(Colors.White, 0.25), "Frei", all.Disk.Free));
+        var keys = Ui.Column(12, Key(Ui.Brush(Color.Parse("#5E93FF")), T("Spiele"), all.Used), Key(Ui.Brush(Color.Parse("#8891A8")), T("Anderes"), all.Other), Key(Ui.Brush(Colors.White, 0.25), T("Frei"), all.Disk.Free));
         var left = Ui.Column(34, new Panel { Width = size + 60, Height = size + 60, Children = { games.At(HorizontalAlignment.Center, VerticalAlignment.Center), other.At(HorizontalAlignment.Center, VerticalAlignment.Center), one.At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Column(2, number, name).At(HorizontalAlignment.Center, VerticalAlignment.Center) } }, keys);
         keys.HorizontalAlignment = HorizontalAlignment.Center;
 
@@ -258,7 +258,7 @@ public sealed partial class MainView
             (item.CornerRadius, item.Padding) = (new CornerRadius(24), new Thickness(16, 0, 30, 0));
             item.OnFocus = () => Tell(g, bytes);
             var (title, value) = (Ui.Text(g.Title, 27, Skin.Text, FontWeight.Medium, 520), Ui.Text(Ui.Size(bytes), 25, Skin.Text, FontWeight.Medium));
-            var store = Ui.Text(g.Store, 20, Skin.Muted);
+            var store = Ui.Text(g.From, 20, Skin.Muted);
             var words = Ui.Column(2, title, store);
             foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             words.VerticalAlignment = VerticalAlignment.Center;
@@ -281,7 +281,7 @@ public sealed partial class MainView
             tabs.Children.Add(new Border { CornerRadius = new CornerRadius(26), Padding = new Thickness(26, 11), Background = i == all.Index ? Brushes.White : Ui.Brush(Colors.White, 0.12), Child = Ui.Text(DiskName(d), 23, i == all.Index ? Skin.OnAccent : Skin.Text, FontWeight.Medium, 330) });
         return
         [
-            new Ambient(Skin), Ui.Text("Speicherplatz", 50, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(110, 70, 0, 0)),
+            new Ambient(Skin), Ui.Text(T("Speicherplatz"), 50, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(110, 70, 0, 0)),
             tabs.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(110, 158, 0, 0)), left.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(170, 0, 0, 80)),
             Ui.Text(all.Status, 23, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 86, 120, 0)),
             glass.At(HorizontalAlignment.Right, VerticalAlignment.Stretch, new Thickness(0, 136, 100, 96))
@@ -304,7 +304,7 @@ public sealed partial class MainView
                 Children =
                 {
                     bar, Ui.Row(28, Art(g, 72, 72, 0), Ui.Text(g.Title, 29, Skin.Text, FontWeight.Light, 900)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
-                    Ui.Row(40, Ui.Text(g.LastPlayed is { } last ? $"Zuletzt {Ui.Ago(last)}" : "Noch nie gespielt", 21, Color.Parse("#DCE9FB")), Ui.Text(Ui.Size(bytes), 29, Skin.Text)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
+                    Ui.Row(40, Ui.Text(g.LastPlayed is { } last ? T($"Zuletzt {Ui.Ago(last)}") : T("Noch nie gespielt"), 21, Color.Parse("#DCE9FB")), Ui.Text(Ui.Size(bytes), 29, Skin.Text)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
                 }
             };
             item.Look = on => { item.Background = on ? Ui.Brush(Color.Parse("#1565C0"), 0.75) : Brushes.Transparent; item.BorderBrush = Ui.Brush(Colors.White, on ? 0.9 : 0.13); };
@@ -313,14 +313,14 @@ public sealed partial class MainView
         }
         Style.Cascade(Skin, list.Children);
         list.Margin = new Thickness(0, 14, 0, 80);
-        var words = Ui.Column(8, Ui.Text(DiskName(all.Disk), 44, Skin.Text, Skin.TitleWeight, 900), Ui.Text($"{Ui.Size(all.Disk.Free)} frei von {Ui.Size(all.Disk.Total)}   ·   {all.Status}", 24, Skin.Muted)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
+        var words = Ui.Column(8, Ui.Text(DiskName(all.Disk), 44, Skin.Text, Skin.TitleWeight, 900), Ui.Text(T($"{Ui.Size(all.Disk.Free)} frei von {Ui.Size(all.Disk.Total)}   ·   {all.Status}"), 24, Skin.Muted)).At(HorizontalAlignment.Left, VerticalAlignment.Center);
         foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
         var meter = Ui.Row(0);
         const double wide = 640;
         foreach (var (bytes, brush) in new[] { (all.Used, Brushes.White), (all.Other, Ui.Brush(Color.Parse("#4FB3FF"))), (all.Disk.Free, (IBrush)Ui.Brush(Colors.White, 0.18)) })
             meter.Children.Add(new Border { Width = wide * all.Share(bytes), Height = 14, Background = brush });
         Control Key(string label, IBrush brush) => Ui.Row(10, new Border { Width = 14, Height = 14, Background = brush, VerticalAlignment = VerticalAlignment.Center }, Ui.Text(label, 20, Skin.Text));
-        var legend = Ui.Row(28, Key("Spiele", Brushes.White), Key("Anderes", Ui.Brush(Color.Parse("#4FB3FF"))), Key("Frei", Ui.Brush(Colors.White, 0.3)));
+        var legend = Ui.Row(28, Key(T("Spiele"), Brushes.White), Key(T("Anderes"), Ui.Brush(Color.Parse("#4FB3FF"))), Key(T("Frei"), Ui.Brush(Colors.White, 0.3)));
         legend.HorizontalAlignment = HorizontalAlignment.Right;
         var head = new Border
         {
@@ -358,11 +358,11 @@ public sealed partial class MainView
         for (var i = 0; i < blocks; i++)
             meter.Children.Add(new Border { Width = 34, Height = 30, CornerRadius = new CornerRadius(4), Background = Ui.Brush(i < used * blocks ? red : i < filled * blocks ? Color.Parse("#7D858C") : Color.Parse("#D3D7DA")) });
         Control Key(string label, Color c) => Ui.Row(10, new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(4), Background = Ui.Brush(c), VerticalAlignment = VerticalAlignment.Center }, Ui.Text(label, 21, Skin.Text));
-        var legend = Ui.Row(34, Key($"Spiele {Ui.Size(all.Used)}", red), Key($"Anderes {Ui.Size(all.Other)}", Color.Parse("#7D858C")), Key($"Frei {Ui.Size(all.Disk.Free)}", Color.Parse("#D3D7DA")));
+        var legend = Ui.Row(34, Key(T($"Spiele {Ui.Size(all.Used)}"), red), Key(T($"Anderes {Ui.Size(all.Other)}"), Color.Parse("#7D858C")), Key(T($"Frei {Ui.Size(all.Disk.Free)}"), Color.Parse("#D3D7DA")));
         var head = new Border
         {
             BorderBrush = Ui.Brush(Skin.Text, 0.75), BorderThickness = new Thickness(0, 0, 0, 2), Padding = new Thickness(44, 0, 44, 18),
-            Child = new Panel { Children = { Ui.Row(20, Ui.Icon("folder", 44, Skin.Text), Ui.Text("Datenverwaltung", 36, Skin.Text, FontWeight.Medium)).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text($"{DiskName(all.Disk)}   ·   {all.Status}", 24, Skin.Muted, maxWidth: 800).At(HorizontalAlignment.Right, VerticalAlignment.Bottom) } }
+            Child = new Panel { Children = { Ui.Row(20, Ui.Icon("folder", 44, Skin.Text), Ui.Text(T("Datenverwaltung"), 36, Skin.Text, FontWeight.Medium)).At(HorizontalAlignment.Left, VerticalAlignment.Center), Ui.Text($"{DiskName(all.Disk)}   ·   {all.Status}", 24, Skin.Muted, maxWidth: 800).At(HorizontalAlignment.Right, VerticalAlignment.Bottom) } }
         };
         var top = Ui.Column(16, meter, legend).At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 28, 0, 22));
         Control below = all.Games.Count == 0 ? Nothing(all).At(HorizontalAlignment.Center, VerticalAlignment.Center) : Rolling(list);

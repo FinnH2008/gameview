@@ -48,8 +48,8 @@ public sealed class App : Application
 
     public override void Initialize()
     {
-        // Die Oberfläche ist deutsch, also auch Zahlen und Uhrzeit
-        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        var args = Environment.GetCommandLineArgs();
+        Core.Lang.Use(args.FirstOrDefault(a => a.StartsWith("--lang="))?[7..] ?? (args.Contains("--demo") ? "auto" : new Core.ConfigStore(Core.ConfigStore.DefaultPath).Data.Language));
         Styles.Add(new SimpleTheme());
         RequestedThemeVariant = ThemeVariant.Dark;
     }
@@ -152,7 +152,7 @@ public sealed partial class MainWindow : Window
         _pads.Connection += (name, on) =>
         {
             _view.SetController(_pads.Active);
-            _view.Toast(on ? $"{name} verbunden" : $"{name} getrennt");
+            _view.Toast(on ? T($"{name} verbunden") : T($"{name} getrennt"));
         };
         _poll.Tick += (_, _) =>
         {

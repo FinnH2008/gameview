@@ -15,7 +15,7 @@ public sealed partial class MainView
     private static readonly Color Gold = Color.Parse("#E8B33C");
 
     /// <summary>Wie Erfolge in diesem Skin heißen.</summary>
-    internal string TrophyWord => Skin.Id switch { "xbox" => "Erfolge", "switch" => "Sammelalbum", _ => "Trophäen" };
+    internal string TrophyWord => Skin.Id switch { "xbox" => T("Erfolge"), "switch" => T("Sammelalbum"), _ => T("Trophäen") };
 
     /// <summary>Direkt von der Startseite. Ohne Trophäen geht es zur Seite des Spiels.</summary>
     internal async void OpenTrophies(Game g)
@@ -61,18 +61,18 @@ public sealed partial class MainView
     private sealed record Cabinet(Game Game, List<Trophy> Won, List<Trophy> Open, int Done, int Total)
     {
         public double Share => (double)Done / Total;
-        public string Percent => $"{Math.Floor(Share * 100)} %";
-        public string Count => $"{Done} von {Total}";
+        public string Percent => Percent(Math.Floor(Share * 100));
+        public string Count => T($"{Done} von {Total}");
         public Trophy? Rarest => Won.Where(t => t.Percent > 0).MinBy(t => t.Percent);
         public IEnumerable<Trophy> All => Won.Concat(Open);
         public int Metals(Metal m) => Won.Count(t => Decor.Of(t) == m);
     }
 
     private static bool Secret(Trophy t) => t.Hidden && t.Unlocked is null;
-    private static string NameOf(Trophy t) => Secret(t) ? "Geheime Trophäe" : t.Name;
-    private static string TextOf(Trophy t) => Secret(t) ? "Spiel weiter, um sie zu entdecken." : t.Text;
-    private static string DateOf(Trophy t, string open = "Noch offen") => t.Unlocked is not { } at ? open : at > DateTime.UnixEpoch ? at.ToLocalTime().ToString("d. MMMM yyyy") : "Geschafft";
-    private static string RateOf(Trophy t) => t.Percent is { } p ? $"{p:0.#} %" : "";
+    private static string NameOf(Trophy t) => Secret(t) ? T("Geheime Trophäe") : t.Name;
+    private static string TextOf(Trophy t) => Secret(t) ? T("Spiel weiter, um sie zu entdecken.") : t.Text;
+    private static string DateOf(Trophy t, string? open = null) => t.Unlocked is not { } at ? open ?? T("Noch offen") : at > DateTime.UnixEpoch ? at.ToLocalTime().ToString(T("d. MMMM yyyy")) : T("Geschafft");
+    private static string RateOf(Trophy t) => t.Percent is { } p ? Percent(p, "0.#") : "";
 
     /// <summary>Das Bild aus Steam, wenn es eines gibt.</summary>
     private Panel? TrophyPicture(Trophy t)
@@ -135,7 +135,7 @@ public sealed partial class MainView
             var text = Wrapped(TextOf(t), 20, Skin.Text, 2, w - 48);
             text.VerticalAlignment = VerticalAlignment.Top;
             text.Transitions = [Ui.Number(OpacityProperty, 220)];
-            var share = Ui.Text(t.Percent is null ? DateOf(t, "Offen") : RateOf(t), 19, Skin.Muted, FontWeight.SemiBold);
+            var share = Ui.Text(t.Percent is null ? DateOf(t, T("Offen")) : RateOf(t), 19, Skin.Muted, FontWeight.SemiBold);
             var rate = Ui.Row(9, Decor.Gem(22, t.Rare), share);
             var title = Ui.Text(NameOf(t), 24, Skin.Text, FontWeight.SemiBold, w - 48);
             var date = Ui.Text(DateOf(t), 19, Skin.Muted);
@@ -169,12 +169,12 @@ public sealed partial class MainView
         art.Show(true);
         var bar = Decor.Bar(1000, 12, all.Share, Ui.Brush(Color.Parse("#3DDC50")), Ui.Brush(Colors.Black, 0.55), 0);
         var banner = new Border { Width = 962, Height = 236, CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = new Panel { Children = { art, bar.At(HorizontalAlignment.Left, VerticalAlignment.Bottom) } } };
-        var tiles = Ui.Row(14, banner, Tile("Fortschritt", all.Percent, Ui.Icon("trophy", 44, Color.Parse("#3DDC50"))), Tile("freigeschaltet", all.Count, Ui.Icon("check", 44, Skin.Text)),
-            all.Rarest is { } best ? Tile(best.Name, RateOf(best), Decor.Gem(44, true)) : Tile("noch offen", (all.Total - all.Done).ToString(), Ui.Icon("lock", 44, Skin.Text)));
+        var tiles = Ui.Row(14, banner, Tile(T("Fortschritt"), all.Percent, Ui.Icon("trophy", 44, Color.Parse("#3DDC50"))), Tile(T("freigeschaltet"), all.Count, Ui.Icon("check", 44, Skin.Text)),
+            all.Rarest is { } best ? Tile(best.Name, RateOf(best), Decor.Gem(44, true)) : Tile(T("noch offen"), (all.Total - all.Done).ToString(), Ui.Icon("lock", 44, Skin.Text)));
 
-        var column = Ui.Column(18, Ui.Text("Erfolge", 46, Skin.Text, Skin.TitleWeight), tiles);
+        var column = Ui.Column(18, Ui.Text(T("Erfolge"), 46, Skin.Text, Skin.TitleWeight), tiles);
         column.Margin = new Thickness(100, 60, 80, 100);
-        foreach (var (name, items) in new[] { ("Freigeschaltet", all.Won), ("Noch offen", all.Open) })
+        foreach (var (name, items) in new[] { (T("Freigeschaltet"), all.Won), (T("Noch offen"), all.Open) })
         {
             if (items.Count == 0) continue;
             var head = Ui.Row(12, Ui.Text(name, 28, Skin.Text, FontWeight.SemiBold), Ui.Text(items.Count.ToString(), 28, Skin.Muted));
@@ -184,7 +184,7 @@ public sealed partial class MainView
             Style.Cascade(Skin, grid.Children);
             column.Children.AddRange([head, grid]);
         }
-        return [HeroLayer(all.Game, 0.35, 0.8), new Ambient(Skin), Rolling(column), Footer(), OverlayHints((PadAction.Back, "Zurück"))];
+        return [HeroLayer(all.Game, 0.35, 0.8), new Ambient(Skin), Rolling(column), Footer(), OverlayHints((PadAction.Back, T("Zurück")))];
     }
 
     // ---------- PS5: Pokale im Rampenlicht ----------
@@ -235,7 +235,7 @@ public sealed partial class MainView
         }
         Control Count(Metal m, int n) => Ui.Row(10, new Cup(44, m, n > 0, Skin.Muted), Ui.Text(n.ToString(), 27, n > 0 ? Skin.Text : Skin.Muted, FontWeight.Medium));
         var ring = Decor.Ring(148, 9, all.Share, Brushes.White, Ui.Brush(Colors.White, 0.16), Ui.Text(all.Percent, 34, Skin.Text, FontWeight.Medium));
-        var head = Ui.Row(36, ring, Ui.Column(6, Ui.Text("Trophäen", 23, Skin.Muted), Ui.Text(all.Game.Title, 46, Skin.Text, Skin.TitleWeight, 900), Ui.Text(all.Count, 24, Skin.Muted)));
+        var head = Ui.Row(36, ring, Ui.Column(6, Ui.Text(T("Trophäen"), 23, Skin.Muted), Ui.Text(all.Game.Title, 46, Skin.Text, Skin.TitleWeight, 900), Ui.Text(all.Count, 24, Skin.Muted)));
         foreach (var line in ((StackPanel)head.Children[1]).Children) line.HorizontalAlignment = HorizontalAlignment.Left;
         head.Children[1].VerticalAlignment = VerticalAlignment.Center;
         var metals = Ui.Row(34, Count(Metal.Platinum, all.Done == all.Total ? 1 : 0), Count(Metal.Gold, all.Metals(Metal.Gold)), Count(Metal.Silver, all.Metals(Metal.Silver)), Count(Metal.Bronze, all.Metals(Metal.Bronze)));
@@ -250,7 +250,7 @@ public sealed partial class MainView
             metals.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 122, 100, 0)),
             words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(106, 0, 0, 610)),
             shelf.At(HorizontalAlignment.Stretch, VerticalAlignment.Bottom, new Thickness(100, 0, 0, 120)),
-            OverlayHints((PadAction.Back, "Zurück"))
+            OverlayHints((PadAction.Back, T("Zurück")))
         ];
     }
 
@@ -297,7 +297,7 @@ public sealed partial class MainView
         var cover = new GameArt(all.Game, 150, 150, 300);
         cover.Show(true);
         Control Count(Metal m) => Ui.Column(6, new Cup(66, m, all.Metals(m) > 0, Colors.White).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(all.Metals(m).ToString(), 26, Skin.Text).At(HorizontalAlignment.Center, VerticalAlignment.Center));
-        var info = Ui.Column(12, Ui.Text(all.Game.Title, 48, Skin.Text, Skin.TitleWeight, 900), Ui.Row(22, Decor.Bar(620, 8, all.Share, Brushes.White, Ui.Brush(Colors.White, 0.22), 0), Ui.Text(all.Percent, 26, Skin.Text)), Ui.Text($"{all.Count} Trophäen", 22, Skin.Muted));
+        var info = Ui.Column(12, Ui.Text(all.Game.Title, 48, Skin.Text, Skin.TitleWeight, 900), Ui.Row(22, Decor.Bar(620, 8, all.Share, Brushes.White, Ui.Brush(Colors.White, 0.22), 0), Ui.Text(all.Percent, 26, Skin.Text)), Ui.Text(T($"{all.Count} Trophäen"), 22, Skin.Muted));
         foreach (var line in info.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
         var head = new Border
         {
@@ -307,7 +307,7 @@ public sealed partial class MainView
         info.VerticalAlignment = VerticalAlignment.Center;
         var roll = Rolling(list);
         Grid.SetRow(roll, 1);
-        return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 0, 0, 70), ClipToBounds = true, Children = { head, roll } }, OverlayHints((PadAction.Back, "Zurück"))];
+        return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(0, 0, 0, 70), ClipToBounds = true, Children = { head, roll } }, OverlayHints((PadAction.Back, T("Zurück")))];
     }
 
     // ---------- Switch: Sammelalbum mit Aufklebern ----------
@@ -324,7 +324,7 @@ public sealed partial class MainView
         var text = Wrapped("", 23, ink, 3, 480);
         var date = Ui.Text("", 21, Skin.Muted, maxWidth: 480);
         foreach (var line in new[] { name, text, date }) (line.TextAlignment, line.HorizontalAlignment) = (TextAlignment.Center, HorizontalAlignment.Center);
-        void Tell(Trophy t) => (name.Text, text.Text, date.Text) = (NameOf(t), TextOf(t), DateOf(t, "Dieser Platz ist noch frei") + (t.Percent is null ? "" : $"   ·   {RateOf(t)} haben ihn"));
+        void Tell(Trophy t) => (name.Text, text.Text, date.Text) = (NameOf(t), TextOf(t), DateOf(t, T("Dieser Platz ist noch frei")) + (t.Percent is null ? "" : T($"   ·   {RateOf(t)} haben ihn")));
         var title = Ui.Text(all.Game.Title, 34, ink, FontWeight.SemiBold, 480);
         var score = Ui.Row(14, Decor.Bar(260, 18, all.Share, Ui.Brush(Color.Parse("#3E9B4F")), Ui.Brush(Colors.Black, 0.10)), Ui.Text(all.Count, 24, ink, FontWeight.SemiBold));
         title.HorizontalAlignment = score.HorizontalAlignment = HorizontalAlignment.Center;
@@ -372,6 +372,6 @@ public sealed partial class MainView
         for (var i = 0; i < 9; i++)
             rings.Children.Add(new Border { Width = 68, Height = 20, CornerRadius = new CornerRadius(10), Background = Decor.Fade(Color.Parse("#F4F6F8"), Color.Parse("#8E979F")), BoxShadow = BoxShadows.Parse("0 4 8 0 #40000000") });
         var album = new Panel { Width = 1680, Height = 890, Children = { new Grid { ColumnDefinitions = new ColumnDefinitions("600,*"), Children = { Book(left, new CornerRadius(26, 4, 4, 26)), right } }, rings } };
-        return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), album.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 30)), OverlayHints((PadAction.Back, "Zurück"))];
+        return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), album.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 30)), OverlayHints((PadAction.Back, T("Zurück")))];
     }
 }

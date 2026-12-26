@@ -78,12 +78,12 @@ public sealed class WindowsSteam12
     public async Task Install(IProgress<(string Step, int Percent)>? progress = null, CancellationToken cancel = default)
     {
         foreach (var tool in new[] { Template, Engine })
-            await _tools.Ensure(tool, progress is null ? null : new Progress<int>(p => progress.Report((tool.Name + " wird geladen", p))), cancel);
+            await _tools.Ensure(tool, progress is null ? null : new Progress<int>(p => progress.Report((tool.Title + T(" wird geladen"), p))), cancel);
 
         var wine = Path.Combine(App, "Contents", "SharedSupport", "wine", "bin", "wine");
         if (!File.Exists(wine))
         {
-            progress?.Report(("Die App für Steam wird zusammengesetzt", 0));
+            progress?.Report((T("Die App für Steam wird zusammengesetzt"), 0));
             Directory.CreateDirectory(Path.GetDirectoryName(App)!);
             // cp behält Verknüpfungen und Rechte
             var template = Path.GetDirectoryName(Path.GetDirectoryName(_tools.PathOf(Template)))!;
@@ -97,11 +97,11 @@ public sealed class WindowsSteam12
         await UseD3DMetal(UsesD3DMetal, cancel);
 
         // Beim ersten Start prüft macOS die neue App, das dauert ein paar Minuten
-        progress?.Report(("macOS prüft die neue App, das dauert ein paar Minuten", 0));
+        progress?.Report((T("macOS prüft die neue App, das dauert ein paar Minuten"), 0));
         await Stop(cancel);
         if (!File.Exists(Path.Combine(Prefix, "system.reg")))
         {
-            progress?.Report(("Die Windows-Umgebung wird angelegt", 0));
+            progress?.Report((T("Die Windows-Umgebung wird angelegt"), 0));
             var create = Launch("WSS-wineprefixcreate");
             create.Environment["WINEDLLOVERRIDES"] = "winemenubuilder.exe=d";
             await _run(create, cancel);
@@ -110,20 +110,20 @@ public sealed class WindowsSteam12
 
         if (!File.Exists(Exe))
         {
-            progress?.Report(("Steam wird installiert", 0));
+            progress?.Report((T("Steam wird installiert"), 0));
             var setup = Path.Combine(Prefix, "drive_c", "SteamSetup.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(setup)!);
             await using (var from = await _fetch(WindowsSteam.Installer, cancel))
             await using (var to = File.Create(setup))
                 await from.CopyToAsync(to, cancel);
             using (var check = File.OpenRead(setup))
-                if (check.ReadByte() != 'M' || check.ReadByte() != 'Z') throw new InvalidDataException("Der Download von Steam ist kein Programm.");
+                if (check.ReadByte() != 'M' || check.ReadByte() != 'Z') throw new InvalidDataException(T("Der Download von Steam ist kein Programm."));
             await Set("Program Name and Path", "-string", "/SteamSetup.exe", cancel);
             await Set("Program Flags", "-string", "/S", cancel);
             await _run(Launch(), cancel);
             await Settle(120, cancel);
             File.Delete(setup);
-            if (!File.Exists(Exe)) throw new IOException("Steam wurde nicht installiert.");
+            if (!File.Exists(Exe)) throw new IOException(T("Steam wurde nicht installiert."));
         }
         await Set("Program Name and Path", "-string", "/Program Files (x86)/Steam/steam.exe", cancel);
         await Set("Program Flags", "-string", "", cancel);

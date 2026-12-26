@@ -17,15 +17,15 @@ public sealed class PerformancePage(MainView view) : Page(view)
     private readonly List<double> _cpuPast = [], _ramPast = [];
     private TempInfo? _temp;
     private bool _busy;
-    internal const string TempKey = "Alte temporäre Dateien löschen";
+    internal static string TempKey => T("Alte temporäre Dateien löschen");
 
     public override Control Build()
     {
         var optimizer = Model.Optimizer;
-        var status = Ui.Text(optimizer.Active ? "Optimierung läuft" : Model.Config.BoostMode == BoostMode.Off ? "Optimierung ist aus" : "Bereit für dein nächstes Spiel", 34, Skin.Text, Skin.TitleWeight);
+        var status = Ui.Text(optimizer.Active ? T("Optimierung läuft") : Model.Config.BoostMode == BoostMode.Off ? T("Optimierung ist aus") : T("Bereit für dein nächstes Spiel"), 34, Skin.Text, Skin.TitleWeight);
         var detail = Ui.Text(optimizer.Active
-                ? optimizer.Actions.Count > 0 ? string.Join("\n", optimizer.Actions) : "Dein PC ist schon passend eingestellt."
-                : "Sobald ein Spiel startet, bekommt es Vorrang. Danach stellt Gameview alles wieder zurück.", 22, Skin.Muted);
+                ? optimizer.Actions.Count > 0 ? string.Join("\n", optimizer.Actions) : T("Dein PC ist schon passend eingestellt.")
+                : T("Sobald ein Spiel startet, bekommt es Vorrang. Danach stellt Gameview alles wieder zurück."), 22, Skin.Muted);
         detail.TextWrapping = status.TextWrapping = TextWrapping.Wrap;
         (_cpu, _ram) = (Ui.Text("–", 26, Skin.Text, FontWeight.SemiBold), Ui.Text("–", 26, Skin.Text, FontWeight.SemiBold));
         (_cpuGauge, _ramGauge) = (new Gauge(Skin, _cpuPast), new Gauge(Skin, _ramPast));
@@ -38,18 +38,18 @@ public sealed class PerformancePage(MainView view) : Page(view)
         };
         List<Control> rows =
         [
-            Ui.Setting(Skin, "Wann optimieren", "", () => Model.Config.BoostMode switch { BoostMode.Off => "Nie", BoostMode.Always => "Immer, solange Gameview läuft", _ => "Beim Spielen" },
+            Ui.Setting(Skin, T("Wann optimieren"), "", () => Model.Config.BoostMode switch { BoostMode.Off => T("Nie"), BoostMode.Always => T("Immer, solange Gameview läuft"), _ => T("Beim Spielen") },
                 Toggle(c => c.BoostMode = (BoostMode)(((int)c.BoostMode + 1) % 3))),
-            Ui.Setting(Skin, "Energieplan Höchstleistung", "Mehr Takt, höherer Stromverbrauch. Fehlt der Plan (viele Notebooks), nimmt Gameview den Energiemodus „Beste Leistung“.", () => Model.Config.BoostPowerPlan, Toggle(c => c.BoostPowerPlan ^= true)),
-            Ui.Setting(Skin, "Hintergrundprogramme drosseln", "Browser, Cloud-Speicher, Messenger und andere Launcher geben dem Spiel den Vortritt.", () => Model.Config.BoostBackground, Toggle(c => c.BoostBackground ^= true)),
-            Ui.Setting(Skin, "Stark drosseln", "Schickt sie auf sparsame Prozessorkerne und lagert ihren Speicher zuerst aus. Ausschalten, wenn nebenbei ein Video laufen soll.", () => Model.Config.BoostStrong, Toggle(c => c.BoostStrong ^= true)),
-            Ui.Setting(Skin, "Spielprozess bevorzugen", "Erhöht die Priorität des Spiels. Ausschalten, falls ein Anti-Cheat meckert.", () => Model.Config.BoostGameFirst, Toggle(c => c.BoostGameFirst ^= true)),
-            Ui.Setting(Skin, "Alle Spiele erkennen", "Hilft auch bei Spielen, die du direkt in Steam oder vom Desktop startest, solange Gameview läuft.", () => Model.Config.DetectGames, () => Model.Store.Update(c => c.DetectGames ^= true))
+            Ui.Setting(Skin, T("Energieplan Höchstleistung"), T("Mehr Takt, höherer Stromverbrauch. Fehlt der Plan (viele Notebooks), nimmt Gameview den Energiemodus „Beste Leistung“."), () => Model.Config.BoostPowerPlan, Toggle(c => c.BoostPowerPlan ^= true)),
+            Ui.Setting(Skin, T("Hintergrundprogramme drosseln"), T("Browser, Cloud-Speicher, Messenger und andere Launcher geben dem Spiel den Vortritt."), () => Model.Config.BoostBackground, Toggle(c => c.BoostBackground ^= true)),
+            Ui.Setting(Skin, T("Stark drosseln"), T("Schickt sie auf sparsame Prozessorkerne und lagert ihren Speicher zuerst aus. Ausschalten, wenn nebenbei ein Video laufen soll."), () => Model.Config.BoostStrong, Toggle(c => c.BoostStrong ^= true)),
+            Ui.Setting(Skin, T("Spielprozess bevorzugen"), T("Erhöht die Priorität des Spiels. Ausschalten, falls ein Anti-Cheat meckert."), () => Model.Config.BoostGameFirst, Toggle(c => c.BoostGameFirst ^= true)),
+            Ui.Setting(Skin, T("Alle Spiele erkennen"), T("Hilft auch bei Spielen, die du direkt in Steam oder vom Desktop startest, solange Gameview läuft."), () => Model.Config.DetectGames, () => Model.Store.Update(c => c.DetectGames ^= true))
         ];
         var running = Model.System.Processes().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var apps = Optimizer.ClosableApps.Where(a => running.Contains(a.Key) || Model.Config.CloseApps.Contains(a.Key)).OrderBy(a => a.Value)
-            .Select(a => (Control)Ui.Setting(Skin, a.Value, "", () => Model.Config.CloseApps.Contains(a.Key), () => Model.Store.Update(c => { if (!c.CloseApps.Remove(a.Key)) c.CloseApps.Add(a.Key); }))).ToList();
-        if (apps.Count == 0) apps.Add(Ui.Text("Gerade läuft kein Programm, das sich zu schließen lohnt.", 21, Skin.Muted));
+        var apps = Optimizer.ClosableApps.Where(a => running.Contains(a.Key) || Model.Config.CloseApps.Contains(a.Key)).OrderBy(a => T(a.Value))
+            .Select(a => (Control)Ui.Setting(Skin, T(a.Value), "", () => Model.Config.CloseApps.Contains(a.Key), () => Model.Store.Update(c => { if (!c.CloseApps.Remove(a.Key)) c.CloseApps.Add(a.Key); }))).ToList();
+        if (apps.Count == 0) apps.Add(Ui.Text(T("Gerade läuft kein Programm, das sich zu schließen lohnt."), 21, Skin.Muted));
         if (_temp is null) Measure();
         Tick();
         return Skin.Id switch
@@ -60,7 +60,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
         };
     }
 
-    private const string Close = "Beim Spielstart schließen";
+    private static string Close => T("Beim Spielstart schließen");
 
     private Control Heading(string text)
     {
@@ -94,7 +94,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
             return grid;
         }
         foreach (var app in apps.OfType<NavItem>()) app.Tag = "flach";
-        var column = Ui.Column(4, Ui.Row(gap, hello, Meter("Prozessor", _cpu, _cpuGauge), Meter("Arbeitsspeicher", _ram, _ramGauge)), Heading("Optimierung"), Grid([.. rows, clean]), Heading(Close), Grid(apps));
+        var column = Ui.Column(4, Ui.Row(gap, hello, Meter(T("Prozessor"), _cpu, _cpuGauge), Meter(T("Arbeitsspeicher"), _ram, _ramGauge)), Heading(T("Optimierung")), Grid([.. rows, clean]), Heading(Close), Grid(apps));
         column.Margin = new Thickness(97, 14, 60, 70);
         return new Panel { ClipToBounds = true, Children = { Scroll(column) } };
     }
@@ -108,7 +108,7 @@ public sealed class PerformancePage(MainView view) : Page(view)
             return new Panel { Height = 150, Children = { gauge.At(HorizontalAlignment.Stretch, VerticalAlignment.Stretch, new Thickness(0, 46, 0, 0)), Ui.Text(label, 22, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Top), value.At(HorizontalAlignment.Right, VerticalAlignment.Top) } };
         }
         (status.FontSize, detail.FontSize) = (42, 21);
-        var (cpu, ram) = (Meter("Prozessor", _cpu, _cpuGauge), Meter("Arbeitsspeicher", _ram, _ramGauge));
+        var (cpu, ram) = (Meter(T("Prozessor"), _cpu, _cpuGauge), Meter(T("Arbeitsspeicher"), _ram, _ramGauge));
         Grid.SetColumn(ram, 1);
         var top = new Border
         {
@@ -132,14 +132,14 @@ public sealed class PerformancePage(MainView view) : Page(view)
         {
             case "ps5":
                 Panel Ring(Gauge g, string label, TextBlock value) => new() { Width = 252, Height = 252, Children = { g, Ui.Column(0, value.With(v => (v.FontSize, v.TextAlignment, v.TextWrapping, v.MaxWidth) = (24, TextAlignment.Center, TextWrapping.Wrap, 185)).At(HorizontalAlignment.Center, VerticalAlignment.Center), Ui.Text(label, 18, Skin.Muted).At(HorizontalAlignment.Center, VerticalAlignment.Center)).At(HorizontalAlignment.Center, VerticalAlignment.Center) } };
-                meters = Ui.Row(36, Ring(_cpuGauge, "Prozessor", _cpu), Ring(_ramGauge, "Speicher", _ram)).At(HorizontalAlignment.Center, VerticalAlignment.Center);
+                meters = Ui.Row(36, Ring(_cpuGauge, T("Prozessor"), _cpu), Ring(_ramGauge, T("Speicher"), _ram)).At(HorizontalAlignment.Center, VerticalAlignment.Center);
                 var glass = Card(Decor.Fade(Color.Parse("#38FFFFFF"), Color.Parse("#0FFFFFFF"), 0.6), 30, Ui.Column(30, Ui.Column(8, status, detail), meters));
                 (glass.BorderBrush, glass.BorderThickness) = (Ui.Brush(Colors.White, 0.15), new Thickness(1.5));
                 card = glass;
                 break;
             case "switch":
                 Control Blocks(string label, TextBlock value, Gauge g) { g.Height = 40; return Ui.Column(12, new Panel { Children = { Ui.Text(label, 23, Skin.Text, FontWeight.Medium).At(HorizontalAlignment.Left, VerticalAlignment.Center), value.At(HorizontalAlignment.Right, VerticalAlignment.Center) } }, g); }
-                card = Card(Brushes.White, 14, Ui.Column(30, Ui.Row(20, new Border { Width = 76, Height = 76, CornerRadius = new CornerRadius(38), Background = Ui.Brush(Color.Parse("#3E9B4F")), Child = Ui.Icon("gauge", 42, Colors.White) }, status.With(x => (x.FontSize, x.MaxWidth) = (29, 460))), detail, Blocks("Prozessor", _cpu, _cpuGauge), Blocks("Arbeitsspeicher", _ram, _ramGauge)));
+                card = Card(Brushes.White, 14, Ui.Column(30, Ui.Row(20, new Border { Width = 76, Height = 76, CornerRadius = new CornerRadius(38), Background = Ui.Brush(Color.Parse("#3E9B4F")), Child = Ui.Icon("gauge", 42, Colors.White) }, status.With(x => (x.FontSize, x.MaxWidth) = (29, 460))), detail, Blocks(T("Prozessor"), _cpu, _cpuGauge), Blocks(T("Arbeitsspeicher"), _ram, _ramGauge)));
                 ((Border)card).BoxShadow = BoxShadows.Parse("0 10 34 0 #22000000");
                 break;
             default:
@@ -149,13 +149,13 @@ public sealed class PerformancePage(MainView view) : Page(view)
                     return Ui.Column(12, new Panel { Children = { value.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(-3, 0, 0, 0)), Ui.Text(label, 24, Skin.Muted).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 12)) } }, g);
                 }
                 (status.FontSize, status.FontFamily, status.FontWeight, detail.FontSize) = (56, Blick.Width(5), FontWeight.Normal, 24);
-                card = Ui.Column(44, Ui.Column(14, status, detail), Meter("Prozessor", _cpu, _cpuGauge), Meter("Arbeitsspeicher", _ram, _ramGauge));
+                card = Ui.Column(44, Ui.Column(14, status, detail), Meter(T("Prozessor"), _cpu, _cpuGauge), Meter(T("Arbeitsspeicher"), _ram, _ramGauge));
                 clean.Margin = new Thickness(-22, 20, 0, 0);
                 break;
         }
         var left = Ui.Column(20, card, clean);
         var list = Ui.Column(Skin.Flat ? 4 : 10);
-        list.Children.AddRange([Heading("Optimierung"), .. rows, Heading(Close), .. apps]);
+        list.Children.AddRange([Heading(T("Optimierung")), .. rows, Heading(Close), .. apps]);
         // Die rechte Spalte scrollt, deshalb liegt die Karte links nicht immer auf gleicher Höhe
         foreach (var item in list.Children.OfType<NavItem>()) item.LeftKey = TempKey;
         list.Margin = Skin.Id == "ps5" ? new Thickness(26, 10, 26, 40) : new Thickness(4, Skin.Id == "gameview" ? -22 : 0, 4, 60);
@@ -168,15 +168,15 @@ public sealed class PerformancePage(MainView view) : Page(view)
 
     public override void Tick()
     {
-        if (WindowsTools.CpuUsage() is { } cpu) { _cpu.Text = $"{cpu:N0} %"; _cpuGauge.Push(Math.Clamp(cpu / 100, 0, 1)); }
-        if (WindowsTools.Memory() is { } m) { _ram.Text = $"{m.UsedGb:N1} von {m.TotalGb:N0} GB"; _ramGauge.Push(Math.Clamp(m.UsedGb / m.TotalGb, 0, 1)); }
+        if (WindowsTools.CpuUsage() is { } cpu) { _cpu.Text = Percent(cpu, "N0"); _cpuGauge.Push(Math.Clamp(cpu / 100, 0, 1)); }
+        if (WindowsTools.Memory() is { } m) { _ram.Text = T($"{m.UsedGb:N1} von {m.TotalGb:N0} GB"); _ramGauge.Push(Math.Clamp(m.UsedGb / m.TotalGb, 0, 1)); }
     }
 
     private string TempText() => _temp switch
     {
-        null => "Wird gemessen …",
-        { Files: 0 } => "Nichts zu löschen. Es gibt keine Dateien, die älter als 7 Tage sind.",
-        { } t => $"{Ui.Size(t.Bytes)} in {t.Files:N0} Dateien, älter als 7 Tage"
+        null => T("Wird gemessen …"),
+        { Files: 0 } => T("Nichts zu löschen. Es gibt keine Dateien, die älter als 7 Tage sind."),
+        { } t => T($"{Ui.Size(t.Bytes)} in {t.Files:N0} Dateien, älter als 7 Tage")
     };
 
     private async void Measure()
@@ -189,18 +189,18 @@ public sealed class PerformancePage(MainView view) : Page(view)
     private void CleanTemp()
     {
         if (_busy || _temp is not { Files: > 0 } t) return;
-        View.Ask("Temporäre Dateien löschen?", $"{Ui.Size(t.Bytes)} werden endgültig gelöscht. Dateien, die gerade benutzt werden, bleiben erhalten.",
-            ("Löschen", async () =>
+        View.Ask(T("Temporäre Dateien löschen?"), T($"{Ui.Size(t.Bytes)} werden endgültig gelöscht. Dateien, die gerade benutzt werden, bleiben erhalten."),
+            (T("Löschen"), async () =>
             {
                 _busy = true;
                 var done = Model.Demo ? t : await Task.Run(() => new TempCleaner(TempCleaner.DefaultRoot).Clean());
                 _busy = false;
-                View.Toast($"{Ui.Size(done.Bytes)} freigegeben");
+                View.Toast(T($"{Ui.Size(done.Bytes)} freigegeben"));
                 _temp = Model.Demo ? new TempInfo(0, 0) : await Task.Run(() => new TempCleaner(TempCleaner.DefaultRoot).Measure());
                 View.RebuildIf(this);
-            }), ("Abbrechen", () => { }));
+            }), (T("Abbrechen"), () => { }));
     }
 
-    public override string FirstKey => "Wann optimieren";
-    public override IEnumerable<(PadAction, string)> Hints() => [(PadAction.Confirm, "Ändern"), (PadAction.Back, "Zurück")];
+    public override string FirstKey => T("Wann optimieren");
+    public override IEnumerable<(PadAction, string)> Hints() => [(PadAction.Confirm, T("Ändern")), (PadAction.Back, T("Zurück"))];
 }

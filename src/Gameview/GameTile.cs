@@ -20,6 +20,7 @@ public sealed class GameArt : Panel
     /// <summary>Steht der Titel ohnehin daneben, bleibt das gemalte Cover ohne Schrift.</summary>
     public bool Named { init { _named = value; if (_filled) _label!.IsVisible = value; } }
     private Control? _label;
+    private Panel? _shade;
 
     /// <param name="wide">Querformat mit dem Hintergrundbild und dem Titel darüber.</param>
     /// <param name="later">Erst malen, wenn das Bild zum ersten Mal gebraucht wird. Hunderte Kacheln auf einmal halten sonst die Oberfläche an.</param>
@@ -69,7 +70,7 @@ public sealed class GameArt : Panel
         if (!wide)
         {
             // Etwas Schatten unter die Schrift, sonst verschwindet sie auf hellen Farben
-            Children.Add(new Panel { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#66000000"), 1) } } });
+            Children.Add(_shade = new Panel { Background = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0.55, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#66000000"), 1) } } });
             Children.Add(label);
             Children.Add(_image);
             return;
@@ -89,6 +90,12 @@ public sealed class GameArt : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); _game.ArtChanged += Reload; }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); _game.ArtChanged -= Reload; }
     private void Reload() { if (_wanted) { _wanted = false; Show(true); } }
+
+    private static readonly LinearGradientBrush Dusk = new()
+    {
+        StartPoint = new RelativePoint(0, 0.3, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new GradientStop(Avalonia.Media.Colors.Transparent, 0), new GradientStop(Color.Parse("#A8000000"), 0.5), new GradientStop(Color.Parse("#D8000000"), 1) }
+    };
 
     public static (Color, Color, Color) Colors(Game game)
     {
@@ -116,6 +123,8 @@ public sealed class GameArt : Panel
             Children.Remove(_image);
             Children.Insert(borrowed && icon is null ? 1 : Children.Count, _image);
         }
+        // Auf einem fremden Bild braucht die Schrift mehr Schatten als auf dem gemalten Cover
+        if (borrowed && icon is null) _shade!.Background = Dusk;
         _image.Source = image;
         _image.Opacity = 1;
         if (icon is null)

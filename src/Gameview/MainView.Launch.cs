@@ -12,11 +12,11 @@ public sealed partial class MainView
     private Control LaunchStage(Game g, Action cancel)
     {
         var name = Ui.Text(g.Title, 64, Skin.Text, Skin.TitleWeight, 1300);
-        var status = Ui.Text($"Wird über {g.Launcher} gestartet …", 27, Skin.Muted);
+        var status = Ui.Text(T($"Wird über {g.Launcher} gestartet …"), 27, Skin.Muted);
         _launchStatus = status;
-        var stop = Ui.Row(18, Option("Nicht mehr warten", "close", () => AskCancel(g, cancel)));
+        var stop = Ui.Row(18, Option(T("Nicht mehr warten"), "close", () => AskCancel(g, cancel)));
         // Gameview liegt über dem Launcher. Fragt der etwas, kommt man hier zu ihm
-        if (LauncherOf(g) is { } launcher && Model.System.ShowsWindow([]) is not null) stop.Children.Add(Option($"{launcher} zeigen", "grid", () => ShowLauncher(g)));
+        if (LauncherOf(g) is { } launcher && Model.System.ShowsWindow([]) is not null) stop.Children.Add(Option(T($"{launcher} zeigen"), "grid", () => ShowLauncher(g)));
         stop.HorizontalAlignment = HorizontalAlignment.Center;
         GameArt Cover(double w, double h) { var art = new GameArt(g, w, h, 600) { Named = false }; art.Show(true); return art; }
         Border Framed(double w, double h, double radius, string shadow) => new() { Width = w, Height = h, CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = Cover(w, h), BoxShadow = BoxShadows.Parse(shadow) };

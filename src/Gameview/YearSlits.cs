@@ -11,7 +11,7 @@ namespace Gameview;
 internal static class YearSlits
 {
     private const double Height = 760;
-    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+    private static CultureInfo Culture => Lang.Culture;
 
     private static T Top<T>(T c, double y, double x = 0) where T : Control => c.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(x, y, 0, 0));
 
@@ -57,7 +57,7 @@ internal static class YearSlits
             var lit = i < year.DaysPlayed;
             strip.Children.Add(new Border { Width = lit ? 3 : 1.5, Height = 120, Background = Ui.Brush(lit ? Blick.Bone : Blick.Line) }.With(b => Canvas.SetLeft(b, i * 1720.0 / all)));
         }
-        return Ui.Column(14, strip, Ui.Text($"{year.DaysPlayed} von {all} Tagen", 26, Blick.Ash));
+        return Ui.Column(14, strip, Ui.Text(T($"{year.DaysPlayed} von {all} Tagen"), 26, Blick.Ash));
     }
 
     /// <summary>Alle Spiele des Jahres nebeneinander, eins nach dem anderen geht ganz auf.</summary>
@@ -114,7 +114,7 @@ internal static class YearSlits
             var (share, peak) = ((double)months[m] / most, months[m] == most && months[m] > 0);
             var w = months[m] == 0 ? 0 : 6 + (cell - 6 - Blick.Gap) * share;
             view.Add(pane, new Rect(0, 0, 1920, height), new Rect(m * cell + (cell - w) / 2, 0, w, height), 0.3 + 0.07 * m);
-            var name = De.DateTimeFormat.GetAbbreviatedMonthName(m + 1).TrimEnd('.');
+            var name = Culture.DateTimeFormat.GetAbbreviatedMonthName(m + 1).TrimEnd('.');
             var text = Ui.Column(2, Blick.Word(name, 28, peak, peak ? Blick.Bone : Blick.Ash), Ui.Text(peak ? YearShow.Hours(months[m]) : "", 24, Blick.Ash));
             foreach (var line in text.Children) line.HorizontalAlignment = HorizontalAlignment.Center;
             stage.Children.Add(new Panel { Width = cell, Children = { text.At(HorizontalAlignment.Center, VerticalAlignment.Top) } }.With(p => { Canvas.SetLeft(p, m * cell); Canvas.SetTop(p, height + 18); }));

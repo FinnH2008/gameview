@@ -13,7 +13,7 @@ namespace Gameview;
 /// <summary>Messwerte für Schnellmenü und Anzeige im Spiel. Null heißt unbekannt.</summary>
 public sealed record Vitals(double? Fps, double? GpuTemperature, double? Gpu, double? Cpu)
 {
-    public static string Show(double? value, string unit) => value is { } v ? $"{v:N0} {unit}" : "–";
+    public static string Show(double? value, string unit) => value is { } v ? unit == "%" ? Percent(v) : $"{v:N0} {unit}" : "–";
 }
 
 // Schnellmenü im Spiel, Tonausgabe, Screenshots und Clips.
@@ -33,7 +33,7 @@ public sealed partial class MainView
         string Status()
         {
             var minutes = (int)(DateTime.UtcNow - (session.RunningSince ?? DateTime.UtcNow)).TotalMinutes;
-            return $"Läuft seit {(minutes < 60 ? $"{minutes} Min." : $"{minutes / 60} Std. {minutes % 60} Min.")}" + (Model.Optimizer.Active ? "\nOptimierung läuft" : "");
+            return T($"Läuft seit {(minutes < 60 ? T($"{minutes} Min.") : T($"{minutes / 60} Std. {minutes % 60} Min."))}") + (Model.Optimizer.Active ? T("\nOptimierung läuft") : "");
         }
 
         // Zurück ins Spiel und kurz warten, sonst wäre dieses Menü auf dem Bild
@@ -41,27 +41,27 @@ public sealed partial class MainView
         Action InGame(Action action) => () => { Resume(); DispatcherTimer.RunOnce(action, TimeSpan.FromSeconds(1.5)); };
         var recording = Recorder?.Recording is not null;
         Deed Sound(string label, string icon, WindowsTools.Volume key) => new(label, label, icon, () => { if (!Model.Demo) WindowsTools.PressVolume(key); });
-        var resume = new Deed("Zurück zum Spiel", "Zurück zum Spiel", "play", Resume);
+        var resume = new Deed(T("Zurück zum Spiel"), T("Zurück zum Spiel"), "play", Resume);
         List<Deed> deeds =
         [
-            Sound("Leiser", "quieter", WindowsTools.Volume.Down), Sound("Lauter", "volume", WindowsTools.Volume.Up), Sound("Ton aus", "mute", WindowsTools.Volume.Mute),
-            new("Freunde", "Freunde", "friends", ShowFriends), new("Gameview benutzen", "Gameview benutzen", "home", CloseSession),
-            new("Spiel beenden", "Spiel beenden", "power", () => Ask($"{g.Title} beenden?", "Speichere vorher deinen Spielstand.",
-                ("Beenden", () => session.CloseGame(false)), ("Sofort beenden, falls es hängt", () => session.CloseGame(true)), ("Abbrechen", () => { })))
+            Sound(T("Leiser"), "quieter", WindowsTools.Volume.Down), Sound(T("Lauter"), "volume", WindowsTools.Volume.Up), Sound(T("Ton aus"), "mute", WindowsTools.Volume.Mute),
+            new(T("Freunde"), T("Freunde"), "friends", ShowFriends), new(T("Gameview benutzen"), T("Gameview benutzen"), "home", CloseSession),
+            new(T("Spiel beenden"), T("Spiel beenden"), "power", () => Ask(T($"{g.Title} beenden?"), T("Speichere vorher deinen Spielstand."),
+                (T("Beenden"), () => session.CloseGame(false)), (T("Sofort beenden, falls es hängt"), () => session.CloseGame(true)), (T("Abbrechen"), () => { })))
         ];
         // Aufnahme, Tonausgabe und Anzeige im Spiel gibt es nur unter Windows
         if (Model.Unix is null)
         {
             deeds.InsertRange(0, [
-                new("Screenshot", "Screenshot", "camera", InGame(TakeShot)),
-                new(recording ? "Clip beenden" : "Clip aufnehmen", recording ? "Clip beenden" : "Clip aufnehmen", recording ? "stop" : "record", recording ? ToggleClip : InGame(ToggleClip)),
-                new("output", "Tonausgabe", "headphones", ChooseOutput, OutputName())
+                new(T("Screenshot"), T("Screenshot"), "camera", InGame(TakeShot)),
+                new(recording ? T("Clip beenden") : T("Clip aufnehmen"), recording ? T("Clip beenden") : T("Clip aufnehmen"), recording ? "stop" : "record", recording ? ToggleClip : InGame(ToggleClip)),
+                new("output", T("Tonausgabe"), "headphones", ChooseOutput, OutputName())
             ]);
-            deeds.Insert(6, new("hud", "Anzeige im Spiel", "gauge", () => { Model.Store.Update(c => c.Hud = (HudMode)(((int)c.Hud + 1) % 3)); Requick("hud"); }, SettingsPage.HudText(Model.Config.Hud)));
-            deeds.Insert(7, new("mouse", "Controller als Maus", "pointer", () => { Resume(); TakeMouse?.Invoke(); }));
+            deeds.Insert(6, new("hud", T("Anzeige im Spiel"), "gauge", () => { Model.Store.Update(c => c.Hud = (HudMode)(((int)c.Hud + 1) % 3)); Requick("hud"); }, SettingsPage.HudText(Model.Config.Hud)));
+            deeds.Insert(7, new("mouse", T("Controller als Maus"), "pointer", () => { Resume(); TakeMouse?.Invoke(); }));
         }
 
-        var board = new Board(g, resume, deeds, Ui.Text(Status(), 21, Skin.Muted), [new("FPS", 144), new("Grafik", 100), new("CPU", 100)]);
+        var board = new Board(g, resume, deeds, Ui.Text(Status(), 21, Skin.Muted), [new("FPS", 144), new(T("Grafik"), 100), new("CPU", 100)]);
         board.Info.TextWrapping = TextWrapping.Wrap;
         void Stats()
         {
@@ -70,7 +70,7 @@ public sealed partial class MainView
             board.Dials[0].Set(v.Fps, v.Fps is { } f ? f.ToString("N0") : "–");
             board.Dials[1].Set(v.GpuTemperature ?? v.Gpu, v.GpuTemperature is { } t ? $"{t:N0} °C" : Gameview.Vitals.Show(v.Gpu, "%"));
             board.Dials[2].Set(v.Cpu, Gameview.Vitals.Show(v.Cpu, "%"));
-            board.Battery.Text = Battery?.Invoke() is { } percent ? $"Controller {percent} %" : "";
+            board.Battery.Text = Battery?.Invoke() is { } percent ? T($"Controller {percent} %") : "";
         }
         Stats();
         board.Art.Show(true);
@@ -119,7 +119,7 @@ public sealed partial class MainView
             item.BorderBrush = on ? Ui.Brush(Skin.Ring) : Brushes.Transparent;
             if (primary) { item.Child = Ui.Row(18, Ui.Icon(d.Icon, 32, Colors.White, true), Ui.Text(d.Label, 28, Colors.White, FontWeight.SemiBold)).At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(24, 0, 0, 0)); return; }
             var words = Ui.Column(0, Wrapped(d.Label, 19, Skin.Text, 2, w - 34, FontWeight.SemiBold));
-            if (d.Value.Length > 0) words.Children.Add(Ui.Text(d.Value.Replace("Ton: ", ""), 16, on ? Skin.Text : Skin.Muted, maxWidth: w - 34));
+            if (d.Value.Length > 0) words.Children.Add(Ui.Text(d.Value.Replace(T("Ton: "), ""), 16, on ? Skin.Text : Skin.Muted, maxWidth: w - 34));
             foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             item.Child = new Panel { Margin = new Thickness(14, 12), Children = { Ui.Icon(d.Icon, 32, Skin.Text).At(HorizontalAlignment.Left, VerticalAlignment.Top), words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom) } };
         };
@@ -131,7 +131,7 @@ public sealed partial class MainView
     private NavItem RoundKey(Deed d, TextBlock label)
     {
         var item = Thing(d, 88, 88, 44, 3);
-        var text = d.Value.Length > 0 ? $"{d.Label}: {d.Value.Replace("Ton: ", "")}" : d.Label;
+        var text = d.Value.Length > 0 ? $"{d.Label}: {d.Value.Replace(T("Ton: "), "")}" : d.Label;
         item.Look = on =>
         {
             item.Background = Ui.Brush(Colors.White, on ? 1 : 0.13);
@@ -157,7 +157,7 @@ public sealed partial class MainView
                 Children =
                 {
                     Ui.Row(22, Ui.Icon(d.Icon, 30, Skin.Text), Ui.Text(d.Label, 25, Skin.Text, on ? FontWeight.Medium : FontWeight.Light)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
-                    Ui.Text(d.Value.Replace("Ton: ", ""), 20, Skin.Muted, maxWidth: 230).At(HorizontalAlignment.Right, VerticalAlignment.Center)
+                    Ui.Text(d.Value.Replace(T("Ton: "), ""), 20, Skin.Muted, maxWidth: 230).At(HorizontalAlignment.Right, VerticalAlignment.Center)
                 }
             };
         };
@@ -170,7 +170,7 @@ public sealed partial class MainView
     {
         var circle = new Border { Width = 104, Height = 104, CornerRadius = new CornerRadius(52), HorizontalAlignment = HorizontalAlignment.Center, RenderTransform = Ui.Scale(1), Transitions = [Ui.Move(200)] };
         var words = Ui.Column(0, Ui.Text(d.Label, d.Label.Length > 15 ? 17.5 : 19, Skin.Text, FontWeight.Medium, 174));
-        words.Children.Add(Ui.Text(d.Value.Length > 0 ? d.Value.Replace("Ton: ", "") : " ", 16, Skin.Muted, maxWidth: 160));
+        words.Children.Add(Ui.Text(d.Value.Length > 0 ? d.Value.Replace(T("Ton: "), "") : " ", 16, Skin.Muted, maxWidth: 160));
         foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Center;
         var item = Thing(d, 176, 186, 14, 0);
         item.Child = Ui.Column(10, circle, words).At(HorizontalAlignment.Center, VerticalAlignment.Center);
@@ -234,7 +234,7 @@ public sealed partial class MainView
         return new Panel
         {
             VerticalAlignment = VerticalAlignment.Bottom, Height = 820, Background = Decor.Fade(Color.Parse("#0005060A"), Color.Parse("#FF05060A"), 0, 0.62),
-            Children = { Ui.Column(30, cards, label, row).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 110)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen")) }
+            Children = { Ui.Column(30, cards, label, row).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 110)), OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen"))) }
         };
     }
 
@@ -309,19 +309,19 @@ public sealed partial class MainView
 
     // ---------- Tonausgabe ----------
 
-    private static readonly AudioOutput[] DemoOutputs = [new("a", "Fernseher (HDMI)", true), new("b", "Kopfhörer (DualSense)", false)];
+    private static AudioOutput[] DemoOutputs => [new("a", T("Fernseher (HDMI)"), true), new("b", T("Kopfhörer (DualSense)"), false)];
     private IReadOnlyList<AudioOutput> Outputs() => Model.Demo ? DemoOutputs : AudioOutputs.List();
 
-    private string OutputName() => Outputs().FirstOrDefault(o => o.Active) is { } o ? "Ton: " + (o.Name.Length > 28 ? o.Name[..27] + "…" : o.Name) : "Kein Tonausgang";
+    private string OutputName() => Outputs().FirstOrDefault(o => o.Active) is { } o ? T("Ton: ") + (o.Name.Length > 28 ? o.Name[..27] + "…" : o.Name) : T("Kein Tonausgang");
 
     private void ChooseOutput()
     {
         var outputs = Outputs();
-        Menu("Ton ausgeben über", outputs.Count == 0 ? "Windows meldet keinen Lautsprecher oder Kopfhörer." : "", outputs.Take(9).Select(o => (o.Name, (string?)(o.Active ? "check" : "headphones"), (Action)(() =>
+        Menu(T("Ton ausgeben über"), outputs.Count == 0 ? T("Windows meldet keinen Lautsprecher oder Kopfhörer.") : "", outputs.Take(9).Select(o => (o.Name, (string?)(o.Active ? "check" : "headphones"), (Action)(() =>
         {
-            Toast(Model.Demo || AudioOutputs.Use(o.Id) ? $"Ton kommt jetzt aus: {o.Name}" : "Windows hat den Wechsel nicht zugelassen");
+            Toast(Model.Demo || AudioOutputs.Use(o.Id) ? T($"Ton kommt jetzt aus: {o.Name}") : T("Windows hat den Wechsel nicht zugelassen"));
             Requick("output");
-        }))).Append(("Abbrechen", null, () => { })), 760);
+        }))).Append((T("Abbrechen"), null, () => { })), 760);
     }
 
     // ---------- Screenshots und Clips ----------
@@ -333,23 +333,23 @@ public sealed partial class MainView
 
     public async void TakeShot()
     {
-        if (Recorder is not { } recorder) { Toast(Model.Demo ? "In der Demo gibt es keine Aufnahmen" : "Aufnahmen gehen nur unter Windows"); return; }
+        if (Recorder is not { } recorder) { Toast(Model.Demo ? T("In der Demo gibt es keine Aufnahmen") : T("Aufnahmen gehen nur unter Windows")); return; }
         var file = Captures.NewFile(CaptureTitle, false, DateTime.Now);
         using var image = await recorder.Shot();
-        if (image is null) { Say("Der Bildschirm ließ sich nicht aufnehmen"); return; }
+        if (image is null) { Say(T("Der Bildschirm ließ sich nicht aufnehmen")); return; }
         try { await Task.Run(() => Captures.Save(image, file)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say("Speichern ging nicht: " + e.Message); return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say(T("Speichern ging nicht: ") + e.Message); return; }
         Vibrate(0.5, 90);
-        Say("Screenshot gespeichert");
+        Say(T("Screenshot gespeichert"));
     }
 
     public void ToggleClip()
     {
-        if (Recorder is not { } recorder) { Toast(Model.Demo ? "In der Demo gibt es keine Aufnahmen" : "Aufnahmen gehen nur unter Windows"); return; }
+        if (Recorder is not { } recorder) { Toast(Model.Demo ? T("In der Demo gibt es keine Aufnahmen") : T("Aufnahmen gehen nur unter Windows")); return; }
         if (recorder.Recording is not null) { recorder.Stop(); return; }
         recorder.Start(Captures.NewFile(CaptureTitle, true, DateTime.Now), Model.Config.ClipSound);
         Vibrate(0.6, 160);
-        Say("Aufnahme läuft");
+        Say(T("Aufnahme läuft"));
     }
 
     /// <summary>Vom Aufnahme-Thread.</summary>
@@ -358,6 +358,6 @@ public sealed partial class MainView
         Vibrate(0.4, 90);
         var kept = File.Exists(file) && new FileInfo(file).Length > 10_000;
         if (!kept && File.Exists(file)) try { File.Delete(file); } catch (IOException) { } // leere Hülle einer missglückten Aufnahme
-        Say(error is null ? "Clip gespeichert" : kept ? error + ". Der Anfang ist gespeichert." : error);
+        Say(error is null ? T("Clip gespeichert") : kept ? error + T(". Der Anfang ist gespeichert.") : error);
     });
 }

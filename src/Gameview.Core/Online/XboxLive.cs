@@ -132,7 +132,7 @@ public sealed class XboxLive(string? file, HttpMessageHandler? net = null)
             using var ask = new HttpRequestMessage(HttpMethod.Get, $"https://achievements.xboxlive.com/users/xuid({pass.User})/achievements?titleId={title}&maxItems=1000{(next is null ? "" : "&continuationToken=" + Uri.EscapeDataString(next))}");
             ask.Headers.TryAddWithoutValidation("Authorization", pass.Header);
             ask.Headers.Add("x-xbl-contract-version", "2");
-            ask.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(System.Globalization.CultureInfo.CurrentUICulture.Name is { Length: > 0 } n ? n : "de-DE"));
+            ask.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(Lang.Culture.Name is { Length: > 0 } n ? n : "de-DE"));
             var (ok, answer) = await Send(ask);
             if (!ok || answer is null) { if (!ok) _pass = null; return null; }
             foreach (var a in answer["achievements"]?.AsArray() ?? []) if (a is not null && Read(a) is { } t) list.Add(t);

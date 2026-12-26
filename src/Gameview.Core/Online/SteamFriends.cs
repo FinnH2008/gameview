@@ -62,7 +62,7 @@ public sealed partial class SteamFriends(string? steamRoot, Fetch? fetch = null)
         var refused = 0;
         var friends = await Task.WhenAll(ids.Take(Limit).Select(async id =>
         {
-            var basic = new Friend(id, known.GetValueOrDefault(id) ?? "Steam-Nutzer");
+            var basic = new Friend(id, known.GetValueOrDefault(id) ?? T("Steam-Nutzer"));
             await slots.WaitAsync();
             try
             {

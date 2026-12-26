@@ -131,7 +131,7 @@ public sealed partial class RealSystem
         {
             var args = game.LaunchArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             info = Runner?.Command(game.LaunchTarget, args, game.Prefix ?? Runner.Prefix(game.Id))
-                   ?? throw new InvalidOperationException("Zum Starten von Windows-Spielen fehlt Proton oder Wine.");
+                   ?? throw new InvalidOperationException(T("Zum Starten von Windows-Spielen fehlt Proton oder Wine."));
         }
         else if (game.Launch == LaunchKind.Uri) info = new ProcessStartInfo(game.LaunchTarget) { UseShellExecute = true };
         else if (OperatingSystem.IsMacOS() && game.LaunchTarget.EndsWith(".app", StringComparison.OrdinalIgnoreCase))

@@ -6,7 +6,10 @@ namespace Gameview.Core.Compat;
 
 /// <summary>Ein fremdes Programm in fester Version, geprüft per Prüfsumme.</summary>
 /// <param name="File">Ausführbare Datei, relativ zum Ordner des Werkzeugs.</param>
-public sealed record Tool(string Name, string Version, string Url, string Sha256, string File, long Bytes);
+public sealed record Tool(string Name, string Version, string Url, string Sha256, string File, long Bytes)
+{
+    public string Title => T(Name);
+}
 
 public static class ToolCatalog
 {
@@ -79,7 +82,7 @@ public sealed class ToolStore(string root, Func<string, CancellationToken, Task<
                     if (percent != shown) progress?.Report(shown = percent);
                 }
                 if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(t.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"{t.Name}: Die Prüfsumme des Downloads stimmt nicht.");
+                    throw new InvalidDataException(T($"{t.Title}: Die Prüfsumme des Downloads stimmt nicht."));
             }
             if (archive)
             {
@@ -87,11 +90,11 @@ public sealed class ToolStore(string root, Func<string, CancellationToken, Task<
                 using var tar = Process.Start(new ProcessStartInfo("tar") { ArgumentList = { "-xf", download, "-C", work }, RedirectStandardError = true })!;
                 var error = await tar.StandardError.ReadToEndAsync(cancel);
                 await tar.WaitForExitAsync(cancel);
-                if (tar.ExitCode != 0) throw new IOException($"{t.Name} ließ sich nicht entpacken: {error.Trim()}");
+                if (tar.ExitCode != 0) throw new IOException(T($"{t.Title} ließ sich nicht entpacken: {error.Trim()}"));
                 File.Delete(download);
             }
             var program = Path.Combine(work, t.File);
-            if (!File.Exists(program)) throw new InvalidDataException($"{t.Name}: {t.File} fehlt im Download.");
+            if (!File.Exists(program)) throw new InvalidDataException(T($"{t.Title}: {t.File} fehlt im Download."));
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(program, File.GetUnixFileMode(program) | UnixFileMode.UserExecute);
             if (Directory.Exists(Folder(t))) Directory.Delete(Folder(t), true);
             Directory.Move(work, Folder(t));

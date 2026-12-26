@@ -15,42 +15,42 @@ public sealed partial class MainView
 {
     // ---------- Erfolge von Epic und Xbox ----------
 
-    internal string EpicState => Model.Epic is { SignedIn: true } epic ? epic.Account ?? "An" : "Anmelden";
-    internal string XboxState => Model.Xbox is { SignedIn: true } xbox ? xbox.Name ?? "An" : Model.XboxApp is null && !Model.Demo ? "Einrichten" : "Anmelden";
+    internal string EpicState => Model.Epic is { SignedIn: true } epic ? epic.Account ?? T("An") : T("Anmelden");
+    internal string XboxState => Model.Xbox is { SignedIn: true } xbox ? xbox.Name ?? T("An") : Model.XboxApp is null && !Model.Demo ? T("Einrichten") : T("Anmelden");
 
     internal void EpicAccount()
     {
-        if (Model.Epic is not { } epic) { Toast("In der Demo passiert hier nichts"); return; }
+        if (Model.Epic is not { } epic) { Toast(T("In der Demo passiert hier nichts")); return; }
         if (!epic.SignedIn) { EpicSignIn(); return; }
-        Ask($"Epic-Konto: {epic.Account}", "Erfolge deiner Epic-Spiele stehen auf der Spielseite.", ("Abmelden", async () => { await Model.LeaveEpic(); Toast("Abgemeldet"); Rebuild(); }), ("Schließen", () => { }));
+        Ask(T($"Epic-Konto: {epic.Account}"), T("Erfolge deiner Epic-Spiele stehen auf der Spielseite."), (T("Abmelden"), async () => { await Model.LeaveEpic(); Toast(T("Abgemeldet")); Rebuild(); }), (T("Schließen"), () => { }));
     }
 
     internal void XboxAccount()
     {
-        if (Model.Xbox is not { } xbox) { Toast("In der Demo passiert hier nichts"); return; }
-        if (xbox.SignedIn) Ask($"Xbox-Konto: {xbox.Name}", "Erfolge deiner Xbox-Spiele stehen auf der Spielseite.", ("Abmelden", () => { Model.LeaveXbox(); Toast("Abgemeldet"); Rebuild(); }), ("Schließen", () => { }));
+        if (Model.Xbox is not { } xbox) { Toast(T("In der Demo passiert hier nichts")); return; }
+        if (xbox.SignedIn) Ask(T($"Xbox-Konto: {xbox.Name}"), T("Erfolge deiner Xbox-Spiele stehen auf der Spielseite."), (T("Abmelden"), () => { Model.LeaveXbox(); Toast(T("Abgemeldet")); Rebuild(); }), (T("Schließen"), () => { }));
         else if (Model.XboxApp is { } app) XboxSignIn(xbox, app);
-        else Ask("Xbox-Erfolge", "Microsoft verrät sie nur angemeldeten Apps. Dafür braucht Gameview einmal eine kostenlose Nummer von Microsoft: portal.azure.com, „App-Registrierungen“, „Persönliche Microsoft-Konten“, dann „Öffentliche Clientflows zulassen“. Hier trägst du die „Anwendungs-ID“ ein.",
-            ("Nummer eintragen", () => ShowKeyboard("Anwendungs-ID von Microsoft", "", text =>
+        else Ask(T("Xbox-Erfolge"), T("Microsoft verrät sie nur angemeldeten Apps. Dafür braucht Gameview einmal eine kostenlose Nummer von Microsoft: portal.azure.com, „App-Registrierungen“, „Persönliche Microsoft-Konten“, dann „Öffentliche Clientflows zulassen“. Hier trägst du die „Anwendungs-ID“ ein."),
+            (T("Nummer eintragen"), () => ShowKeyboard(T("Anwendungs-ID von Microsoft"), "", text =>
             {
                 if (Core.Online.XboxLive.IsApp(text.Trim())) { Model.Store.Update(c => c.XboxApp = text.Trim()); Rebuild(); XboxSignIn(xbox, text.Trim()); }
-                else if (text.Length > 0) Toast("Das ist keine Anwendungs-ID. Sie sieht so aus: 1234abcd-12ab-34cd-56ef-1234567890ab");
+                else if (text.Length > 0) Toast(T("Das ist keine Anwendungs-ID. Sie sieht so aus: 1234abcd-12ab-34cd-56ef-1234567890ab"));
             })),
-            ("Seite von Microsoft öffnen", () => { Minimize?.Invoke(); WindowsTools.OpenUrl("https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"); }), ("Abbrechen", () => { }));
+            (T("Seite von Microsoft öffnen"), () => { Minimize?.Invoke(); WindowsTools.OpenUrl("https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"); }), (T("Abbrechen"), () => { }));
     }
 
     /// <summary>Anmelden wie auf dem Fernseher: Code hier ablesen, auf dem Handy eintippen.</summary>
     private async void XboxSignIn(Core.Online.XboxLive xbox, string app)
     {
-        if (await xbox.Begin(app) is not { } code) { Toast("Microsoft antwortet gerade nicht oder kennt die Nummer nicht"); return; }
+        if (await xbox.Begin(app) is not { } code) { Toast(T("Microsoft antwortet gerade nicht oder kennt die Nummer nicht")); return; }
         using var stop = new CancellationTokenSource();
         Overlay? me = null;
-        me = ShowCode("Bei Xbox anmelden", code.Page, code.Code, () => { stop.Cancel(); Remove(me!); });
+        me = ShowCode(T("Bei Xbox anmelden"), code.Page, code.Code, () => { stop.Cancel(); Remove(me!); });
         try
         {
             var ok = await xbox.Finish(app, code, stop.Token);
             Remove(me);
-            Toast(ok ? $"Angemeldet als {xbox.Name ?? "Spieler"}" : "Das hat nicht geklappt. Braucht dein Konto vielleicht noch ein Xbox-Profil?");
+            Toast(ok ? T($"Angemeldet als {xbox.Name ?? T("Spieler")}") : T("Das hat nicht geklappt. Braucht dein Konto vielleicht noch ein Xbox-Profil?"));
             Rebuild();
         }
         catch (OperationCanceledException) { }
@@ -62,8 +62,8 @@ public sealed partial class MainView
         big.LetterSpacing = 8;
         big.HorizontalAlignment = HorizontalAlignment.Center;
         big.Margin = new Thickness(0, 18, 0, 26);
-        return Push(Style.Dialog(Skin, title, whole ? page : $"Öffne auf dem Handy oder PC die Seite {page.Replace("https://", "").Replace("www.", "")} und gib diesen Code ein. Danach geht es hier von selbst weiter.", 760,
-            [big, Option("Abbrechen", "close", close)]), close);
+        return Push(Style.Dialog(Skin, title, whole ? page : T($"Öffne auf dem Handy oder PC die Seite {page.Replace("https://", "").Replace("www.", "")} und gib diesen Code ein. Danach geht es hier von selbst weiter."), 760,
+            [big, Option(T("Abbrechen"), "close", close)]), close);
     }
 
     // ---------- Discord ----------
@@ -88,17 +88,17 @@ public sealed partial class MainView
         const string page = "https://discord.com/developers/applications";
         var options = new List<(string, Action)>
         {
-            ("Nummer eintragen", () => ShowKeyboard("Application ID von Discord", Model.Config.DiscordApp ?? "", text =>
+            (T("Nummer eintragen"), () => ShowKeyboard(T("Application ID von Discord"), Model.Config.DiscordApp ?? "", text =>
             {
                 var id = new string(text.Where(char.IsAsciiDigit).ToArray());
-                if (Core.Host.DiscordStatus.IsApp(id)) { Set(c => (c.DiscordApp, c.Discord) = (id, true)); Toast("Discord zeigt jetzt, was du spielst"); }
-                else if (text.Length > 0) Toast("Das ist keine Nummer von Discord. Sie hat 17 bis 20 Ziffern.");
+                if (Core.Host.DiscordStatus.IsApp(id)) { Set(c => (c.DiscordApp, c.Discord) = (id, true)); Toast(T("Discord zeigt jetzt, was du spielst")); }
+                else if (text.Length > 0) Toast(T("Das ist keine Nummer von Discord. Sie hat 17 bis 20 Ziffern."));
             })),
-            ("Seite von Discord öffnen", () => { Minimize?.Invoke(); WindowsTools.OpenUrl(page); })
+            (T("Seite von Discord öffnen"), () => { Minimize?.Invoke(); WindowsTools.OpenUrl(page); })
         };
-        if (Model.Config.Discord) options.Add(("Wieder ausschalten", () => Set(c => c.Discord = false)));
-        options.Add(("Abbrechen", () => { }));
-        Ask("Spielstatus in Discord", $"Discord möchte für jede App eine Nummer. Sie ist kostenlos und in einer Minute angelegt: Auf {page["https://".Length..]} meldest du dich an, wählst „New Application“, nennst sie „Gameview“ und trägst hier die „Application ID“ ein.", [.. options]);
+        if (Model.Config.Discord) options.Add((T("Wieder ausschalten"), () => Set(c => c.Discord = false)));
+        options.Add((T("Abbrechen"), () => { }));
+        Ask(T("Spielstatus in Discord"), T($"Discord möchte für jede App eine Nummer. Sie ist kostenlos und in einer Minute angelegt: Auf {page["https://".Length..]} meldest du dich an, wählst „New Application“, nennst sie „Gameview“ und trägst hier die „Application ID“ ein."), [.. options]);
     }
 
     private static readonly Color InGame = Color.Parse("#6CC04A"), Online = Color.Parse("#4AA8E0");
@@ -109,20 +109,20 @@ public sealed partial class MainView
         // Steam öffnet eigene Fenster, die hinter dem Vollbild verschwinden würden
         Action Steam(string url) => () =>
         {
-            if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
+            if (Model.Demo) { Toast(T("In der Demo passiert hier nichts")); return; }
             Minimize?.Invoke();
             WindowsTools.OpenUrl(url);
         };
         var options = new List<(string, string?, Action)>
         {
-            ("Nachricht schreiben", null, Steam($"steam://friends/message/{f.Id}")),
-            ("Steam-Profil ansehen", "info", Steam($"steam://url/SteamIDPage/{f.Id}"))
+            (T("Nachricht schreiben"), null, Steam($"steam://friends/message/{f.Id}")),
+            (T("Steam-Profil ansehen"), "info", Steam($"steam://url/SteamIDPage/{f.Id}"))
         };
         var same = f.Game is null || Model.Session.Phase != SessionPhase.Idle ? null
             : Model.Visible.FirstOrDefault(g => GameInfoService.Normalize(g.Title) == GameInfoService.Normalize(f.Game));
-        if (same is not null) options.Insert(0, ($"{same.Title} auch spielen", "play", () => { if (_friendsOverlay is { } o) { _friendsOverlay = null; Remove(o); } Launch(same); }));
-        options.Add(("Schließen", null, () => { }));
-        Menu(f.Name, f.State switch { FriendState.InGame => $"Spielt {f.Game}", FriendState.Online => "Online", FriendState.Offline => "Offline", _ => "Zeigt den Status nicht öffentlich" }, options);
+        if (same is not null) options.Insert(0, (T($"{same.Title} auch spielen"), "play", () => { if (_friendsOverlay is { } o) { _friendsOverlay = null; Remove(o); } Launch(same); }));
+        options.Add((T("Schließen"), null, () => { }));
+        Menu(f.Name, f.State switch { FriendState.InGame => T($"Spielt {f.Game}"), FriendState.Online => T("Online"), FriendState.Offline => T("Offline"), _ => T("Zeigt den Status nicht öffentlich") }, options);
     }
 
     // ---------- Meldungen ----------
@@ -145,7 +145,7 @@ public sealed partial class MainView
         if (before.Count == 0) return ""; // beim ersten Laden ist nichts davon eine Neuigkeit
         var old = before.ToDictionary(f => f.Id);
         var started = now.Where(f => f is { State: FriendState.InGame, Game: not null } && old.TryGetValue(f.Id, out var o) && o.State != FriendState.Unknown && o.Game != f.Game).ToList();
-        return started.Count switch { 0 => "", 1 => $"{started[0].Name} spielt jetzt {started[0].Game}", _ => $"{started[0].Name} und {started.Count - 1} weitere spielen jetzt" };
+        return started.Count switch { 0 => "", 1 => T($"{started[0].Name} spielt jetzt {started[0].Game}"), _ => T($"{started[0].Name} und {started.Count - 1} weitere spielen jetzt") };
     }
 
     // ---------- Titelmusik ----------
@@ -156,17 +156,17 @@ public sealed partial class MainView
         var own = Model.Config.GameMusic.GetValueOrDefault(g.Id);
         var info = Model.Info.Get(g);
         var found = info?.MusicFile is not null || info?.MusicUrl is not null;
-        var now = own == "-" ? "Für dieses Spiel ausgeschaltet"
+        var now = own == "-" ? T("Für dieses Spiel ausgeschaltet")
             : own is not null ? Path.GetFileNameWithoutExtension(own)
-            : !found ? "Keine passende Musik gefunden"
-            : info!.MusicFile is not null ? $"„{info.MusicTitle}“ aus dem Spielordner"
-            : $"„{info.MusicTitle}“, Hörprobe von iTunes";
-        var options = new List<(string, string?, Action)> { ("Eigene Musik wählen", "music", () => PickMusic(file => Set(file))) };
-        if (own is not null) options.Add(("Automatisch suchen", "search", () => Set(null)));
-        if (own != "-") options.Add(("Keine Musik für dieses Spiel", "mute", () => Set("-")));
-        if (own is null && info is { MusicFile: null, MusicLink: { Length: > 0 } link }) options.Add(("Bei Apple Music ansehen", "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl(link); }));
-        options.Add(("Abbrechen", null, () => { }));
-        Menu("Titelmusik", now, options);
+            : !found ? T("Keine passende Musik gefunden")
+            : info!.MusicFile is not null ? T($"„{info.MusicTitle}“ aus dem Spielordner")
+            : T($"„{info.MusicTitle}“, Hörprobe von iTunes");
+        var options = new List<(string, string?, Action)> { (T("Eigene Musik wählen"), "music", () => PickMusic(file => Set(file))) };
+        if (own is not null) options.Add((T("Automatisch suchen"), "search", () => Set(null)));
+        if (own != "-") options.Add((T("Keine Musik für dieses Spiel"), "mute", () => Set("-")));
+        if (own is null && info is { MusicFile: null, MusicLink: { Length: > 0 } link }) options.Add((T("Bei Apple Music ansehen"), "info", () => { Minimize?.Invoke(); WindowsTools.OpenUrl(link); }));
+        options.Add((T("Abbrechen"), null, () => { }));
+        Menu(T("Titelmusik"), now, options);
     }
 
     private async void PickMusic(Action<string> done)
@@ -174,14 +174,14 @@ public sealed partial class MainView
         var files = await Task.Run(() => new[] { Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads") }
             .Where(f => f.Length > 0).SelectMany(f => LocalMusic.Recent(f, 5)).ToList());
         var options = files.Select(f => (Path.GetFileNameWithoutExtension(f), (string?)"music", (Action)(() => done(f)))).ToList();
-        options.Add(("Andere Datei suchen (Maus nötig)", "folder", async () =>
+        options.Add((T("Andere Datei suchen (Maus nötig)"), "folder", async () =>
         {
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             var chosen = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-                { Title = "Musik wählen", FileTypeFilter = [new FilePickerFileType("Musik") { Patterns = LocalMusic.Types.Select(t => "*" + t).ToList() }] });
+                { Title = T("Musik wählen"), FileTypeFilter = [new FilePickerFileType(T("Musik")) { Patterns = LocalMusic.Types.Select(t => "*" + t).ToList() }] });
             if (chosen.FirstOrDefault()?.TryGetLocalPath() is { } file) done(file);
         }));
-        options.Add(("Abbrechen", null, () => { }));
-        Menu("Musik wählen", files.Count == 0 ? "In Musik und Downloads liegen keine Musikdateien." : "Neueste Dateien aus Musik und Downloads", options);
+        options.Add((T("Abbrechen"), null, () => { }));
+        Menu(T("Musik wählen"), files.Count == 0 ? T("In Musik und Downloads liegen keine Musikdateien.") : T("Neueste Dateien aus Musik und Downloads"), options);
     }
 }

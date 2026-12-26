@@ -2,6 +2,7 @@
 
 ### Neu in dieser Version
 - **Gameview-Skin komplett neu:** Jedes Spiel ist ein schmaler Spalt, das gewählte geht auf und die Schrift wird mit ihm breit. Gilt für alles, von der Startanimation bis zum Jahresrückblick
+- **Englisch:** Gameview spricht jetzt auch Englisch (follows your system language, or Settings › Appearance)
 - **Controller als Maus:** Launcher-Fenster und Anmeldungen bedienen, samt Bildschirmtastatur (Windows)
 - **Bluetooth und WLAN** direkt in Gameview, etwa um einen Controller zu koppeln
 - **Trophäen auch von GOG und Epic**

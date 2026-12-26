@@ -194,7 +194,7 @@ public static class Ui
         GlyphSet.Keyboard => action switch
         {
             PadAction.Confirm => "Enter", PadAction.Back => "Esc", PadAction.Favorite => "F", PadAction.Menu => "M", PadAction.PrevTab => "Q", PadAction.NextTab => "E",
-            PadAction.PrevFilter => "1", PadAction.NextFilter => "2", PadAction.Search => "Strg+F", _ => "P"
+            PadAction.PrevFilter => "1", PadAction.NextFilter => "2", PadAction.Search => T("Strg+F"), _ => "P"
         },
         GlyphSet.PlayStation or GlyphSet.Ps4 => action switch
         {
@@ -209,7 +209,7 @@ public static class Ui
         _ => action switch
         {
             PadAction.Confirm => "A", PadAction.Back => "B", PadAction.Favorite => "X", PadAction.Menu => "Y", PadAction.PrevTab => "LB", PadAction.NextTab => "RB",
-            PadAction.PrevFilter => "LT", PadAction.NextFilter => "RT", PadAction.Search => set == GlyphSet.Xbox360 ? "BACK" : "Ansicht", _ => set == GlyphSet.Xbox360 ? "START" : "Menü"
+            PadAction.PrevFilter => "LT", PadAction.NextFilter => "RT", PadAction.Search => set == GlyphSet.Xbox360 ? "BACK" : T("Ansicht"), _ => set == GlyphSet.Xbox360 ? "START" : T("Menü")
         }
     };
 
@@ -272,9 +272,9 @@ public static class Ui
 
     public static string PlayTime(long seconds) => seconds switch
     {
-        < 60 => "Noch nicht gespielt",
-        < 3600 => $"{seconds / 60} Min. gespielt",
-        _ => $"{seconds / 3600:N0} Std. gespielt"
+        < 60 => T("Noch nicht gespielt"),
+        < 3600 => T($"{seconds / 60} Min. gespielt"),
+        _ => T($"{seconds / 3600:N0} Std. gespielt")
     };
 
     public static string Ago(DateTime utc)
@@ -282,8 +282,8 @@ public static class Ui
         var days = (DateTime.Now.Date - utc.ToLocalTime().Date).Days;
         return days switch
         {
-            <= 0 => "heute", 1 => "gestern", < 7 => $"vor {days} Tagen", < 14 => "letzte Woche",
-            < 60 => $"vor {days / 7} Wochen", < 365 => $"vor {days / 30} Monaten", _ => "vor über einem Jahr"
+            <= 0 => T("heute"), 1 => T("gestern"), < 7 => T($"vor {days} Tagen"), < 14 => T("letzte Woche"),
+            < 60 => T($"vor {days / 7} Wochen"), < 365 => T($"vor {days / 30} Monaten"), _ => T("vor über einem Jahr")
         };
     }
 

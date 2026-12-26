@@ -1,5 +1,7 @@
 # Gameview
 
+[English](README.en.md)
+
 Macht aus einem PC eine Konsole: Vollbild-Oberfläche für alle installierten Spiele, komplett mit dem Controller bedienbar. Eine einzelne native Programmdatei für Windows, Linux und macOS (C#/.NET, Avalonia), ohne Browser und ohne Installation.
 
 ![Startseite im Gameview-Skin](docs/gameview.jpg)
@@ -53,6 +55,7 @@ Kein Einrichtungsassistent, sondern ein Urknall: Du hältst eine Taste, bis ein 
 - **Controller als Maus** (Windows): Will ein Launcher eine Anmeldung, bewegst du den Zeiger mit dem Stick und tippst auf einer Bildschirmtastatur.
 - **Bluetooth und WLAN** direkt in Gameview: Controller koppeln, Netz auswählen, Passwort mit dem Controller eintippen. Auf dem Mac öffnen sich dafür die Systemeinstellungen.
 - **Speicherplatz**: zeigt, wie viel jedes Spiel belegt, und löscht Spiele über ihren Launcher.
+- **Deutsch und Englisch**: richtet sich nach dem System, umstellbar unter Einstellungen › Aussehen.
 - **Bildschirm wählen**, wenn mehrere Monitore oder ein Fernseher angeschlossen sind.
 - **Größere Schrift** und **weniger Bewegung** für bessere Lesbarkeit vom Sofa.
 - **Spielstatus in Discord**, wenn du ihn einschaltest. Dafür trägst du einmal eine kostenlose Anwendungs-ID von Discord ein.
@@ -146,7 +149,9 @@ dotnet test
 
 Für Linux `-r linux-x64`, für den Mac `-r osx-arm64` oder `-r osx-x64`. GitHub baut Windows und Linux bei jedem Push, den Mac beim Release, beim Start per Knopf oder mit `[mac]` in der Commit-Nachricht: Actions › Windows-Build › Artifacts.
 
-Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--intro` (Einführung zeigen), `--software` (bei Problemen mit dem Grafiktreiber).
+Startoptionen: `--demo` (Beispielspiele, ändert nichts am PC), `--windowed`, `--background` (startet minimiert), `--intro` (Einführung zeigen), `--software` (bei Problemen mit dem Grafiktreiber), `--lang=en` oder `--lang=de` (Sprache).
+
+Texte stehen im Code auf Deutsch in `T("…")`, die englischen dazu in [en.json](src/Gameview.Core/Lang/en.json). Ein Test meldet, wenn einer fehlt.
 
 Gameview ist nicht mit Microsoft, Sony, Nintendo oder den Launcher-Anbietern verbunden.
 

@@ -20,7 +20,7 @@ public static class Decor
     private static Color C(string s) => Color.Parse(s);
 
     public static Metal Of(Trophy t) => t.Percent switch { > 0 and < 10 => Metal.Gold, > 0 and < 35 => Metal.Silver, _ => Metal.Bronze };
-    public static string Rarity(double percent) => percent switch { < 5 => "Extrem selten", < 10 => "Sehr selten", < 35 => "Selten", < 60 => "Ungewöhnlich", _ => "Häufig" };
+    public static string Rarity(double percent) => percent switch { < 5 => T("Extrem selten"), < 10 => T("Sehr selten"), < 35 => T("Selten"), < 60 => T("Ungewöhnlich"), _ => T("Häufig") };
 
     public static Color Tint(Metal m) => m switch { Metal.Gold => C("#F2BE45"), Metal.Silver => C("#C9D3DF"), Metal.Platinum => C("#A9DBFF"), _ => C("#D08A55") };
 

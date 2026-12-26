@@ -15,7 +15,8 @@ namespace Gameview;
 internal sealed class TypeBoard : Panel
 {
     private const double W = 96, H = 66, Gap = 9;
-    private static readonly string[] Letters = ["1234567890ß", "qwertzuiopü", "asdfghjklöä", "yxcvbnm.-_@"], Signs = ["!\"§$%&/()=?", "+*#'~<>|\\^°", "{}[]€²³´`,;", ":.-_@/!?&%$"];
+    private static string[] Letters => English ? ["1234567890-", "qwertyuiop=", "asdfghjkl;'", "zxcvbnm,./@"] : ["1234567890ß", "qwertzuiopü", "asdfghjklöä", "yxcvbnm.-_@"];
+    private static readonly string[] Signs = ["!\"§$%&/()=?", "+*#'~<>|\\^°", "{}[]€²³´`,;", ":.-_@/!?&%$"];
 
     private readonly Skin _skin;
     private readonly IPointer _pointer;
@@ -32,7 +33,7 @@ internal sealed class TypeBoard : Panel
         (_skin, _pointer) = (skin, pointer);
         _nav = new Navigator(this) { Scope = this };
         var hints = Ui.Row(10);
-        foreach (var (action, text) in new[] { (PadAction.Favorite, "Löschen"), (PadAction.Menu, "Leerzeichen"), (PadAction.PrevTab, "Groß"), (PadAction.NextTab, "Zeichen"), (PadAction.System, "Enter"), (PadAction.Back, "Schließen") })
+        foreach (var (action, text) in new[] { (PadAction.Favorite, T("Löschen")), (PadAction.Menu, T("Leerzeichen")), (PadAction.PrevTab, T("Groß")), (PadAction.NextTab, T("Zeichen")), (PadAction.System, "Enter"), (PadAction.Back, T("Schließen")) })
         {
             hints.Children.Add(Ui.Glyph(action, glyphs == GlyphSet.Keyboard ? skin.Glyphs : glyphs, skin));
             hints.Children.Add(Ui.Text(text, 20, skin.Text).With(t => t.Margin = new Thickness(0, 0, 16, 0)));
@@ -63,8 +64,8 @@ internal sealed class TypeBoard : Panel
             _rows.Children.Add(row);
         }
         double Wide(int n) => n * W + (n - 1) * Gap;
-        _rows.Children.Add(Ui.Row(Gap, MainView.KeyCap(_skin, _big ? "Klein" : "Groß", null, Wide(2), H, Shift, _big), MainView.KeyCap(_skin, _signs ? "ABC" : "#+=", null, Wide(1), H, Switch, _signs),
-            MainView.KeyCap(_skin, "Leerzeichen", "space", Wide(3), H, () => Type(' ')), MainView.KeyCap(_skin, "Nächstes Feld", "right", Wide(3), H, () => _pointer.Tap(SysKey.Tab)),
+        _rows.Children.Add(Ui.Row(Gap, MainView.KeyCap(_skin, _big ? T("Klein") : T("Groß"), null, Wide(2), H, Shift, _big), MainView.KeyCap(_skin, _signs ? "ABC" : "#+=", null, Wide(1), H, Switch, _signs),
+            MainView.KeyCap(_skin, T("Leerzeichen"), "space", Wide(3), H, () => Type(' ')), MainView.KeyCap(_skin, T("Nächstes Feld"), "right", Wide(3), H, () => _pointer.Tap(SysKey.Tab)),
             MainView.KeyCap(_skin, "Enter", "check", Wide(2), H, Enter, true)));
         if (line < 0) return;
         UpdateLayout();

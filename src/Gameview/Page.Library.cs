@@ -30,15 +30,15 @@ public sealed class LibraryPage(MainView view) : Page(view)
 
     public override Control Build()
     {
-        if (Model.Games.Count == 0 && Model.NotInstalled.Count == 0) return Empty("Deine Bibliothek ist leer", "Installiere ein Spiel in einem deiner Launcher oder füge eine .exe selbst hinzu.");
+        if (Model.Games.Count == 0 && Model.NotInstalled.Count == 0) return Empty(T("Deine Bibliothek ist leer"), T("Installiere ein Spiel in einem deiner Launcher oder füge eine .exe selbst hinzu."));
         var filters = Filters();
         if (!filters.Contains(_filter)) _filter = "Alle";
 
         var chips = filters.Select(f => Chip(Name(f), f == _filter, () => { _filter = f; View.Rebuild("f:" + f); }, f, f.StartsWith(FolderKey) ? "folder" : f == Absent ? "download" : null, Of(f).Count())).ToList();
         var folder = _filter.StartsWith(FolderKey) ? Model.Folder(_filter[FolderKey.Length..]) : null;
-        var tools = Ui.Row(10, Chip(_byTitle ? "A bis Z" : "Zuletzt gespielt", false, () => { _byTitle = !_byTitle; View.Rebuild("f:sort"); }, "sort", tool: true));
+        var tools = Ui.Row(10, Chip(_byTitle ? T("A bis Z") : T("Zuletzt gespielt"), false, () => { _byTitle = !_byTitle; View.Rebuild("f:sort"); }, "sort", tool: true));
         if (folder is not null)
-            tools.Children.Insert(0, Chip("Ordner bearbeiten", false, () => View.EditFolder(folder, name => { _filter = name is null ? "Alle" : FolderKey + name; View.Rebuild(null); }), "folder-edit", tool: true));
+            tools.Children.Insert(0, Chip(T("Ordner bearbeiten"), false, () => View.EditFolder(folder, name => { _filter = name is null ? "Alle" : FolderKey + name; View.Rebuild(null); }), "folder-edit", tool: true));
         tools.VerticalAlignment = VerticalAlignment.Top;
 
         var games = _byTitle ? Of(_filter).OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase) : Of(_filter).OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue);
@@ -50,9 +50,9 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _tiles = Skin.Id == "gameview" ? [] : games.Select(g => new GameTile(Skin, g, w, h, true, later: true)
         {
             Key = g.Id, Confirm = () => View.Launch(g), LeftKey = Skin.Id == "xbox" ? "f:" + _filter : null,
-            OnFocus = () => { (_title.Text, _info.Text) = (g.Title, $"{g.Store}   ·   {(g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))}"); View.Music?.Want(g); }
+            OnFocus = () => { (_title.Text, _info.Text) = (g.Title, $"{g.From}   ·   {(g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))}"); View.Music?.Want(g); }
         }).ToList();
-        (_title.Text, _info.Text) = (Name(_filter), _tiles.Count == 0 ? "Keine Treffer" : _tiles.Count == 1 ? "1 Spiel" : $"{_tiles.Count} Spiele");
+        (_title.Text, _info.Text) = (Name(_filter), _tiles.Count == 0 ? T("Keine Treffer") : _tiles.Count == 1 ? T("1 Spiel") : T($"{_tiles.Count} Spiele"));
 
         if (Skin.Id == "gameview") return Slits(chips, tools, [.. games]);
         Control grid;
@@ -72,7 +72,7 @@ public sealed class LibraryPage(MainView view) : Page(view)
         };
     }
 
-    private static string Name(string filter) => filter.StartsWith(FolderKey) ? filter[FolderKey.Length..] : filter;
+    private static string Name(string filter) => filter.StartsWith(FolderKey) ? filter[FolderKey.Length..] : T(filter);
 
     private IEnumerable<Game> Of(string filter)
     {
@@ -174,10 +174,10 @@ public sealed class LibraryPage(MainView view) : Page(view)
         _info = Ui.Text(" ", 26, Decor.Alpha(Blick.Bone, 0.86));
         void Name(string text, string info) => (title.Content, _info.Text) = (Blick.Title(text, 76, 1250), info);
         var name = new Panel { Height = 104, Margin = new Thickness(Blick.Edge - 4, 0, Blick.Edge, 6), Children = { title.At(HorizontalAlignment.Left, VerticalAlignment.Center), _info.At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 22)) } };
-        Name(LibraryPage.Name(_filter), games.Count == 0 ? "Keine Treffer" : games.Count == 1 ? "1 Spiel" : $"{games.Count} Spiele");
+        Name(LibraryPage.Name(_filter), games.Count == 0 ? T("Keine Treffer") : games.Count == 1 ? T("1 Spiel") : T($"{games.Count} Spiele"));
         var wall = _wall = new Wall(games.Count);
         foreach (var g in games)
-            wall.Add(g, new NavItem { Key = g.Id, Tag = g, Confirm = () => View.Launch(g), OnFocus = () => { Name(g.Title, string.Join("      ", g.Store, g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))); View.Music?.Want(g); View.Backdrop.Show(g); } });
+            wall.Add(g, new NavItem { Key = g.Id, Tag = g, Confirm = () => View.Launch(g), OnFocus = () => { Name(g.Title, string.Join("      ", g.From, g.Installed ? Ui.PlayTime(g.PlaySeconds) : View.InstallState(g))); View.Music?.Want(g); View.Backdrop.Show(g); } });
         var scroll = wall.In(Scroll(wall), View.Arriving);
         return Stack("Auto,Auto,*", head, name, scroll);
     }
@@ -273,6 +273,6 @@ public sealed class LibraryPage(MainView view) : Page(view)
 
     public override IEnumerable<(PadAction, string)> Hints() =>
         _filter == Absent
-            ? [(PadAction.Confirm, "Installieren"), (PadAction.Menu, "Mehr"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Filter"), (PadAction.Search, "Suche")]
-            : [(PadAction.Confirm, "Starten"), (PadAction.Favorite, "Favorit"), (PadAction.Menu, "Mehr"), (PadAction.PrevFilter, ""), (PadAction.NextFilter, "Filter"), (PadAction.Search, "Suche")];
+            ? [(PadAction.Confirm, T("Installieren")), (PadAction.Menu, T("Mehr")), (PadAction.PrevFilter, ""), (PadAction.NextFilter, T("Filter")), (PadAction.Search, T("Suche"))]
+            : [(PadAction.Confirm, T("Starten")), (PadAction.Favorite, T("Favorit")), (PadAction.Menu, T("Mehr")), (PadAction.PrevFilter, ""), (PadAction.NextFilter, T("Filter")), (PadAction.Search, T("Suche"))];
 }

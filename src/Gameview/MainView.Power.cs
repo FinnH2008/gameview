@@ -28,7 +28,7 @@ public sealed partial class MainView
 
     private Control Me(double size, double name = 34, bool centered = false)
     {
-        var words = Ui.Column(2, Ui.Text(Model.Config.ProfileName, name, Skin.Text, Skin.TitleWeight, 400), Ui.Text(DateTime.Now.ToString("dddd, d. MMMM"), 21, Skin.Muted));
+        var words = Ui.Column(2, Ui.Text(Model.Config.ProfileName, name, Skin.Text, Skin.TitleWeight, 400), Ui.Text(DateTime.Now.ToString(T("dddd, d. MMMM")), 21, Skin.Muted));
         foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
         words.VerticalAlignment = VerticalAlignment.Center;
         var row = Ui.Row(22, Avatar(size), words);
@@ -80,7 +80,7 @@ public sealed partial class MainView
         return new Panel
         {
             VerticalAlignment = VerticalAlignment.Bottom, Height = 900, Background = Decor.Fade(Color.Parse("#0005060A"), Color.Parse("#FF05060A"), 0, 0.6),
-            Children = { Ui.Column(34, Me(96, 36, true), cards, Ui.Column(18, label, row)).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 110)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen")) }
+            Children = { Ui.Column(34, Me(96, 36, true), cards, Ui.Column(18, label, row)).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 110)), OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen"))) }
         };
     }
 

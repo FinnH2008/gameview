@@ -50,7 +50,7 @@ public sealed class Updater(string exe, Version current, Fetch? fetch = null)
             await using (var target = File.Create(New)) await source.CopyToAsync(target);
             string hash;
             await using (var check = File.OpenRead(New)) hash = Convert.ToHexString(await SHA256.HashDataAsync(check));
-            if (!hash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("Die geladene Datei ist beschädigt.");
+            if (!hash.Equals(update.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException(T("Die geladene Datei ist beschädigt."));
         }
         catch { File.Delete(New); throw; }
         // Eine laufende .exe lässt sich unter Windows nicht überschreiben, aber umbenennen.

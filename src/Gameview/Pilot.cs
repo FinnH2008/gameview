@@ -85,8 +85,8 @@ internal sealed class Pilot : IDisposable
     internal static Control Legend(Skin skin, GlyphSet set)
     {
         Control Word(string text) => Ui.Text(text, 23, skin.Text, FontWeight.Medium);
-        var row = Ui.Row(12, Ui.Icon("pad", 32, skin.Text), Word("Linker Stick: Maus").With(c => c.Margin = new Thickness(4, 0, 22, 0)));
-        foreach (var (action, text) in new[] { (PadAction.Confirm, "Klicken"), (PadAction.Favorite, "Rechtsklick"), (PadAction.Menu, "Schreiben"), (PadAction.Home, "Zurück zu Gameview") })
+        var row = Ui.Row(12, Ui.Icon("pad", 32, skin.Text), Word(T("Linker Stick: Maus")).With(c => c.Margin = new Thickness(4, 0, 22, 0)));
+        foreach (var (action, text) in new[] { (PadAction.Confirm, T("Klicken")), (PadAction.Favorite, T("Rechtsklick")), (PadAction.Menu, T("Schreiben")), (PadAction.Home, T("Zurück zu Gameview")) })
         {
             row.Children.Add(action == PadAction.Home ? Ui.Icon("home", 30, skin.Text) : Ui.Glyph(action, set == GlyphSet.Keyboard ? skin.Glyphs : set, skin));
             row.Children.Add(Word(text).With(c => c.Margin = new Thickness(0, 0, 22, 0)));
@@ -201,7 +201,7 @@ internal sealed class PointerHalo : Window
 
     public PointerHalo(Skin skin)
     {
-        (Title, ShowInTaskbar, ShowActivated, Topmost, CanResize) = ("Gameview Zeiger", false, false, true, false);
+        (Title, ShowInTaskbar, ShowActivated, Topmost, CanResize) = (T("Gameview Zeiger"), false, false, true, false);
         WindowDecorations = WindowDecorations.None;
         (Width, Height) = (Side, Side);
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];

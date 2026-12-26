@@ -18,7 +18,7 @@ internal sealed partial class Hud : Window
 
     public Hud()
     {
-        (Title, ShowInTaskbar, ShowActivated, Topmost, CanResize) = ("Gameview Anzeige", false, false, true, false);
+        (Title, ShowInTaskbar, ShowActivated, Topmost, CanResize) = (T("Gameview Anzeige"), false, false, true, false);
         WindowDecorations = WindowDecorations.None;
         SizeToContent = SizeToContent.WidthAndHeight;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
@@ -57,9 +57,9 @@ internal sealed partial class Hud : Window
             if (mode != HudMode.Off) parts.Add(v.Fps is { } f ? $"{f:N0} FPS" : "– FPS");
             if (mode == HudMode.Full)
             {
-                if (v.GpuTemperature is { } t) parts.Add($"Grafik {t:N0} °C");
-                if (v.Gpu is { } g) parts.Add($"{g:N0} %");
-                if (v.Cpu is { } c) parts.Add($"CPU {c:N0} %");
+                if (v.GpuTemperature is { } t) parts.Add(T($"Grafik {t:N0} °C"));
+                if (v.Gpu is { } g) parts.Add(Percent(g, "N0"));
+                if (v.Cpu is { } c) parts.Add("CPU " + Percent(c));
             }
             if (recording is { } since) parts.Add($@"● {DateTime.UtcNow - since:m\:ss}");
             _values.Text = string.Join("   ", parts);

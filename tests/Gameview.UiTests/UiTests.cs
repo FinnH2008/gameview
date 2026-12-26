@@ -23,6 +23,7 @@ public sealed partial class UiTests
 
     private static Task Run(Func<MainView, Window, Task> test, string skin = "xbox", int w = 1920, int h = 1080) => Session.Dispatch(async () =>
     {
+        Core.Lang.Use("de"); // die Texte hier sind deutsch, egal wie der Rechner eingestellt ist
         var model = new AppModel(true);
         model.Store.Update(c => (c.Skin, c.LessMotion) = (skin, false)); // nicht von den Einstellungen des Rechners abhängig
         var view = new MainView(model);
@@ -34,7 +35,7 @@ public sealed partial class UiTests
         return true;
     }, CancellationToken.None);
 
-    internal static Task OnStage(Func<Task> test) => Session.Dispatch(async () => { await test(); return true; }, CancellationToken.None);
+    internal static Task OnStage(Func<Task> test) => Session.Dispatch(async () => { Core.Lang.Use("de"); await test(); return true; }, CancellationToken.None);
 
     private static async Task Settle(int ms = 60)
     {

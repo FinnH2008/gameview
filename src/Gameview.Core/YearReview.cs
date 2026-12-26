@@ -85,10 +85,10 @@ public sealed class YearReview
     private static string StyleOf(List<long> perGame, int trophies, DayOfWeek? weekday)
     {
         var total = perGame.Sum();
-        if (trophies >= 50) return "TROPHÄENJAGD";
-        if (total > 0 && perGame.Count > 1 && perGame.Max() > total * 0.6) return "EINE GROSSE LIEBE";
-        if (perGame.Count >= 12) return "ENTDECKUNGSLUST";
-        if (weekday is DayOfWeek.Saturday or DayOfWeek.Sunday) return "WOCHENENDPROFI";
-        return total >= 200 * 3600 ? "VOLLGAS" : "GENUSSMODUS";
+        if (trophies >= 50) return T("TROPHÄENJAGD");
+        if (total > 0 && perGame.Count > 1 && perGame.Max() > total * 0.6) return T("EINE GROSSE LIEBE");
+        if (perGame.Count >= 12) return T("ENTDECKUNGSLUST");
+        if (weekday is DayOfWeek.Saturday or DayOfWeek.Sunday) return T("WOCHENENDPROFI");
+        return total >= 200 * 3600 ? T("VOLLGAS") : T("GENUSSMODUS");
     }
 }

@@ -20,7 +20,7 @@ public sealed partial class MainView
         _clock.Text = DateTime.Now.ToString("HH:mm");
         var percent = Battery?.Invoke();
         _batteryRow.IsVisible = percent is not null;
-        _battery.Text = $"{percent} %";
+        _battery.Text = Percent(percent ?? 0);
     }
 
     private void BuildHeader(Grid grid)
@@ -45,7 +45,7 @@ public sealed partial class MainView
                     .At(HorizontalAlignment.Center, VerticalAlignment.Center));
                 break;
             case HeaderStyle.Ps5:
-                left.Children.AddRange([TextTab(0, "Spiele"), TextTab(1)]);
+                left.Children.AddRange([TextTab(0, T("Spiele")), TextTab(1)]);
                 status.Children.InsertRange(0, [Ui.Row(4, Bare(-2), Bare(-1), Bare(2), Bare(3), Bare(4)), ProfileItem(false)]);
                 break;
             case HeaderStyle.Ps4:
@@ -93,7 +93,7 @@ public sealed partial class MainView
         return item;
     }
 
-    private static (string Label, string Icon) Info(int index) => index switch { -2 => ("Freunde", "friends"), -1 => ("Suche", "search"), 4 => ("Menü", "power"), _ => Tabs[index] };
+    private static (string Label, string Icon) Info(int index) => index switch { -2 => (T("Freunde"), "friends"), -1 => (T("Suche"), "search"), 4 => (T("Menü"), "power"), _ => Tabs[index] };
 
     private NavItem TextTab(int index, string? name = null)
     {
@@ -260,14 +260,14 @@ public sealed partial class MainView
         void Changed() { var key = Nav.Current?.Key; BuildAll(); Rebuild(key, false); }
         var options = new List<(string, string?, Action)>
         {
-            ("Name ändern", null, () => ShowKeyboard("Dein Name", Model.Config.ProfileName, name => { Model.Store.Update(c => c.ProfileName = name); Changed(); })),
-            ("Bild auswählen", "image", () => PickImage("Profilbild", false, file => { Model.SetProfilePicture(file); Changed(); }))
+            (T("Name ändern"), null, () => ShowKeyboard(T("Dein Name"), Model.Config.ProfileName, name => { Model.Store.Update(c => c.ProfileName = name); Changed(); })),
+            (T("Bild auswählen"), "image", () => PickImage(T("Profilbild"), false, file => { Model.SetProfilePicture(file); Changed(); }))
         };
-        if (Model.Config.ProfilePicture is not null) options.Add(("Bild entfernen", null, () => { Model.SetProfilePicture(null); Changed(); }));
-        else options.Add(("Farbe wechseln", null, () => { Model.Store.Update(c => c.ProfileColor = (c.ProfileColor + 1) % ProfileColors.Length); Changed(); }));
-        options.Insert(0, ("Profil wechseln", "friends", ShowProfiles));
-        options.Add(($"Dein Jahr {YearReview.Current(DateTime.Now)}", "star", ShowYear));
-        options.Add(("Schließen", null, () => { }));
+        if (Model.Config.ProfilePicture is not null) options.Add((T("Bild entfernen"), null, () => { Model.SetProfilePicture(null); Changed(); }));
+        else options.Add((T("Farbe wechseln"), null, () => { Model.Store.Update(c => c.ProfileColor = (c.ProfileColor + 1) % ProfileColors.Length); Changed(); }));
+        options.Insert(0, (T("Profil wechseln"), "friends", ShowProfiles));
+        options.Add((T($"Dein Jahr {YearReview.Current(DateTime.Now)}"), "star", ShowYear));
+        options.Add((T("Schließen"), null, () => { }));
         Menu(Model.Config.ProfileName, "", options);
     }
 }

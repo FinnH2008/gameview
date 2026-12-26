@@ -77,8 +77,8 @@ public sealed partial class Intro
             return true;
         });
         After(0.35, () => Score.Chirp(Mood.Dizzy));
-        After(1.7, () => { Funke.Squash(0.6); Say("Oh! Hallo!", Mood.Wow, 1.6); });
-        After(2.1, () => Title("Das ist Funke. Du hast ihn geweckt."));
+        After(1.7, () => { Funke.Squash(0.6); Say(T("Oh! Hallo!"), Mood.Wow, 1.6); });
+        After(2.1, () => Title(T("Das ist Funke. Du hast ihn geweckt.")));
     }
 
     /// <summary>Fliegt die Schrift entlang, als würde er sie schreiben, und bleibt am Ende stehen.</summary>
@@ -109,7 +109,7 @@ public sealed partial class Intro
         Funke.Coat = coat;
         Funke.Shown = true;
         if (side != 0) { Funke.Push(side * 3.2, -0.8); Funke.Spin(); }
-        After(0.55, () => Say(hello, Mood.Happy, 1.5));
+        After(0.55, () => Say(T(hello), Mood.Happy, 1.5));
     }
 
     // ---------- Die übliche Rolle ----------
@@ -148,7 +148,7 @@ public sealed partial class Intro
                 Funke.Tight = true;
                 Funke.Size = 0.6 + 1.5 * _charge;
                 Funke.Mood = _charge < 0.62 ? Mood.Sleepy : Mood.Wow;
-                if (_charge > 0.30 && !_woke) { _woke = true; Title("Da schläft jemand."); Score.Chirp(Mood.Sleepy, 0, 0.08); }
+                if (_charge > 0.30 && !_woke) { _woke = true; Title(T("Da schläft jemand.")); Score.Chirp(Mood.Sleepy, 0, 0.08); }
                 return;
 
             case Chapter.Device when Trial == Trial.Meet:

@@ -18,7 +18,7 @@ public sealed partial class AppModel
     public GameSession Session { get; }
     public IReadOnlyList<Game> Games { get; private set; } = [];
     public IReadOnlyList<string> ScanErrors { get; private set; } = [];
-    public GameInfoService Info { get; }
+    public GameInfoService Info { get; private set; }
     private readonly SteamFriends _steam;
     private readonly SteamLibrary _library;
     private readonly string? _steamRoot;
@@ -49,7 +49,7 @@ public sealed partial class AppModel
         System = demo ? new DemoSystem() : new RealSystem { Runner = Unix?.Runner, Tuned = TuneEnvironment };
         Optimizer = new Optimizer(System, Store);
         Session = new GameSession(System, Optimizer, Store);
-        Info = new GameInfoService(demo ? null : Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "spieleinfos.json"), demo ? _ => Task.FromResult<string?>(null) : null);
+        Info = Infos();
         _registry = OperatingSystem.IsWindows() ? new WindowsRegistry() : Unix?.Steam ?? (IRegistry)new EmptyRegistry();
         // Mac ohne eigenes Steam: dann ist das Windows-Steam in Wine die Quelle
         if (Unix?.WindowsSteams().FirstOrDefault() is { Root: { } windows } && SteamScanner.FindRoot(_registry) is null) _registry = new SteamAt(windows);
@@ -74,7 +74,7 @@ public sealed partial class AppModel
     }
 
     /// <summary>Eigener Name oder, solange keiner vergeben ist, der von Steam.</summary>
-    public string SuggestedName => Config.ProfileName != new Config().ProfileName ? Config.ProfileName : _steam.OwnName() ?? Config.ProfileName;
+    public string SuggestedName => !Core.Config.Unnamed(Config.ProfileName) ? Config.ProfileName : _steam.OwnName() ?? Config.ProfileName;
 
     public IEnumerable<Game> Visible => Games.Where(g => !g.Hidden);
 
@@ -200,7 +200,7 @@ public sealed partial class AppModel
 
     /// <summary>Was Discord gerade zeigen darf. Ausgeblendete Spiele bleiben geheim.</summary>
     internal DiscordActivity? DiscordNow => Config.Discord && Session is { Phase: SessionPhase.Running, Game: { } g } && !Config.Hidden.Contains(g.Id)
-        ? new(g.Title, g.Emulator is null ? $"über {g.Store}" : g.Store, Session.RunningSince ?? DateTime.UtcNow, PublicCover(g)) : null;
+        ? new(g.Title, g.Emulator is null ? T($"über {g.Store}") : g.Store, Session.RunningSince ?? DateTime.UtcNow, PublicCover(g)) : null;
 
     private static string? PublicCover(Game g) => g.Id.StartsWith("steam:") && uint.TryParse(g.Id[6..], out var id) ? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg"
         : new[] { g.Cover, g.FoundCover }.FirstOrDefault(c => c?.StartsWith("https://") == true);
@@ -308,7 +308,7 @@ public sealed partial class AppModel
     public async Task PrepareEpic(IProgress<(string, int)> progress)
     {
         if (Unix is not null) await Prepare(false, progress);
-        else if (_tools is not null) await _tools.Ensure(ToolCatalog.LegendaryWindows, new Progress<int>(p => progress.Report(("Hilfsprogramm für Epic", p))));
+        else if (_tools is not null) await _tools.Ensure(ToolCatalog.LegendaryWindows, new Progress<int>(p => progress.Report((T("Hilfsprogramm für Epic"), p))));
     }
 
     public async Task LeaveEpic() { if (Epic is not null) await Epic.SignOut(); _kept.Clear("epic:"); }
@@ -349,6 +349,21 @@ public sealed partial class AppModel
     }
 
     // ---- Eigene Bilder ----
+
+    /// <summary>Beschreibungen gibt es je Sprache, also auch je eine Datei dafür.</summary>
+    private GameInfoService Infos() => Demo ? new(null, _ => Task.FromResult<string?>(null))
+        : new(Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, English ? "spieleinfos-en.json" : "spieleinfos.json"));
+
+    /// <summary>„de“, „en“ oder „auto“.</summary>
+    public void Speak(string language)
+    {
+        Store.Update(c => c.Language = language);
+        Lang.Use(language);
+        if (Core.Config.Unnamed(Config.ProfileName)) Store.Update(c => c.ProfileName = new Config().ProfileName);
+        Info = Infos();
+        foreach (var g in Games) Info.Apply(g);
+        LoadInfos();
+    }
 
     private static string ArtFolder => Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "Eigene Bilder");
 
@@ -437,24 +452,24 @@ internal sealed class DemoSystem : ISystem
 
 internal static class DemoData
 {
-    public static readonly IReadOnlyList<Friend> Friends = SteamFriends.Sort(
+    public static IReadOnlyList<Friend> Friends => SteamFriends.Sort(
     [
-        new(1, "Mira") { State = FriendState.InGame, Game = "Sternenfracht" }, new(2, "Jonas") { State = FriendState.InGame, Game = "Waldhüter" },
+        new(1, "Mira") { State = FriendState.InGame, Game = T("Sternenfracht") }, new(2, "Jonas") { State = FriendState.InGame, Game = T("Waldhüter") },
         new(3, "Kante_88") { State = FriendState.Online }, new(4, "Pixelpaula") { State = FriendState.Online },
         new(5, "Emre") { State = FriendState.Offline }, new(6, "Nachtfalke") { State = FriendState.Offline }, new(7, "Lotte") { State = FriendState.Unknown }
     ]);
 
     public static long Size(Game g) => (long)((new[] { 68.4, 24.1, 112.7, 8.3, 96.5, 3.2, 71.9, 0.9, 14.6, 5.4, 2.1, 51.3, 33.8, 1.7, 45.2, 0.4 })[int.Parse(g.Id[(g.Id.IndexOf(':') + 1)..]) % 16] * (1L << 30));
-    public static readonly IReadOnlyList<Disk> Disks = [new(@"C:\", "System", 118L << 30, 953L << 30), new(@"D:\", "Spiele", 642L << 30, 1862L << 30)];
+    public static IReadOnlyList<Disk> Disks => [new(@"C:\", T("System"), 118L << 30, 953L << 30), new(@"D:\", T("Spiele"), 642L << 30, 1862L << 30)];
 
     public static IReadOnlyList<Trophy> Trophies(Game g)
     {
         if (g.Store != "Steam" || g.PlaySeconds == 0) return [];
         (string Name, string Text, double Percent, int DaysAgo, bool Hidden)[] list =
         [
-            ("Erster Schritt", "Verlasse das Startdorf.", 91.2, 80, false), ("Lichtfänger", "Sammle 100 Polarlichter.", 48.5, 41, false), ("Kalte Füße", "Überstehe eine Nacht ohne Feuer.", 22.7, 12, false),
-            ("Gipfelruhe", "Erreiche den höchsten Punkt der Karte.", 3.4, 2, false), ("Alle Wege", "Entdecke jeden Ort.", 6.1, -1, false), ("Wolfsfreund", "Gewinne das Vertrauen des Rudels.", 31, -1, false),
-            ("Das Ende", "Ein Geheimnis.", 17.8, -1, true), ("Ohne Kratzer", "Beende das Spiel ohne eine Niederlage.", 0.9, -1, false)
+            (T("Erster Schritt"), T("Verlasse das Startdorf."), 91.2, 80, false), (T("Lichtfänger"), T("Sammle 100 Polarlichter."), 48.5, 41, false), (T("Kalte Füße"), T("Überstehe eine Nacht ohne Feuer."), 22.7, 12, false),
+            (T("Gipfelruhe"), T("Erreiche den höchsten Punkt der Karte."), 3.4, 2, false), (T("Alle Wege"), T("Entdecke jeden Ort."), 6.1, -1, false), (T("Wolfsfreund"), T("Gewinne das Vertrauen des Rudels."), 31, -1, false),
+            (T("Das Ende"), T("Ein Geheimnis."), 17.8, -1, true), (T("Ohne Kratzer"), T("Beende das Spiel ohne eine Niederlage."), 0.9, -1, false)
         ];
         return list.Select((t, i) => new Trophy("t" + i, t.Name, t.Text, t.Hidden, null, null) { Percent = t.Percent, Unlocked = t.DaysAgo < 0 ? null : DateTime.UtcNow.AddDays(-t.DaysAgo) }).ToList();
     }
@@ -465,13 +480,14 @@ internal static class DemoData
         var random = new Random(7);
         for (var day = new DateTime(year, 1, 3); day.Year == year; day = day.AddDays(random.Next(1, 5)))
             config.Days[PlayDiary.Key(day)] = new() { [games[random.Next(random.Next(1, 7))].Id] = random.Next(1, day.DayOfWeek is DayOfWeek.Saturday ? 9 : 4) * 3000 };
-        var trophies = Enumerable.Range(0, 37).Select(i => new UnlockedTrophy(1, "Nordlicht", Trophies(games[0])[i % 4] with { Id = "t" + i }, new DateTime(year, 1 + i % 12, 5))).ToList();
+        var trophies = Enumerable.Range(0, 37).Select(i => new UnlockedTrophy(1, T("Nordlicht"), Trophies(games[0])[i % 4] with { Id = "t" + i }, new DateTime(year, 1 + i % 12, 5))).ToList();
         return YearReview.Build(year, config, games, trophies);
     }
 
-    public static readonly IReadOnlyList<Game> NotInstalled = new[] { ("Eisfeld", 12), ("Kartenkönig", 0), ("Sandsturm", 63), ("Waldhüter", 0), ("Zeitriss", 4) }.Select((d, i) => new Game
+    private static readonly Dictionary<bool, IReadOnlyList<Game>> Absent = [];
+    public static IReadOnlyList<Game> NotInstalled => Absent.TryGetValue(Lang.English, out var known) ? known : Absent[Lang.English] = new[] { (T("Eisfeld"), 12), (T("Kartenkönig"), 0), (T("Sandsturm"), 63), (T("Waldhüter"), 0), (T("Zeitriss"), 4) }.Select((d, i) => new Game
     {
-        Id = "steam:" + (900 + i), Store = "Steam", Title = d.Item1, Launch = LaunchKind.Uri, LaunchTarget = "", Installed = false, PlaySeconds = d.Item2 * 3600L, Hero = Painting(d.Item1.ToLowerInvariant())
+        Id = "steam:" + (900 + i), Store = "Steam", Title = d.Item1, Launch = LaunchKind.Uri, LaunchTarget = "", Installed = false, PlaySeconds = d.Item2 * 3600L, Hero = i == 0 ? Painting("eisfeld") : null
     }).ToList();
 
     /// <summary>Gemeinfreie Gemälde statt echter Spielebilder, siehe Assets/Demo/QUELLEN.md.</summary>
@@ -483,13 +499,13 @@ internal static class DemoData
     {
         (string Title, string Store, int Hours, int DaysAgo)[] list =
         [
-            ("Nordlicht", "Steam", 84, 0), ("Kupferstadt", "Epic Games", 31, 1), ("Sternenfracht", "Steam", 212, 3),
-            ("Moor & Magie", "GOG", 17, 6), ("Asphalt Null", "Xbox", 9, 9), ("Die letzte Mühle", "Steam", 5, 14),
-            ("Tiefenrausch", "Ubisoft Connect", 44, 20), ("Papierkrieger", "Epic Games", 2, 33), ("Hexenkessel", "Steam", 0, -1),
-            ("Inselreich", "GOG", 0, -1), ("Funkstille", "Steam", 0, -1), ("Orbit Rallye", "Xbox", 0, -1),
-            ("Wolfsspur", "EA App", 0, -1), ("Zahnrad", "Steam", 0, -1), ("Glashaus", "Battle.net", 0, -1), ("Quellcode", "Steam", 0, -1)
+            (T("Nordlicht"), "Steam", 84, 0), (T("Kupferstadt"), "Epic Games", 31, 1), (T("Sternenfracht"), "Steam", 212, 3),
+            (T("Moor & Magie"), "GOG", 17, 6), (T("Asphalt Null"), "Xbox", 9, 9), (T("Die letzte Mühle"), "Steam", 5, 14),
+            (T("Tiefenrausch"), "Ubisoft Connect", 44, 20), (T("Papierkrieger"), "Epic Games", 2, 33), (T("Hexenkessel"), "Steam", 0, -1),
+            (T("Inselreich"), "GOG", 0, -1), (T("Funkstille"), "Steam", 0, -1), (T("Orbit Rallye"), "Xbox", 0, -1),
+            (T("Wolfsspur"), "EA App", 0, -1), (T("Zahnrad"), "Steam", 0, -1), (T("Glashaus"), "Battle.net", 0, -1), (T("Quellcode"), "Steam", 0, -1)
         ];
-        config.Folders = [new GameFolder { Name = "Mit Freunden", Games = ["demo:1", "demo:4", "demo:11"] }];
+        config.Folders = [new GameFolder { Name = T("Mit Freunden"), Games = ["demo:1", "demo:4", "demo:11"] }];
         config.Favorites = ["demo:0", "demo:2", "demo:3", "demo:6"];
         return list.Select((d, i) =>
         {

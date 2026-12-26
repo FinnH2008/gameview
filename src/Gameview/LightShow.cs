@@ -237,7 +237,7 @@ public sealed class Dream : LightShow
     protected override void Tick()
     {
         _show(DateTime.Now);
-        _date.Text = DateTime.Now.ToString("dddd, d. MMMM");
+        _date.Text = DateTime.Now.ToString(T("dddd, d. MMMM"));
         // Langsam wandern, damit sich auf OLED-Fernsehern nichts einbrennt
         _clockBox.RenderTransform = new TranslateTransform(_id == "ps5" ? 60 * Math.Sin(Now / 71) : 50 + 50 * Math.Sin(Now / 71), -25 + 25 * Math.Sin(Now / 53));
         _gameBox.RenderTransform = new TranslateTransform(_id == "ps5" ? 60 * Math.Sin(Now / 71) : -50 + 50 * Math.Sin(Now / 61), _id == "ps5" ? -25 + 25 * Math.Sin(Now / 53) : -30 + 30 * Math.Sin(Now / 47));
@@ -261,7 +261,7 @@ public sealed class Dream : LightShow
             var g = _games[_shown++ % _games.Count];
             _view?.Show(new Pane(g));
             _game.Text = g.Title;
-            _fact.Text = g.PlaySeconds < 60 ? "Wartet noch auf dich" : g.LastPlayed is { } last ? $"{Ui.PlayTime(g.PlaySeconds)}, zuletzt {Ui.Ago(last)}" : Ui.PlayTime(g.PlaySeconds);
+            _fact.Text = g.PlaySeconds < 60 ? T("Wartet noch auf dich") : g.LastPlayed is { } last ? T($"{Ui.PlayTime(g.PlaySeconds)}, zuletzt {Ui.Ago(last)}") : Ui.PlayTime(g.PlaySeconds);
             _game.Opacity = _fact.Opacity = 1;
         });
         After(GameTime, Next);

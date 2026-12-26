@@ -46,7 +46,7 @@ public abstract class Page(MainView view)
         var t = Ui.Text(text, 25, Skin.Muted, maxWidth: 820);
         t.TextWrapping = TextWrapping.Wrap;
         return Ui.Column(22, Ui.Text(title, 46, Skin.Text, FontWeight.Bold), t,
-            Ui.Row(18, Ui.Button(Skin, "Neu suchen", View.Rescan, "search", true), Ui.Button(Skin, "Spiel hinzufügen", View.AddGame, "plus")))
+            Ui.Row(18, Ui.Button(Skin, T("Neu suchen"), View.Rescan, "search", true), Ui.Button(Skin, T("Spiel hinzufügen"), View.AddGame, "plus")))
             .At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(100, 0));
     }
 }
@@ -69,8 +69,8 @@ public sealed class HomePage(MainView view) : Page(view)
         _selected = null;
         _main = null;
         if (games.Count == 0)
-            return Model.Scanning ? new Panel() : Empty("Noch keine Spiele gefunden",
-                "Gameview sucht in Steam, Epic Games, Xbox, GOG, Ubisoft Connect, EA App und Battle.net. Installiere dort ein Spiel oder füge eine .exe selbst hinzu.");
+            return Model.Scanning ? new Panel() : Empty(T("Noch keine Spiele gefunden"),
+                T("Gameview sucht in Steam, Epic Games, Xbox, GOG, Ubisoft Connect, EA App und Battle.net. Installiere dort ein Spiel oder füge eine .exe selbst hinzu."));
 
         _title = Ui.Text("", Skin.Layout switch { HomeLayout.Spotlight => 76, HomeLayout.Rows => 60, HomeLayout.Strip => 48, _ => 36 }, Skin.Text, Skin.TitleWeight, 1250);
         _title.HorizontalAlignment = HorizontalAlignment.Left;
@@ -93,15 +93,15 @@ public sealed class HomePage(MainView view) : Page(view)
     private void Select(Game? game)
     {
         _selected = game;
-        _title.Text = _label.Text = game?.Title ?? "Alle Spiele";
+        _title.Text = _label.Text = game?.Title ?? T("Alle Spiele");
         var played = game is null ? "" : Ui.PlayTime(game.PlaySeconds);
-        var last = game?.LastPlayed is { } l ? "Zuletzt " + Ui.Ago(l) : null;
+        var last = game?.LastPlayed is { } l ? T("Zuletzt ") + Ui.Ago(l) : null;
         var gap = Skin.Layout == HomeLayout.Rows ? "       " : "   ·   ";
-        _meta.Text = game is null ? $"{Model.Visible.Count()} Spiele in deiner Bibliothek"
-            : Skin.Layout == HomeLayout.Spotlight ? string.Join("   ·   ", new[] { game.Store, Playing(game) }.OfType<string>())
-            : string.Join(gap, new[] { game.Store, played, last, Skin.Layout == HomeLayout.Strip ? null : Playing(game) }.OfType<string>());
+        _meta.Text = game is null ? T($"{Model.Visible.Count()} Spiele in deiner Bibliothek")
+            : Skin.Layout == HomeLayout.Spotlight ? string.Join("   ·   ", new[] { game.From, Playing(game) }.OfType<string>())
+            : string.Join(gap, new[] { game.From, played, last, Skin.Layout == HomeLayout.Strip ? null : Playing(game) }.OfType<string>());
         _time.Text = game is null ? "–" : played;
-        _last.Text = game?.LastPlayed is { } d ? (Skin.Layout == HomeLayout.Strip ? "Zuletzt " : "") + Ui.Ago(d) : Skin.Layout == HomeLayout.Strip ? "Noch nicht gespielt" : "–";
+        _last.Text = game?.LastPlayed is { } d ? (Skin.Layout == HomeLayout.Strip ? T("Zuletzt ") : "") + Ui.Ago(d) : Skin.Layout == HomeLayout.Strip ? T("Noch nicht gespielt") : "–";
         // Im Switch-Stil wandert der Name mit der Kachel mit
         if (Skin.Layout == HomeLayout.Center && _main is not null) _title.Margin = new Thickness(Edge + 10 + Math.Min(_main.SelectedX, 1000), 0, 0, 0);
         View.Backdrop.Show(game);
@@ -113,7 +113,7 @@ public sealed class HomePage(MainView view) : Page(view)
     private string? Playing(Game game)
     {
         var who = View.Playing(game).Select(f => f.Name).ToList();
-        return who.Count switch { 0 => null, 1 => who[0] + " spielt gerade", 2 => $"{who[0]} und {who[1]} spielen gerade", _ => $"{who[0]} und {who.Count - 1} weitere spielen gerade" };
+        return who.Count switch { 0 => null, 1 => who[0] + T(" spielt gerade"), 2 => T($"{who[0]} und {who[1]} spielen gerade"), _ => T($"{who[0]} und {who.Count - 1} weitere spielen gerade") };
     }
 
     /// <summary>Trophäen und Aufnahmen liegen auf der Platte. Beim schnellen Blättern wird nicht jedes Spiel gelesen.</summary>
@@ -122,8 +122,8 @@ public sealed class HomePage(MainView view) : Page(view)
         var number = ++_asked;
         if (Skin.Layout is HomeLayout.Dashboard or HomeLayout.Center) return;
         var online = Model.Friends.Where(f => f.State is FriendState.Online or FriendState.InGame).ToList();
-        _friends.Text = online.Count == 0 ? "Niemand da" : $"{online.Count} online";
-        _friendsMore.Text = (game is null ? null : Playing(game)) ?? (online.FirstOrDefault(f => f.Game is not null) is { } f ? $"{f.Name} spielt {f.Game}" : online.Count == 0 ? "Schau später wieder vorbei" : "Gerade spielt niemand");
+        _friends.Text = online.Count == 0 ? T("Niemand da") : $"{online.Count} online";
+        _friendsMore.Text = (game is null ? null : Playing(game)) ?? (online.FirstOrDefault(f => f.Game is not null) is { } f ? T($"{f.Name} spielt {f.Game}") : online.Count == 0 ? T("Schau später wieder vorbei") : T("Gerade spielt niemand"));
         if (_cups.Children.Count == 0) { Cups([]); Shots([]); }
         await Task.Delay(220);
         if (number != _asked) return;
@@ -140,12 +140,12 @@ public sealed class HomePage(MainView view) : Page(view)
         _cups.Children.Clear();
         var won = list.Count(t => t.Unlocked is not null);
         var share = list.Count == 0 ? 0 : (double)won / list.Count;
-        var count = list.Count == 0 ? "Keine" : $"{won} von {list.Count}";
+        var count = list.Count == 0 ? T("Keine") : T($"{won} von {list.Count}");
         Cup Sign(double size) => new(size, share >= 1 ? Metal.Platinum : Metal.Gold, won > 0, Skin.Muted);
         switch (Skin.Layout)
         {
             case HomeLayout.Spotlight:
-                _cups.Children.Add(Ui.Text("Trophäen", 20, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Top));
+                _cups.Children.Add(Ui.Text(T("Trophäen"), 20, Skin.Muted).At(HorizontalAlignment.Left, VerticalAlignment.Top));
                 _cups.Children.Add(Ui.Text(count, 26, Skin.Text, FontWeight.Medium).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
                 _cups.Children.Add(Decor.Ring(92, 7, share, Brushes.White, Ui.Brush(Colors.White, 0.18), Sign(42)).At(HorizontalAlignment.Right, VerticalAlignment.Center));
                 break;
@@ -154,11 +154,11 @@ public sealed class HomePage(MainView view) : Page(view)
                 _cups.Children.Add(Decor.Bar(300, 6, share, Brushes.White, Ui.Brush(Colors.White, 0.25), 0).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 10)));
                 break;
             case HomeLayout.Rows:
-                if (list.Count > 0) _cups.Children.Add(Ui.Row(18, Ui.Text($"{won} von {list.Count} Trophäen", 26, Decor.Alpha(Blick.Bone, 0.86)), Blick.Ticks(won, list.Count)));
+                if (list.Count > 0) _cups.Children.Add(Ui.Row(18, Ui.Text(T($"{won} von {list.Count} Trophäen"), 26, Decor.Alpha(Blick.Bone, 0.86)), Blick.Ticks(won, list.Count)));
                 break;
             default:
                 if (list.Count == 0) break;
-                var words = Ui.Column(0, Ui.Text(count, 28, Skin.Text, FontWeight.Bold), Ui.Text("Trophäen", 21, Skin.Muted));
+                var words = Ui.Column(0, Ui.Text(count, 28, Skin.Text, FontWeight.Bold), Ui.Text(T("Trophäen"), 21, Skin.Muted));
                 words.VerticalAlignment = VerticalAlignment.Center;
                 foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Right;
                 _cups.Children.Add(Ui.Row(22, words, Decor.Ring(104, 9, share, Decor.Fade(Color.Parse("#FFE2A8"), Color.Parse("#D08A30")), Ui.Brush(Colors.White, 0.14), Sign(50))));
@@ -169,8 +169,8 @@ public sealed class HomePage(MainView view) : Page(view)
     private void Shots(IReadOnlyList<CaptureItem> list)
     {
         _shots.Children.Clear();
-        _shots.Children.Add(Ui.Text(list.Count == 0 ? "Keine" : list.Count == 1 ? "1 Bild" : list.Count.ToString(), 38, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top));
-        _shots.Children.Add(Ui.Text(list.Count == 0 ? "Share-Taste im Spiel drücken" : "Neueste: " + Ui.Ago(list[0].Taken), 21, Skin.Muted, maxWidth: 370).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
+        _shots.Children.Add(Ui.Text(list.Count == 0 ? T("Keine") : list.Count == 1 ? T("1 Bild") : list.Count.ToString(), 38, Skin.Text, Skin.TitleWeight).At(HorizontalAlignment.Left, VerticalAlignment.Top));
+        _shots.Children.Add(Ui.Text(list.Count == 0 ? T("Share-Taste im Spiel drücken") : T("Neueste: ") + Ui.Ago(list[0].Taken), 21, Skin.Muted, maxWidth: 370).At(HorizontalAlignment.Left, VerticalAlignment.Bottom));
     }
 
     private GameTile Tile(Game game, string row, double w, double h, bool grow, bool wide = false) =>
@@ -197,9 +197,9 @@ public sealed class HomePage(MainView view) : Page(view)
     /// <summary>Überschriften und Spiele aller weiteren Reihen.</summary>
     private IEnumerable<(string Title, List<Game> Games)> Groups(List<Game> games)
     {
-        yield return ("Favoriten", games.Where(g => g.Favorite).ToList());
+        yield return (T("Favoriten"), games.Where(g => g.Favorite).ToList());
         foreach (var f in Model.Config.Folders) yield return (f.Name, games.Where(g => f.Games.Contains(g.Id)).ToList());
-        foreach (var store in games.GroupBy(g => g.Store).OrderByDescending(g => g.Count()))
+        foreach (var store in games.GroupBy(g => g.From).OrderByDescending(g => g.Count()))
             yield return (store.Key, store.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase).ToList());
     }
 
@@ -222,7 +222,7 @@ public sealed class HomePage(MainView view) : Page(view)
     private Control Slits(List<Game> games)
     {
         var before = _groups.Count > _group ? _groups[_group].Title : null;
-        _groups = [.. Groups(games).Prepend(("Zuletzt gespielt", games.Where(g => g.LastPlayed is not null).ToList())).Where(g => g.Item2.Count > 0)];
+        _groups = [.. Groups(games).Prepend((T("Zuletzt gespielt"), games.Where(g => g.LastPlayed is not null).ToList())).Where(g => g.Item2.Count > 0)];
         _group = Math.Max(0, _groups.FindIndex(g => g.Title == before));
         _stage = new ContentControl();
         (_names, _shift) = (Ui.Row(34), 0);
@@ -304,8 +304,8 @@ public sealed class HomePage(MainView view) : Page(view)
     private Control Spotlight(List<Game> games)
     {
         var buttons = Ui.Row(18,
-            Ui.Button(Skin, "Spielen", () => { if (_selected is { } g) View.Launch(g); else View.Open(1); }, "play", true, "play"),
-            Ui.Button(Skin, "Mehr", () => { if (_selected is { } g) View.ShowGameMenu(g); }, "more", key: "more"));
+            Ui.Button(Skin, T("Spielen"), () => { if (_selected is { } g) View.Launch(g); else View.Open(1); }, "play", true, "play"),
+            Ui.Button(Skin, T("Mehr"), () => { if (_selected is { } g) View.ShowGameMenu(g); }, "more", key: "more"));
         buttons.Margin = new Thickness(0, 26, 0, 0);
         Border Glass(double w, Control inside) => new() { Width = w, Height = 130, CornerRadius = new CornerRadius(16), Background = Ui.Brush(Skin.Panel), Padding = new Thickness(24, 20), Child = inside };
         Control Fact(string label, TextBlock value) => new Border
@@ -322,7 +322,7 @@ public sealed class HomePage(MainView view) : Page(view)
                 Single(games, 112, 168, 14, VerticalAlignment.Top).At(HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(Edge, 22, 0, 0)),
                 _label,
                 Ui.Column(10, _title, _meta, buttons).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(Edge, 0, 0, 60)),
-                Ui.Row(16, Glass(330, _cups), Fact("Spielzeit", _time), Fact("Zuletzt gespielt", _last)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, Edge, 60))
+                Ui.Row(16, Glass(330, _cups), Fact(T("Spielzeit"), _time), Fact(T("Zuletzt gespielt"), _last)).At(HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, Edge, 60))
             }
         };
     }
@@ -333,7 +333,7 @@ public sealed class HomePage(MainView view) : Page(view)
         var start = new Border
         {
             Width = 330, Height = 58, Background = Ui.Brush(Skin.Ring, 0.92),
-            Child = Ui.Text("Start", 26, Color.Parse("#0A3C8C"), FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center)
+            Child = Ui.Text(T("Start", "Play"), 26, Color.Parse("#0A3C8C"), FontWeight.Medium).At(HorizontalAlignment.Center, VerticalAlignment.Center)
         };
         // Darunter vier Felder zum gewählten Spiel
         const double cell = 430;
@@ -359,10 +359,10 @@ public sealed class HomePage(MainView view) : Page(view)
         (_cups.Height, _shots.Height) = (92, 92);
         (_time.FontSize, _time.FontWeight, _last.FontSize, _last.Foreground) = (38, Skin.TitleWeight, 21, Ui.Brush(Skin.Muted));
         void With(Action<Game> run) { if (_selected is { } g) run(g); else View.Open(1); }
-        row.Children.Add(Field("home:trophies", "trophy", "Trophäen", _cups, () => With(View.OpenTrophies)));
-        row.Children.Add(Field("home:time", "gauge", "Spielzeit", Two(_time, _last), () => With(g => View.ShowDetails(g))));
-        row.Children.Add(Field("home:friends", "friends", "Freunde", Two(_friends, _friendsMore), View.ShowFriends));
-        row.Children.Add(Field("home:gallery", "camera", "Aufnahmen", _shots, () => View.ShowGallery(_selected)));
+        row.Children.Add(Field("home:trophies", "trophy", T("Trophäen"), _cups, () => With(View.OpenTrophies)));
+        row.Children.Add(Field("home:time", "gauge", T("Spielzeit"), Two(_time, _last), () => With(g => View.ShowDetails(g))));
+        row.Children.Add(Field("home:friends", "friends", T("Freunde"), Two(_friends, _friendsMore), View.ShowFriends));
+        row.Children.Add(Field("home:gallery", "camera", T("Aufnahmen"), _shots, () => View.ShowGallery(_selected)));
         return new Panel
         {
             Children =
@@ -403,6 +403,6 @@ public sealed class HomePage(MainView view) : Page(view)
     }
 
     public override IEnumerable<(PadAction, string)> Hints() =>
-        View.Nav.Current?.Key.StartsWith("home:") == true ? [(PadAction.Confirm, "Öffnen"), (PadAction.Search, "Suche")] :
-        Model.Visible.Any() ? [(PadAction.Confirm, "Starten"), (PadAction.Favorite, "Favorit"), (PadAction.Menu, "Mehr"), (PadAction.Search, "Suche")] : [(PadAction.Confirm, "Auswählen")];
+        View.Nav.Current?.Key.StartsWith("home:") == true ? [(PadAction.Confirm, T("Öffnen")), (PadAction.Search, T("Suche"))] :
+        Model.Visible.Any() ? [(PadAction.Confirm, T("Starten")), (PadAction.Favorite, T("Favorit")), (PadAction.Menu, T("Mehr")), (PadAction.Search, T("Suche"))] : [(PadAction.Confirm, T("Auswählen"))];
 }

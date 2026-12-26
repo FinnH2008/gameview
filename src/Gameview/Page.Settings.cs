@@ -96,7 +96,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
     /// <summary>PS5: links nur Text, rechts eine große Scheibe aus Glas.</summary>
     private Control Glass()
     {
-        var title = Ui.Text("Einstellungen", 50, Skin.Text, Skin.TitleWeight);
+        var title = Ui.Text(T("Einstellungen"), 50, Skin.Text, Skin.TitleWeight);
         title.Margin = new Thickness(18, 0, 0, 26);
         return Beside("400,*", 50, new Thickness(92, 10, 100, 16), Over(title, TabList(6)),
             new Border { CornerRadius = new CornerRadius(30), ClipToBounds = true, Background = Decor.Fade(Color.Parse("#D0262C3D"), Color.Parse("#D0141824"), 0.5), BorderBrush = Ui.Brush(Colors.White, 0.14), BorderThickness = new Thickness(1.5), Child = _content });
@@ -116,7 +116,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
         var head = new Border
         {
             BorderBrush = Ui.Brush(Skin.Text, 0.75), BorderThickness = new Thickness(0, 0, 0, 2), Margin = new Thickness(60, 14, 60, 0), Padding = new Thickness(44, 0, 0, 14),
-            Child = Ui.Row(20, Ui.Icon("settings", 42, Skin.Text), Ui.Text("Systemeinstellungen", 36, Skin.Text, FontWeight.Medium))
+            Child = Ui.Row(20, Ui.Icon("settings", 42, Skin.Text), Ui.Text(T("Systemeinstellungen"), 36, Skin.Text, FontWeight.Medium))
         };
         var side = new Border { Background = Ui.Brush(Colors.Black, 0.035), BorderBrush = Ui.Brush(Colors.Black, 0.14), BorderThickness = new Thickness(0, 0, 2, 0), Padding = new Thickness(44, 20, 24, 0), Child = TabList(2) };
         _name.FontSize = 28;
@@ -170,82 +170,87 @@ public sealed class SettingsPage(MainView view) : Page(view)
             0 => // Aussehen
             [
             .. Skin.All.Select(Card),
-            Row("Skins erleben", "Jeder Skin als eigene Welt zum Anfassen. Geht auch jederzeit über die Menü-Taste.", () => "", View.ChooseSkin),
-            Row("Größere Schrift", "Vergrößert vor allem die kleinen Texte. Gut vom Sofa aus.", () => Model.Config.LargeText, Change(c => c.LargeText ^= true, View.Restyle)),
-            Row("Weniger Bewegung", "Ruhiger Hintergrund, keine Blitze, keine Startanimation und kein Ruhemodus.", () => Ui.Calm, Change(c => c.LessMotion = !Ui.Calm, View.Restyle)),
-            Row("Startanimation", "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
-            Row("Ruhemodus", "Nach einer Weile ohne Eingabe schweben deine Spiele durch die Welt deines Skins.", () => Model.Config.IdleMinutes == 0 ? "Aus" : $"Nach {Model.Config.IdleMinutes} Min.",
+            Row(T("Skins erleben"), T("Jeder Skin als eigene Welt zum Anfassen. Geht auch jederzeit über die Menü-Taste."), () => "", View.ChooseSkin),
+            Row("Sprache · Language", T("Deutsch oder Englisch. Automatisch nimmt die Sprache deines Systems."), () => Model.Config.Language switch { "de" => "Deutsch", "en" => "English", _ => T("Automatisch") }, () =>
+            {
+                Model.Speak(After(Model.Config.Language));
+                View.Restyle();
+            }),
+            Row(T("Größere Schrift"), T("Vergrößert vor allem die kleinen Texte. Gut vom Sofa aus."), () => Model.Config.LargeText, Change(c => c.LargeText ^= true, View.Restyle)),
+            Row(T("Weniger Bewegung"), T("Ruhiger Hintergrund, keine Blitze, keine Startanimation und kein Ruhemodus."), () => Ui.Calm, Change(c => c.LessMotion = !Ui.Calm, View.Restyle)),
+            Row(T("Startanimation"), "", () => Model.Config.BootAnimation, Change(c => c.BootAnimation ^= true)),
+            Row(T("Ruhemodus"), T("Nach einer Weile ohne Eingabe schweben deine Spiele durch die Welt deines Skins."), () => Model.Config.IdleMinutes == 0 ? T("Aus") : T($"Nach {Model.Config.IdleMinutes} Min."),
                 Change(c => c.IdleMinutes = c.IdleMinutes switch { 0 => 2, 2 => 5, 5 => 10, 10 => 20, _ => 0 })),
-            Row("Bildschirm", "Auf welchem Monitor oder Fernseher Gameview läuft.", () => View.ScreenSummary, View.ChooseScreen),
-            Row("Vollbild", "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen))
+            Row(T("Bildschirm"), T("Auf welchem Monitor oder Fernseher Gameview läuft."), () => View.ScreenSummary, View.ChooseScreen),
+            Row(T("Vollbild"), "", () => Model.Config.Fullscreen, Change(c => c.Fullscreen ^= true, View.ApplyFullscreen))
             ],
             1 => // Profile
             [
-            Row("Profil wechseln", "Jedes Profil hat eigenen Skin, Favoriten, Ordner und Spielzeit.", () => "", View.ShowProfiles),
-            Row("Name, Bild und Farbe", "", () => Model.Config.ProfileName, View.ShowProfile)
+            Row(T("Profil wechseln"), T("Jedes Profil hat eigenen Skin, Favoriten, Ordner und Spielzeit."), () => "", View.ShowProfiles),
+            Row(T("Name, Bild und Farbe"), "", () => Model.Config.ProfileName, View.ShowProfile)
             ],
             2 => // Controller
             [
-            Row("Bluetooth", "Controller, Kopfhörer oder Tastatur koppeln.", () => "Öffnen", View.ShowBluetooth),
-            Row("Tastensymbole", "Automatisch zeigt die Tasten des Geräts, das du gerade benutzt.", () => Model.Config.Glyphs == "auto" ? "Automatisch" : Model.Config.Glyphs,
+            Row("Bluetooth", T("Controller, Kopfhörer oder Tastatur koppeln."), () => T("Öffnen"), View.ShowBluetooth),
+            Row(T("Tastensymbole"), T("Automatisch zeigt die Tasten des Geräts, das du gerade benutzt."), () => Model.Config.Glyphs == "auto" ? T("Automatisch") : T(Model.Config.Glyphs),
                 Change(c => c.Glyphs = glyphs[(Array.IndexOf(glyphs, c.Glyphs) + 1) % glyphs.Length], View.RefreshHints)),
-            Row("Vibration", "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
-            Row("Adaptive Trigger im Menü", "Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein.", () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
-            Row("Home-Taste öffnet Gameview", "Holt Gameview auch während eines Spiels nach vorne." + (Model.Unix is null ? " Mit der Tastatur geht das über Strg+Alt+G." : ""), () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
-            .. Model.Unix is null ? new[] { Row("Share-Taste für Screenshots und Clips", "Kurz drücken: Screenshot. Lange drücken: Clip starten und beenden. Auf der DualSense ist es die Stummtaste. Tastatur: Strg+Alt+S und Strg+Alt+R.", () => Model.Config.ShareButton, Change(c => c.ShareButton ^= true)) } : [],
-            .. Model.Unix is null ? new[] { Row("Controller als Maus", $"Außerhalb von Gameview, etwa zum Anmelden bei Steam: Linker Stick bewegt, {Ui.GlyphText(PadAction.Confirm, Pads)} klickt, {Ui.GlyphText(PadAction.Menu, Pads)} öffnet eine Tastatur. Bewegt Steam den Zeiger schon selbst, schalte es hier aus.",
+            Row(T("Vibration"), "", () => Model.Config.Vibration, Change(c => c.Vibration ^= true, () => View.Vibrate(0.5, 200))),
+            Row(T("Adaptive Trigger im Menü"), T("Nur DualSense. Für Spiele stellst du sie auf der Spielseite ein."), () => Model.Config.MenuTriggers, Change(c => c.MenuTriggers ^= true)),
+            Row(T("Home-Taste öffnet Gameview"), T("Holt Gameview auch während eines Spiels nach vorne.") + (Model.Unix is null ? T(" Mit der Tastatur geht das über Strg+Alt+G.") : ""), () => Model.Config.HomeButton, Change(c => c.HomeButton ^= true)),
+            .. Model.Unix is null ? new[] { Row(T("Share-Taste für Screenshots und Clips"), T("Kurz drücken: Screenshot. Lange drücken: Clip starten und beenden. Auf der DualSense ist es die Stummtaste. Tastatur: Strg+Alt+S und Strg+Alt+R."), () => Model.Config.ShareButton, Change(c => c.ShareButton ^= true)) } : [],
+            .. Model.Unix is null ? new[] { Row(T("Controller als Maus"), T($"Außerhalb von Gameview, etwa zum Anmelden bei Steam: Linker Stick bewegt, {Ui.GlyphText(PadAction.Confirm, Pads)} klickt, {Ui.GlyphText(PadAction.Menu, Pads)} öffnet eine Tastatur. Bewegt Steam den Zeiger schon selbst, schalte es hier aus."),
                 () => Model.Config.PadMouse, Change(c => c.PadMouse ^= true)) } : [],
-            Row("Controller-Demo", "Bewegung, Vibration und Trigger ausprobieren.", () => "", () => View.PlayIntro(start: Chapter.Device))
+            Row(T("Controller-Demo"), T("Bewegung, Vibration und Trigger ausprobieren."), () => "", () => View.PlayIntro(start: Chapter.Device))
             ],
             3 => // Ton
             [
-            Row("Bedientöne", "Jeder Skin hat eigene Töne.", () => Model.Config.Sound, Change(c => c.Sound ^= true)),
-            Row("Titelmusik", "Spielt die Musik des ausgewählten Spiels, aus dem Spielordner oder als Hörprobe von iTunes.", () => Model.Config.Music switch { 0 => "Aus", 1 => "Leise", 2 => "Mittel", _ => "Laut" },
+            Row(T("Bedientöne"), T("Jeder Skin hat eigene Töne."), () => Model.Config.Sound, Change(c => c.Sound ^= true)),
+            Row(T("Titelmusik"), T("Spielt die Musik des ausgewählten Spiels, aus dem Spielordner oder als Hörprobe von iTunes."), () => Model.Config.Music switch { 0 => T("Aus"), 1 => T("Leise"), 2 => T("Mittel"), _ => T("Laut") },
                 Change(c => c.Music = (c.Music + 1) % 4, () => View.Music?.Refresh()))
             ],
             4 => // Im Spiel
             Model.Unix is not null ?
             [
-            Row("Anzeige im Spiel", "Bilder pro Sekunde, Screenshots und Clips gibt es bisher nur unter Windows.", () => "", () => { })
+            Row(T("Anzeige im Spiel"), T("Bilder pro Sekunde, Screenshots und Clips gibt es bisher nur unter Windows."), () => "", () => { })
             ] :
             [
-            Row("Anzeige im Spiel", "Bilder pro Sekunde und Temperatur in der Ecke. Bei Spielen im exklusiven Vollbild bleibt sie unsichtbar.", () => HudText(Model.Config.Hud),
+            Row(T("Anzeige im Spiel"), T("Bilder pro Sekunde und Temperatur in der Ecke. Bei Spielen im exklusiven Vollbild bleibt sie unsichtbar."), () => HudText(Model.Config.Hud),
                 Change(c => c.Hud = (HudMode)(((int)c.Hud + 1) % 3))),
-            Row("Clips mit Ton", "", () => Model.Config.ClipSound, Change(c => c.ClipSound ^= true))
+            Row(T("Clips mit Ton"), "", () => Model.Config.ClipSound, Change(c => c.ClipSound ^= true))
             ],
             5 => // Spiele
             [
-            Row("Neu suchen", Model.ScanErrors.Count > 0 ? "Letzte Suche mit Fehlern: " + string.Join("; ", Model.ScanErrors) : $"{Model.Games.Count} Spiele gefunden", () => "", View.Rescan),
-            Row("Speicherplatz", "Wie viel jedes Spiel belegt. Von dort aus löschst du es auch.", () => View.FreeText, View.ShowStorage),
-            Row("Alte Konsolen", "Findet installierte Emulatoren wie RetroArch, Dolphin oder PCSX2 und deine Spiele dazu.", () => Model.Config.Retro, Change(c => c.Retro ^= true, View.Rescan)),
-            Row("Ordner mit alten Spielen", Model.Config.RomFolders.Count == 0 ? "Ordner namens „ROMs“ findet Gameview selbst. Andere fügst du hier mit Maus oder Tastatur hinzu." : string.Join(", ", Model.Config.RomFolders), () => "", View.EditRomFolders),
-            Row("Spiel hinzufügen", "Für Spiele ohne Launcher. Zum Auswählen der .exe brauchst du Maus oder Tastatur.", () => "", View.AddGame)
+            Row(T("Neu suchen"), Model.ScanErrors.Count > 0 ? T("Letzte Suche mit Fehlern: ") + string.Join("; ", Model.ScanErrors) : T($"{Model.Games.Count} Spiele gefunden"), () => "", View.Rescan),
+            Row(T("Speicherplatz"), T("Wie viel jedes Spiel belegt. Von dort aus löschst du es auch."), () => View.FreeText, View.ShowStorage),
+            Row(T("Alte Konsolen"), T("Findet installierte Emulatoren wie RetroArch, Dolphin oder PCSX2 und deine Spiele dazu."), () => Model.Config.Retro, Change(c => c.Retro ^= true, View.Rescan)),
+            Row(T("Ordner mit alten Spielen"), Model.Config.RomFolders.Count == 0 ? T("Ordner namens „ROMs“ findet Gameview selbst. Andere fügst du hier mit Maus oder Tastatur hinzu.") : string.Join(", ", Model.Config.RomFolders), () => "", View.EditRomFolders),
+            Row(T("Spiel hinzufügen"), T("Für Spiele ohne Launcher. Zum Auswählen der .exe brauchst du Maus oder Tastatur."), () => "", View.AddGame)
             ],
             6 => // Internet
             [
-            Row("WLAN", "Netz auswählen und Passwort mit dem Controller eintippen.", () => View.WifiName.Length > 0 ? View.WifiName : "Öffnen", View.ShowWifi),
-            Row("Bilder, Infos und Musik laden", "Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele.", () => Model.Config.OnlineInfo,
+            Row(T("WLAN"), T("Netz auswählen und Passwort mit dem Controller eintippen."), () => View.WifiName.Length > 0 ? View.WifiName : T("Öffnen"), View.ShowWifi),
+            Row(T("Bilder, Infos und Musik laden"), T("Sucht deine Spiele im Steam-Shop und bei iTunes. Übertragen werden nur Namen und Nummern deiner Spiele."), () => Model.Config.OnlineInfo,
                 Change(c => c.OnlineInfo ^= true, () => { Model.LoadInfos(); View.Music?.Refresh(); })),
-            Row("Steam-Freunde", "Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet.", () => Model.Config.Friends, Change(c => c.Friends ^= true)),
-            Row("Erfolge von Epic", "Epic zeigt sie nur nach einer eigenen Anmeldung. Bei Steam und GOG geht es von selbst.", () => View.EpicState, View.EpicAccount),
-            .. Model.Unix is null ? new[] { Row("Erfolge von Xbox", "Für Spiele aus dem Microsoft Store und dem Game Pass. Du meldest dich mit einem Code bei Microsoft an.", () => View.XboxState, View.XboxAccount) } : [],
-            Row("Spielstatus in Discord", "Deine Freunde sehen dort, was du spielst. Ausgeblendete Spiele bleiben geheim.",
-                () => !Model.Config.Discord ? false : Model.DiscordApp is null ? "Einrichten" : Model.Discord.Refused ? "Nummer abgelehnt" : true, View.ToggleDiscord)
+            Row(T("Steam-Freunde"), T("Zeigt, wer online ist, und meldet, wenn jemand ein Spiel startet."), () => Model.Config.Friends, Change(c => c.Friends ^= true)),
+            Row(T("Erfolge von Epic"), T("Epic zeigt sie nur nach einer eigenen Anmeldung. Bei Steam und GOG geht es von selbst."), () => View.EpicState, View.EpicAccount),
+            .. Model.Unix is null ? new[] { Row(T("Erfolge von Xbox"), T("Für Spiele aus dem Microsoft Store und dem Game Pass. Du meldest dich mit einem Code bei Microsoft an."), () => View.XboxState, View.XboxAccount) } : [],
+            Row(T("Spielstatus in Discord"), T("Deine Freunde sehen dort, was du spielst. Ausgeblendete Spiele bleiben geheim."),
+                () => !Model.Config.Discord ? false : Model.DiscordApp is null ? T("Einrichten") : Model.Discord.Refused ? T("Nummer abgelehnt") : true, View.ToggleDiscord)
             ],
             _ => // System
             [
-            Row(Model.Unix is null ? "Mit Windows starten" : "Beim Anmelden starten", "Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele.", () => WindowsTools.Autostart switch { null => "Aus", "" => "Im Vordergrund", _ => "Im Hintergrund" },
+            Row(Model.Unix is null ? T("Mit Windows starten") : T("Beim Anmelden starten"), T("Im Vordergrund fährt der PC direkt in Gameview hoch, wie eine Konsole. Im Hintergrund wartet es minimiert auf Spiele."), () => WindowsTools.Autostart switch { null => T("Aus"), "" => T("Im Vordergrund"), _ => T("Im Hintergrund") },
                 () => { if (!Model.Demo) WindowsTools.Autostart = WindowsTools.Autostart switch { null => "", "" => "--background", _ => null }; }),
-            Row("Automatisch nach Updates suchen", "Installiert wird erst, wenn du zustimmst.", () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
-            Row("Jetzt nach Updates suchen", $"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}", () => "", () => View.CheckUpdate(true)),
-            .. Model.Unix is null ? new[] { Row("Grafikkarte", Graphics.Cards.Count > 1 ? "Dein PC hat mehrere. Die starke zeichnet am flüssigsten, die sparsame schont den Akku." : "Damit zeichnet Gameview.",
+            Row(T("Automatisch nach Updates suchen"), T("Installiert wird erst, wenn du zustimmst."), () => Model.Config.CheckUpdates, Change(c => c.CheckUpdates ^= true)),
+            Row(T("Jetzt nach Updates suchen"), T($"Installiert ist Version {typeof(AppModel).Assembly.GetName().Version!.ToString(3)}"), () => "", () => View.CheckUpdate(true)),
+            .. Model.Unix is null ? new[] { Row(T("Grafikkarte"), Graphics.Cards.Count > 1 ? T("Dein PC hat mehrere. Die starke zeichnet am flüssigsten, die sparsame schont den Akku.") : T("Damit zeichnet Gameview."),
                 () => Graphics.Summary, View.ChooseCard) } : [],
-            Row("Einführung ansehen", "Noch einmal vom ersten Funken an.", () => "", () => View.PlayIntro())
+            Row(T("Einführung ansehen"), T("Noch einmal vom ersten Funken an."), () => "", () => View.PlayIntro())
             ],
         };
     }
 
-    internal static readonly (string Name, string Icon)[] Categories = [("Aussehen", "image"), ("Profile", "friends"), ("Controller", "pad"), ("Ton", "volume"), ("Im Spiel", "gauge"), ("Spiele", "grid"), ("Internet", "globe"), ("System", "settings")];
+    internal static (string Name, string Icon)[] Categories => [(T("Aussehen"), "image"), (T("Profile"), "friends"), ("Controller", "pad"), (T("Ton"), "volume"), (T("Im Spiel"), "gauge"), (T("Spiele"), "grid"), (T("Internet"), "globe"), (T("System"), "settings")];
 
     private NavItem Tab(int index)
     {
@@ -297,7 +302,7 @@ public sealed class SettingsPage(MainView view) : Page(view)
     /// <summary>Tasten des benutzten Controllers, ohne Controller die des Skins.</summary>
     private GlyphSet Pads => View.Controller ?? Skin.Glyphs;
 
-    internal static string HudText(HudMode mode) => mode switch { HudMode.Fps => "Nur FPS", HudMode.Full => "FPS, Temperatur, Auslastung", _ => "Aus" };
+    internal static string HudText(HudMode mode) => mode switch { HudMode.Fps => T("Nur FPS"), HudMode.Full => T("FPS, Temperatur, Auslastung"), _ => T("Aus") };
 
     private NavItem Card(Skin s)
     {
@@ -382,5 +387,5 @@ public sealed class SettingsPage(MainView view) : Page(view)
         return true;
     }
 
-    public override IEnumerable<(PadAction, string)> Hints() => [(PadAction.Confirm, "Ändern"), (PadAction.Back, "Zurück")];
+    public override IEnumerable<(PadAction, string)> Hints() => [(PadAction.Confirm, T("Ändern")), (PadAction.Back, T("Zurück"))];
 }

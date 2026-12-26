@@ -132,7 +132,7 @@ public sealed partial class Intro
         _pose.Recenter();
         World.Targets([]);
         _dots.Children.Clear();
-        if (trial != Trial.Meet) Hints((PadAction.Confirm, "Weiter"), (PadAction.Back, "Von vorn"), (PadAction.System, "Demo überspringen"));
+        if (trial != Trial.Meet) Hints((PadAction.Confirm, T("Weiter")), (PadAction.Back, T("Von vorn")), (PadAction.System, T("Demo überspringen")));
         var adaptive = _feel?.Adaptive == true;
         var moves = _feel?.Pose is not null;
         string left = Trigger(PadAction.PrevFilter), right = Trigger(PadAction.NextFilter);
@@ -143,35 +143,35 @@ public sealed partial class Intro
                 World.Tint(Color.Parse("#1C4A8A"), Color.Parse("#0C0618"));
                 World.Morph(Shape.Twins, 1.6, 0.7);
                 Score.Chord(-4, 3, 8, 15);
-                Title("Dreh zwei Galaxien.", "Zieh mit beiden Sticks große Kreise. So siehst du auch, ob sie überall hinkommen.");
+                Title(T("Dreh zwei Galaxien."), T("Zieh mit beiden Sticks große Kreise. So siehst du auch, ob sie überall hinkommen."));
                 break;
             case Trial.Motion:
                 World.Tint(Color.Parse("#0E6A66"), Color.Parse("#04101E"));
                 World.Form(IntroFigure.Device(_glyphs()), 1.4, 0.5);
                 Score.Chord(0, 7, 14, 16);
                 foreach (var (i, p) in new[] { (-1.2, -0.62), (1.2, -0.05), (0.0, -0.84), (-1.15, 0.12), (1.25, -0.72) }.Index()) _targets.Add(new Target { X = p.Item1, Y = p.Item2, Phase = i });
-                Title("Jetzt lenkst du ihn.", "Neig und dreh den Controller. Hol mit Funke alle Lichter.");
+                Title(T("Jetzt lenkst du ihn."), T("Neig und dreh den Controller. Hol mit Funke alle Lichter."));
                 break;
             case Trial.Paint:
                 World.Tint(Color.Parse("#5A1E8C"), Color.Parse("#070518"));
                 World.Morph(Shape.Void, 1.2, 0.4);
                 Score.Chord(-2, 5, 10, 17);
-                Title("Malt zusammen.", "Streich mit dem Finger über das Touchfeld. Es kann gar nicht schiefgehen.");
+                Title(T("Malt zusammen."), T("Streich mit dem Finger über das Touchfeld. Es kann gar nicht schiefgehen."));
                 break;
             case Trial.Bow:
                 World.Tint(Color.Parse("#7A3A12"), Color.Parse("#0A0818"));
                 World.Morph(Shape.Bow, 1.4, 0.6);
                 Score.Chord(-5, 2, 7, 14);
-                After(0.7, () => Say("Ich bin der Pfeil!", Mood.Focus));
-                Title("Spann den Bogen.", adaptive ? $"Zieh {right} langsam durch. Spürst du, wie die Sehne immer schwerer wird? Dann lass los." : $"Zieh {right} langsam durch und lass los.");
+                After(0.7, () => Say(T("Ich bin der Pfeil!"), Mood.Focus));
+                Title(T("Spann den Bogen."), adaptive ? T($"Zieh {right} langsam durch. Spürst du, wie die Sehne immer schwerer wird? Dann lass los.") : T($"Zieh {right} langsam durch und lass los."));
                 break;
             case Trial.Fire:
                 World.Tint(Color.Parse("#7A1B34"), Color.Parse("#0A0614"));
                 World.Morph(Shape.Barrel, 1.4, 0.4);
                 Score.Chord(-3, 4, 9, 16);
                 foreach (var i in Enumerable.Range(0, 4)) _targets.Add(new Target { Phase = i * 1.7 });
-                After(0.7, () => Say("Feuer frei!", Mood.Focus));
-                Title("Jetzt mit Druck.", $"Ziel {(moves ? "durch Bewegen oder mit dem Stick" : "mit dem Stick")} und halte {right}. {(adaptive ? "Der Trigger rattert bei jedem Schuss." : "Du spürst jeden Schuss.")}");
+                After(0.7, () => Say(T("Feuer frei!"), Mood.Focus));
+                Title(T("Jetzt mit Druck."), T($"Ziel {(moves ? T("durch Bewegen oder mit dem Stick") : T("mit dem Stick"))} und halte {right}. {(adaptive ? T("Der Trigger rattert bei jedem Schuss.") : T("Du spürst jeden Schuss."))}"));
                 break;
             case Trial.Drive:
                 World.Tint(Color.Parse("#2A2A9C"), Color.Parse("#08041A"));
@@ -180,9 +180,9 @@ public sealed partial class Intro
                 _meter.Opacity = 1;
                 _race = new Race();
                 World.Track = new Track(_race, 0, Now);
-                Hints((PadAction.Confirm, "Weiter"), (PadAction.Back, "Nochmal"), (PadAction.System, "Demo überspringen"));
-                After(0.6, () => Say("Fahr mir nach!", Mood.Happy));
-                Title("Lichtrennen.", $"{right} gibt Gas, gelenkt wird {(moves ? "durch Neigen oder mit dem Stick" : "mit dem Stick")}. Bleib an Funke dran und hol die Ringe.");
+                Hints((PadAction.Confirm, T("Weiter")), (PadAction.Back, T("Nochmal")), (PadAction.System, T("Demo überspringen")));
+                After(0.6, () => Say(T("Fahr mir nach!"), Mood.Happy));
+                Title(T("Lichtrennen."), T($"{right} gibt Gas, gelenkt wird {(moves ? T("durch Neigen oder mit dem Stick") : T("mit dem Stick"))}. Bleib an Funke dran und hol die Ringe."));
                 break;
             case Trial.Fly:
                 World.Tint(Color.Parse("#B0502A"), Color.Parse("#1A1038"));
@@ -190,8 +190,8 @@ public sealed partial class Intro
                 Score.Play(IntroScore.Theme.Full);
                 Score.Brightness = 0.9;
                 (_x, _y, _vx, _vy, _way, _pass) = (0, 0, 0, 0, 0, 0);
-                After(0.8, () => Say("Halt dich fest!", Mood.Happy));
-                Title("Und jetzt: flieg.", $"Lenk {(moves ? "durch Neigen oder mit dem Stick" : "mit dem Stick")} durch die Ringe. {right} gibt Schub.");
+                After(0.8, () => Say(T("Halt dich fest!"), Mood.Happy));
+                Title(T("Und jetzt: flieg."), T($"Lenk {(moves ? T("durch Neigen oder mit dem Stick") : T("mit dem Stick"))} durch die Ringe. {right} gibt Schub."));
                 break;
         }
     }
@@ -205,7 +205,7 @@ public sealed partial class Intro
         for (var i = 0; i < 5; i++) Score.Ring(i + 4, 0.14, i * 0.4 - 0.8);
         _view.Vibrate(0.8, 350);
         _glow = 1;
-        Say(Trial switch { Trial.Sticks => "Huiiii!", Trial.Paint => "Schön!", Trial.Bow => "Nochmal!", Trial.Drive => "Uff …", Trial.Fly => "Wir fliegen!", _ => "Ja!" }, Trial is Trial.Sticks or Trial.Drive ? Mood.Dizzy : Mood.Happy);
+        Say(Trial switch { Trial.Sticks => T("Huiiii!"), Trial.Paint => T("Schön!"), Trial.Bow => T("Nochmal!"), Trial.Drive => T("Uff …"), Trial.Fly => T("Wir fliegen!"), _ => T("Ja!") }, Trial is Trial.Sticks or Trial.Drive ? Mood.Dizzy : Mood.Happy);
         if (Trial != Trial.Drive) Funke.Spin();
         // Für jede geschaffte Probe ein Stern, aber nur einmal
         if (_earned.Add(Trial))
@@ -267,7 +267,7 @@ public sealed partial class Intro
                 // Je näher am Licht, desto stärker kribbelt es
                 if (nearest < 0.6 && now >= _nearAt) { _nearAt = now + 0.1; _view.Vibrate(0.05 + 0.25 * (0.6 - nearest), 100); }
                 ShowTargets(age, 0);
-                if (_count == _targets.Count) Win("Genau so.");
+                if (_count == _targets.Count) Win(T("Genau so."));
                 return;
             }
 
@@ -291,7 +291,7 @@ public sealed partial class Intro
                     _glow = 1;
                     Funke.Squash(-0.9);
                     Feel(Mood.Dizzy, 0.5);
-                    if (++_count >= 3) Win("Volltreffer.");
+                    if (++_count >= 3) Win(T("Volltreffer."));
                 });
                 return;
 
@@ -316,7 +316,7 @@ public sealed partial class Intro
                 }
                 World.Speed = 2 + 6 * _r;
                 ShowTargets(age, dt);
-                if (_count == _targets.Count) Win("Sauber getroffen.");
+                if (_count == _targets.Count) Win(T("Sauber getroffen."));
                 return;
             }
 
@@ -379,7 +379,7 @@ public sealed partial class Intro
         var done = _won ? now - _wonAt : 0;
         World.Fold = (6, age * 0.05 + 0.55 * done * done, 1 + 0.10 * done * done);
         Dots(5, (int)Math.Min(5, _painted / InkNeeded * 5));
-        if (_painted >= InkNeeded) Win("Ein Kunstwerk.");
+        if (_painted >= InkNeeded) Win(T("Ein Kunstwerk."));
     }
 
     /// <summary>Je Galaxie: Drehung, Schwung und letzter Winkel des Sticks.</summary>
@@ -453,11 +453,11 @@ public sealed partial class Intro
         if (f.LeftX == 0 && f.LeftY == 0 && f.RightX == 0 && f.RightY == 0 && age > 1)
         {
             var (l, r) = (f.LeftRaw * 100, f.RightRaw * 100);
-            var drift = l > 8 || r > 8 ? " · Drift spürbar, die Totzone fängt ihn ab" : "";
-            _sub.Text = $"Ruhelage: links {l:0} %, rechts {r:0} %{drift}. Jetzt große Kreise ziehen.";
+            var drift = l > 8 || r > 8 ? T(" · Drift spürbar, die Totzone fängt ihn ab") : "";
+            _sub.Text = T($"Ruhelage: links {l:0} %, rechts {r:0} %{drift}. Jetzt große Kreise ziehen.");
         }
         Dots(8, (int)(Circled * 8));
-        if (_round.Count(x => x) >= Sectors * 2 - 4) Win("Rundum gesund.");
+        if (_round.Count(x => x) >= Sectors * 2 - 4) Win(T("Rundum gesund."));
     }
 
     // ---------- Flug ----------
@@ -518,7 +518,7 @@ public sealed partial class Intro
                     _glow = 1;
                     Funke.Squash(-0.5);
                     Feel(Mood.Happy, 0.7);
-                    if (_count % 4 == 0) { Funke.Spin(); Say(_count switch { 4 => "Juhuu!", 8 => "Schneller!", _ => "Alle!" }, Mood.Happy, 1.1); }
+                    if (_count % 4 == 0) { Funke.Spin(); Say(_count switch { 4 => T("Juhuu!"), 8 => T("Schneller!"), _ => T("Alle!") }, Mood.Happy, 1.1); }
                 }
                 else Feel(Mood.Wow, 0.6);
             }
@@ -530,7 +530,7 @@ public sealed partial class Intro
         World.Rings(rings);
         Dots(Gates, _count);
         if (_pass < Gates || _won) return;
-        Win(_count == Gates ? "Zwölf von zwölf. Wahnsinn." : _count >= 6 ? "Du fliegst wie ein Profi." : "Und schon kannst du fliegen.");
+        Win(_count == Gates ? T("Zwölf von zwölf. Wahnsinn.") : _count >= 6 ? T("Du fliegst wie ein Profi.") : T("Und schon kannst du fliegen."));
         After(1.5, () => { World.Flash(); Score.Impact(); });
     }
 
@@ -696,13 +696,13 @@ public sealed partial class Intro
 
     private void SkinHints()
     {
-        var hints = new List<(PadAction, string)> { (PadAction.Left, ""), (PadAction.Right, "Skin wechseln"), (PadAction.Confirm, "Den nehme ich"), (PadAction.Menu, _peek ? "Fenster schließen" : "Hineinsehen") };
+        var hints = new List<(PadAction, string)> { (PadAction.Left, ""), (PadAction.Right, T("Skin wechseln")), (PadAction.Confirm, T("Den nehme ich")), (PadAction.Menu, _peek ? T("Fenster schließen") : T("Hineinsehen")) };
         if (!_peek)
         {
             if (Chosen.Id == "switch" && _glyphs() != GlyphSet.Keyboard) hints.Add((PadAction.PrevFilter, ""));
-            hints.Add((PadAction.NextFilter, Grips[Chosen.Id].Verb));
+            hints.Add((PadAction.NextFilter, T(Grips[Chosen.Id].Verb)));
         }
-        hints.Add((PadAction.Back, _solo ? "Abbrechen" : "Zurück"));
+        hints.Add((PadAction.Back, _solo ? T("Abbrechen") : T("Zurück")));
         Hints([.. hints]);
     }
 

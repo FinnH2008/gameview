@@ -244,11 +244,11 @@ public static class Style
             case "ps4":
                 return new Border { Width = 34, Height = 34, BorderThickness = new Thickness(2), BorderBrush = Ui.Brush(Colors.White, 0.85), Background = Ui.Brush(Colors.White, on ? 0.16 : 0.03), VerticalAlignment = VerticalAlignment.Center, Child = on ? Ui.Icon("check", 26, Colors.White) : null };
             case "switch":
-                return Ui.Text(on ? "Ein" : "Aus", 24, on ? skin.Accent : skin.Muted, FontWeight.SemiBold);
+                return Ui.Text(on ? T("Ein") : T("Aus"), 24, on ? skin.Accent : skin.Muted, FontWeight.SemiBold);
             case "gameview":
                 // Zu ist sie nur ein Strich, an steht sie offen
                 var tone = focused ? Blick.Ink : on ? Blick.Bone : Blick.Ash;
-                return Ui.Row(18, Blick.Word(on ? "An" : "Aus", 25, on, tone), new Border { Width = 46, Height = 34, VerticalAlignment = VerticalAlignment.Center, Child = new Border { Width = on ? 46 : 3, Background = Ui.Brush(tone), HorizontalAlignment = HorizontalAlignment.Right } });
+                return Ui.Row(18, Blick.Word(on ? T("An") : T("Aus"), 25, on, tone), new Border { Width = 46, Height = 34, VerticalAlignment = VerticalAlignment.Center, Child = new Border { Width = on ? 46 : 3, Background = Ui.Brush(tone), HorizontalAlignment = HorizontalAlignment.Right } });
             default:
                 return new Border
                 {

@@ -131,7 +131,7 @@ public sealed partial class MainView
             (icon.Content, icon.IsVisible) = (face, face is not null);
             title.Content = Blick.Title(NameOf(t), 84, face is null ? 1280 : 1130);
             text.Text = TextOf(t);
-            (date.Text, rate.Text) = (DateOf(t), t.Percent is { } p ? $"{Decor.Rarity(p)}, {RateOf(t)} haben sie" : "");
+            (date.Text, rate.Text) = (DateOf(t), t.Percent is { } p ? T($"{Decor.Rarity(p)}, {RateOf(t)} haben sie") : "");
         }
         var mosaic = new Mosaic(all.Game, 1920, 600);
         foreach (var t in all.All)
@@ -142,7 +142,7 @@ public sealed partial class MainView
             Height = 54, Children =
             {
                 Ui.Row(26, Blick.Word(all.Game.Title, 27, true, Blick.Bone, 900), Ui.Text(TrophyWord, 27, Blick.Ash)).At(HorizontalAlignment.Left, VerticalAlignment.Center),
-                Ui.Row(22, Ui.Text(all.Done == all.Total ? "Das Bild ist komplett" : $"{all.Count} geöffnet", 27, Blick.Bone), Blick.Ticks(all.Done, all.Total)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
+                Ui.Row(22, Ui.Text(all.Done == all.Total ? T("Das Bild ist komplett") : T($"{all.Count} geöffnet"), 27, Blick.Bone), Blick.Ticks(all.Done, all.Total)).At(HorizontalAlignment.Right, VerticalAlignment.Center)
             }
         };
         return
@@ -151,7 +151,7 @@ public sealed partial class MainView
             mosaic.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(0, 112, 0, 0)),
             Ui.Row(34, icon, Ui.Column(2, title.With(t => t.Height = 112), text)).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 740, 0, 0)),
             Ui.Column(6, date, rate).At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 780, Blick.Edge, 0)),
-            OverlayHints((PadAction.Back, "Zurück"))
+            OverlayHints((PadAction.Back, T("Zurück")))
         ];
     }
 
@@ -165,7 +165,7 @@ public sealed partial class MainView
         {
             var (fg, soft) = on ? (Blick.Ink, Faint) : (Blick.Bone, Blick.Ash);
             var words = Ui.Column(0, Low(Blick.Title(d.Label, size, open - 60).With(t => t.Foreground = Ui.Brush(fg))));
-            if (d.Value.Length > 0) words.Children.Add(Low(Ui.Text(d.Value.Replace("Ton: ", ""), 23, soft, maxWidth: open - 60)));
+            if (d.Value.Length > 0) words.Children.Add(Low(Ui.Text(d.Value.Replace(T("Ton: "), ""), 23, soft, maxWidth: open - 60)));
             var face = new Panel { Children = { Ui.Icon(d.Icon, size * 0.8, fg, d.Icon == "play").At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(30, 30, 0, 0)), words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(30, 0, 0, 24)) } };
             return face;
         });
@@ -190,7 +190,7 @@ public sealed partial class MainView
                 Children =
                 {
                     words.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 22, 0, 0)), dials.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 44, Blick.Edge, 0)),
-                    row.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 84)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen"))
+                    row.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 84)), OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen")))
                 }
             }
         };
@@ -210,14 +210,14 @@ public sealed partial class MainView
             item.OnFocus = () => group.Text = name;
         }
         var now = DateTime.Now;
-        var who = Ui.Row(24, Avatar(72), Ui.Column(0, Low(Blick.Word(Model.Config.ProfileName, 34, true, Blick.Bone, 700)), Low(Ui.Text(now.ToString("dddd, d. MMMM"), 26, Soft))));
+        var who = Ui.Row(24, Avatar(72), Ui.Column(0, Low(Blick.Word(Model.Config.ProfileName, 34, true, Blick.Bone, 700)), Low(Ui.Text(now.ToString(T("dddd, d. MMMM")), 26, Soft))));
         return new Panel
         {
             Background = Ui.Brush(Blick.Ink), Children =
             {
                 Blick.Title(now.ToString("HH:mm"), 330).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge - 16, 30, 0, 0)),
                 who.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 404, 0, 0)), group.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 440, Blick.Edge, 0)),
-                row.Begin().At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 84)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen"))
+                row.Begin().At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 84)), OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen")))
             }
         };
     }
@@ -272,7 +272,7 @@ public sealed partial class MainView
                     var known = SameGame(f);
                     art.Show(f.Game is null ? null : new Pane(known ?? new Game { Id = "friend", Title = f.Game, Store = "", Launch = default, LaunchTarget = "" }));
                     game.Content = f.Game is null ? null : Blick.Title(f.Game, 84, 760);
-                    where.Text = f.Game is null ? "" : known is null ? $"{f.Name} spielt gerade" : $"{f.Name} spielt gerade, du hast es auch";
+                    where.Text = f.Game is null ? "" : known is null ? T($"{f.Name} spielt gerade") : T($"{f.Name} spielt gerade, du hast es auch");
                 };
                 item.Look = on =>
                 {
@@ -298,10 +298,10 @@ public sealed partial class MainView
             {
                 new Border { Width = 900, Height = 700, Child = art }.At(HorizontalAlignment.Right, VerticalAlignment.Top),
                 Ui.Column(0, Low(game), Low(where)).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(1056, 726, 0, 0)),
-                Headline("Freunde", "", room: 860).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 30, 0, 0)),
+                Headline(T("Freunde"), "", room: 860).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 30, 0, 0)),
                 Ui.Text(friends.Count == 0 ? "" : Summary(friends), 26, Soft).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 142, 0, 0)),
                 Rolling(list).With(r => r.Width = w).At(HorizontalAlignment.Left, VerticalAlignment.Stretch, new Thickness(Blick.Edge - 18, 206, 0, 84)),
-                OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Schließen"))
+                OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Schließen")))
             }
         };
     }
@@ -354,7 +354,7 @@ public sealed partial class MainView
                 Background = Decor.Fade(Color.Parse("#00000000"), Color.Parse("#C8000000")),
                 Children =
                 {
-                    Ui.Column(0, Low(Blick.Title(g.Title, 70, open - 70)), Low(Ui.Text($"{g.Store}       {(g.LastPlayed is { } last ? $"Zuletzt gespielt {Ui.Ago(last)}" : "Noch nie gespielt")}", 24, Blick.Bone, maxWidth: open - 70))).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(32, 0, 0, 26)),
+                    Ui.Column(0, Low(Blick.Title(g.Title, 70, open - 70)), Low(Ui.Text($"{g.From}       {(g.LastPlayed is { } last ? T($"Zuletzt gespielt {Ui.Ago(last)}") : T("Noch nie gespielt"))}", 24, Blick.Bone, maxWidth: open - 70))).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(32, 0, 0, 26)),
                     new Border { Background = Ui.Brush(Blick.Bone), Padding = new Thickness(18, 6), Child = Blick.Word(Ui.Size(bytes), 30, true, Blick.Ink) }.At(HorizontalAlignment.Left, VerticalAlignment.Top)
                 }
             }, pane: new Pane(g), weight: bytes);
@@ -368,16 +368,16 @@ public sealed partial class MainView
         Part(all.Other, Ui.Brush(Color.Parse("#6C6D72")));
         Part(all.Disk.Free, Ui.Brush(Blick.Coal));
         Control Key(string label, long bytes, Color c) => Ui.Row(12, new Border { Width = 8, Height = 24, Background = Ui.Brush(c), VerticalAlignment = VerticalAlignment.Center }, Ui.Text(label, 23, Blick.Ash), Ui.Text(Ui.Size(bytes), 23, Blick.Bone));
-        var legend = Ui.Row(48, Key("Spiele", all.Used, Blick.Bone), Key("Anderes", all.Other, Color.Parse("#6C6D72")), Key("Frei", all.Disk.Free, Blick.Line));
+        var legend = Ui.Row(48, Key(T("Spiele"), all.Used, Blick.Bone), Key(T("Anderes"), all.Other, Color.Parse("#6C6D72")), Key(T("Frei"), all.Disk.Free, Blick.Line));
         var disks = Ui.Row(34);
         foreach (var (i, d) in all.Disks.Index()) disks.Children.Add(Blick.Word(DiskName(d), 27, i == all.Index, i == all.Index ? Blick.Bone : Blick.Ash, 420));
         return
         [
             new Panel { Background = Ui.Brush(Blick.Ink) },
             disks.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 44, 0, 0)),
-            Ui.Text($"Speicherplatz       {all.Status}", 27, Blick.Ash).At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 44, Blick.Edge, 0)),
-            Blick.Title($"{Ui.Size(all.Disk.Free)} frei", 128, 1300).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge - 5, 92, 0, 0)),
-            Ui.Text($"von {Ui.Size(all.Disk.Total)}", 32, Soft).At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 186, Blick.Edge, 0)),
+            Ui.Text(T($"Speicherplatz       {all.Status}"), 27, Blick.Ash).At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 44, Blick.Edge, 0)),
+            Blick.Title(T($"{Ui.Size(all.Disk.Free)} frei"), 128, 1300).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge - 5, 92, 0, 0)),
+            Ui.Text(T($"von {Ui.Size(all.Disk.Total)}"), 32, Soft).At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 186, Blick.Edge, 0)),
             Ui.Column(18, bar, legend).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 268, 0, 0)),
             (all.Games.Count == 0 ? Nothing(all).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 480, 0, 0)) : row.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(0, 420, 0, 0)))
         ];

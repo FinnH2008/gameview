@@ -15,7 +15,7 @@ public sealed partial class MainView
         if (!Model.Games.Any() || Typing) return;
         Overlay? me = null;
         var hits = new Hits(Skin, this, g => { CloseKeyboard(); Remove(me!); Launch(g); });
-        me = Keyboard("Spiel suchen", "", hits, query => hits.Show(query), _ => { }, () =>
+        me = Keyboard(T("Spiel suchen"), "", hits, query => hits.Show(query), _ => { }, () =>
         {
             _typedLast = false;
             if (hits.First is { } first) Nav.Focus(first);
@@ -40,7 +40,7 @@ public sealed partial class MainView
         void Update()
         {
             field.Text = query + "|";
-            count.Text = $"{query.Length} von {most}";
+            count.Text = T($"{query.Length} von {most}");
             changed(query);
         }
         void Type(string s) { if (query.Length < most) query = (query + s).TrimStart(); Update(); }
@@ -50,13 +50,13 @@ public sealed partial class MainView
 
         var (w, h, gap) = Skin.Id switch { "xbox" => (78.0, 82.0, 8.0), "ps5" => (82.0, 74.0, 12.0), "ps4" => (92.0, 80.0, 0.0), "switch" => (124.0, 74.0, 10.0), _ => hits is null ? (112.0, 84.0, 6.0) : (112.0, 62.0, 6.0) };
         var keys = Ui.Column(gap);
-        foreach (var line in new[] { "1234567890", "qwertzuiop", "asdfghjklö", "yxcvbnmäüß" })
+        foreach (var line in English ? new[] { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm-&:" } : ["1234567890", "qwertzuiop", "asdfghjklö", "yxcvbnmäüß"])
         {
             var row = Ui.Row(gap);
             foreach (var c in line) row.Children.Add(KeyCap(c.ToString().ToUpper(), null, w, h, () => Letter(c)));
             keys.Children.Add(row);
         }
-        keys.Children.Add(Ui.Row(gap, KeyCap("Leerzeichen", "space", 4 * w + 3 * gap, h, () => Type(" ")), KeyCap("Löschen", "back", 3 * w + 2 * gap, h, Delete), KeyCap("Fertig", "check", 3 * w + 2 * gap, h, submit ?? Finish, true)));
+        keys.Children.Add(Ui.Row(gap, KeyCap(T("Leerzeichen"), "space", 4 * w + 3 * gap, h, () => Type(" ")), KeyCap(T("Löschen"), "back", 3 * w + 2 * gap, h, Delete), KeyCap(T("Fertig"), "check", 3 * w + 2 * gap, h, submit ?? Finish, true)));
         var wide = 10 * w + 9 * gap;
         Update();
         _typed = s => { if (s == "\b") Delete(); else Type(s); };
@@ -73,11 +73,11 @@ public sealed partial class MainView
             if (a != PadAction.Favorite) return false;
             Delete();
             return true;
-        }, 0.62, (PadAction.Confirm, "Eingeben"), (PadAction.Favorite, "Löschen"), (PadAction.Back, "Schließen"));
+        }, 0.62, (PadAction.Confirm, T("Eingeben")), (PadAction.Favorite, T("Löschen")), (PadAction.Back, T("Schließen")));
         return me;
     }
 
-    private Control TypeHints() => OverlayHints((PadAction.Confirm, "Eingeben"), (PadAction.Favorite, "Löschen"), (PadAction.Back, "Schließen"));
+    private Control TypeHints() => OverlayHints((PadAction.Confirm, T("Eingeben")), (PadAction.Favorite, T("Löschen")), (PadAction.Back, T("Schließen")));
 
     private NavItem KeyCap(string label, string? icon, double w, double h, Action action, bool primary = false) => KeyCap(Skin, label, icon, w, h, action, primary);
 
@@ -238,7 +238,7 @@ public sealed partial class MainView
                 ? _view.Model.Visible.OrderByDescending(g => g.LastPlayed ?? DateTime.MinValue)
                 : _view.Model.Visible.Concat(_view.Model.NotInstalled).Where(g => g.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
                     .OrderBy(g => !g.Installed).ThenBy(g => !g.Title.StartsWith(query, StringComparison.CurrentCultureIgnoreCase)).ThenBy(g => g.Title)).Take(_skin.Id switch { "xbox" => 9, "gameview" => 11, _ => 6 }).ToList();
-            _head.Text = query.Length == 0 ? "Zuletzt gespielt" : hits.Count == 0 ? "Keine Treffer" : hits.Count == 1 ? "1 Treffer" : $"{hits.Count} Treffer";
+            _head.Text = query.Length == 0 ? T("Zuletzt gespielt") : hits.Count == 0 ? T("Keine Treffer") : hits.Count == 1 ? T("1 Treffer") : T($"{hits.Count} Treffer");
             if (_skin.Id == "gameview") { Children[0] = _list = Row(hits); return; }
             _list.Children.Clear();
             _list.Children.AddRange(hits.Select(One));
@@ -252,7 +252,7 @@ public sealed partial class MainView
             foreach (var g in games)
                 row.Add(new NavItem { Key = g.Title, Group = "overlay", Confirm = () => _go(g) },
                     new Border { Background = Decor.Fade(Color.Parse("#00000000"), Color.Parse("#B0000000")), Child = Ui.Text(g.Title, 23, Blick.Bone).With(t => (t.FontFamily, t.TextWrapping, t.MaxLines) = (Blick.Width(1), TextWrapping.Wrap, 3)).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(14, 0, 10, 14)) },
-                    _ => new Panel { Background = Decor.Fade(Color.Parse("#00000000"), Color.Parse("#C8000000")), Children = { Ui.Column(0, Low(Blick.Title(g.Title, 58, open - 60)), Low(Ui.Text(g.Installed ? $"{g.Store}       {Ui.PlayTime(g.PlaySeconds)}" : $"{g.Store}       Nicht installiert", 23, Blick.Bone))).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(28, 0, 0, 20)) } }, pane: new Pane(g));
+                    _ => new Panel { Background = Decor.Fade(Color.Parse("#00000000"), Color.Parse("#C8000000")), Children = { Ui.Column(0, Low(Blick.Title(g.Title, 58, open - 60)), Low(Ui.Text(g.Installed ? $"{g.From}       {Ui.PlayTime(g.PlaySeconds)}" : T($"{g.From}       Nicht installiert"), 23, Blick.Bone))).At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(28, 0, 0, 20)) } }, pane: new Pane(g));
             return row.Begin();
         }
 
@@ -286,7 +286,7 @@ public sealed partial class MainView
         {
             var picture = new GameArt(g, art, art, 200) { Named = false };
             picture.Show(true);
-            var words = Ui.Column(2, Ui.Text(g.Title, 26, text, _skin.Id == "ps4" ? FontWeight.Light : FontWeight.Bold, w - art - 110), Ui.Text(g.Installed ? $"{g.Store}   ·   {Ui.PlayTime(g.PlaySeconds)}" : $"{g.Store}   ·   Nicht installiert", 20, muted, maxWidth: w - art - 110));
+            var words = Ui.Column(2, Ui.Text(g.Title, 26, text, _skin.Id == "ps4" ? FontWeight.Light : FontWeight.Bold, w - art - 110), Ui.Text(g.Installed ? $"{g.From}   ·   {Ui.PlayTime(g.PlaySeconds)}" : T($"{g.From}   ·   Nicht installiert"), 20, muted, maxWidth: w - art - 110));
             foreach (var line in words.Children) line.HorizontalAlignment = HorizontalAlignment.Left;
             words.VerticalAlignment = VerticalAlignment.Center;
             return new NavItem { Key = g.Title, Group = "overlay", Confirm = () => _go(g), Width = w, Height = h, Child = Ui.Row(24, new Border { Width = art, Height = art, ClipToBounds = true, CornerRadius = new CornerRadius(_skin.Id == "ps4" ? 0 : 4), Child = picture, VerticalAlignment = VerticalAlignment.Center }, words) };

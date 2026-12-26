@@ -26,6 +26,7 @@
     <ProjectReference Include="../Gameview.Core/Gameview.Core.csproj" />
     <AvaloniaResource Include="Assets/**" />
     <InternalsVisibleTo Include="Gameview.UiTests" />
+    <Using Include="Gameview.Core.Lang" Static="true" />
   </ItemGroup>
   <!-- Bluetooth koppelt unter Windows nur die WinRT-Schnittstelle. Ihre Beschreibung reicht zum Übersetzen auf jedem System, ausgeliefert wird sie nur für Windows -->
   <PropertyGroup>

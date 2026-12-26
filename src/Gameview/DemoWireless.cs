@@ -7,8 +7,8 @@ internal sealed class DemoWifi : IWifi
 {
     private readonly List<WifiNet> _nets =
     [
-        new("Wohnzimmer", 88, WifiLock.Key, true, "Wohnzimmer"), new("Wohnzimmer 5 GHz", 74, WifiLock.Key, false, "Wohnzimmer 5 GHz"), new("Nachbarn oben", 52, WifiLock.Key, false),
-        new("Café am Eck", 34, WifiLock.Open, false), new("FRITZ!Box 7590", 28, WifiLock.Key, false), new("Uni-Netz", 18, WifiLock.Company, false)
+        new(T("Wohnzimmer"), 88, WifiLock.Key, true, T("Wohnzimmer")), new(T("Wohnzimmer 5 GHz"), 74, WifiLock.Key, false, T("Wohnzimmer 5 GHz")), new(T("Nachbarn oben"), 52, WifiLock.Key, false),
+        new(T("Café am Eck"), 34, WifiLock.Open, false), new("FRITZ!Box 7590", 28, WifiLock.Key, false), new(T("Uni-Netz"), 18, WifiLock.Company, false)
     ];
     internal AirState State { get; set; } = AirState.Ready;
 
@@ -29,7 +29,7 @@ internal sealed class DemoWifi : IWifi
 
 internal sealed class DemoBluetooth : IBluetooth
 {
-    private List<BlueDevice> _all = [new("1", "Wireless Controller", BlueKind.Pad, true, true), new("2", "Kopfhörer Blau", BlueKind.Audio, true, false)];
+    private List<BlueDevice> _all = [new("1", "Wireless Controller", BlueKind.Pad, true, true), new("2", T("Kopfhörer Blau"), BlueKind.Audio, true, false)];
     public AirState State { get; internal set; } = AirState.Ready;
     public IReadOnlyList<BlueDevice> Devices => State == AirState.Ready ? BlueDevice.Tidy(_all) : [];
     public event Action? Changed;
@@ -37,7 +37,7 @@ internal sealed class DemoBluetooth : IBluetooth
 
     public async Task Start()
     {
-        foreach (var d in new BlueDevice[] { new("3", "Xbox Wireless Controller", BlueKind.Pad, false, false), new("4", "Pro Controller", BlueKind.Pad, false, false), new("5", "Tastatur K380", BlueKind.Keyboard, false, false), new("6", "Küchenradio", BlueKind.Audio, false, false) })
+        foreach (var d in new BlueDevice[] { new("3", "Xbox Wireless Controller", BlueKind.Pad, false, false), new("4", "Pro Controller", BlueKind.Pad, false, false), new("5", T("Tastatur K380"), BlueKind.Keyboard, false, false), new("6", T("Küchenradio"), BlueKind.Audio, false, false) })
         {
             await Task.Delay(120);
             if (_all.All(x => x.Id != d.Id)) _all = [.. _all, d];

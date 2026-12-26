@@ -8,7 +8,7 @@ public static partial class Vault
     public static void Save(string file, byte[] secret)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        if (OperatingSystem.IsWindows()) { File.WriteAllBytes(file, Turn(secret, true) ?? throw new IOException("Windows konnte die Anmeldung nicht verschlüsseln.")); return; }
+        if (OperatingSystem.IsWindows()) { File.WriteAllBytes(file, Turn(secret, true) ?? throw new IOException(T("Windows konnte die Anmeldung nicht verschlüsseln."))); return; }
         using var to = new FileStream(file, new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite });
         to.Write(secret);
     }

@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup><InternalsVisibleTo Include="Gameview.Tests" /></ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gameview.Tests" />
+    <Using Include="Gameview.Core.Lang" Static="true" />
+    <EmbeddedResource Include="Lang/en.json" LogicalName="en.json" />
+  </ItemGroup>
 </Project>

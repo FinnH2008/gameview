@@ -102,6 +102,8 @@ public sealed class Config
     public bool Retro { get; set; } = true;
     public List<string> RomFolders { get; set; } = [];
 
+    /// <summary>„de“, „en“ oder „auto“ für die Sprache des Systems.</summary>
+    public string Language { get; set; } = "auto";
     public string Skin { get; set; } = "xbox";
     public string Glyphs { get; set; } = "auto";
     public bool Sound { get; set; } = true;
@@ -137,7 +139,9 @@ public sealed class Config
     /// <summary>Eigene Musik je Spiel: Dateipfad oder "-" für keine.</summary>
     public Dictionary<string, string> GameMusic { get; set; } = [];
 
-    public string ProfileName { get; set; } = "Spieler 1";
+    public string ProfileName { get; set; } = T("Spieler 1");
+    /// <summary>Noch hat niemand einen Namen eingetragen.</summary>
+    public static bool Unnamed(string name) => name is "Spieler 1" or "Player 1";
     public string? ProfilePicture { get; set; }
     public int ProfileColor { get; set; }
 

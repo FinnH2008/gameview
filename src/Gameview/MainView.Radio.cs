@@ -19,21 +19,21 @@ public sealed partial class MainView
 
     private Receiver NewReceiver(bool blue)
     {
-        var (title, icon) = blue ? ("Bluetooth", "bluetooth") : ("WLAN", "wifi");
+        var (title, icon) = blue ? ("Bluetooth", "bluetooth") : (T("WLAN"), "wifi");
         return Skin.Id switch
         {
             "xbox" => RadioTiles(title, icon, blue), "ps5" => RadioGlass(title, icon, blue), "ps4" => RadioBand(title, icon, blue), "switch" => RadioSheet(title, icon, blue), _ => RadioSlits(title, blue)
         };
     }
 
-    private static readonly (string Name, string How)[] PadHelp =
-        [("Xbox-Controller", "Kopplungstaste oben 3 Sekunden halten"), ("DualSense, DualShock", "Create oder Share und PS-Taste halten"), ("Pro Controller", "Kleine Taste oben halten")];
+    private static (string Name, string How)[] PadHelp =>
+        [(T("Xbox-Controller"), T("Kopplungstaste oben 3 Sekunden halten")), ("DualSense, DualShock", T("Create oder Share und PS-Taste halten")), ("Pro Controller", T("Kleine Taste oben halten"))];
 
     /// <summary>Hält eine Funkseite auf dem Laufenden, ohne sie neben jeder Kleinigkeit neu aufzubauen.</summary>
     private Overlay ShowAir(bool blue, Func<Air> look, Action closed, out Action refresh)
     {
         var parts = NewReceiver(blue);
-        var page = new Panel { Background = Ui.Brush(Skin.BgBottom), Children = { new Panel().With(p => p.Children.AddRange(parts.Layers)), OverlayHints((PadAction.Confirm, "Auswählen"), (PadAction.Back, "Zurück")) } };
+        var page = new Panel { Background = Ui.Brush(Skin.BgBottom), Children = { new Panel().With(p => p.Children.AddRange(parts.Layers)), OverlayHints((PadAction.Confirm, T("Auswählen")), (PadAction.Back, T("Zurück"))) } };
         Overlay? me = null;
         var shown = "";
         void Fill()
@@ -67,8 +67,8 @@ public sealed partial class MainView
                 if (first) Style.Cascade(Skin, rows);
                 parts.List.Children.Add(parts.Group(rows));
             }
-            Add(blue ? "Gekoppelt" : "Bekannt", air.Mine);
-            if (air.State == AirState.Ready) Add("In der Nähe", air.Near, "Gameview sucht …");
+            Add(blue ? T("Gekoppelt") : T("Bekannt"), air.Mine);
+            if (air.State == AirState.Ready) Add(T("In der Nähe"), air.Near, T("Gameview sucht …"));
             Add("", air.Extra);
             if (!onTop) return;
             UpdateLayout();
@@ -82,16 +82,16 @@ public sealed partial class MainView
 
     private Spot SystemSettings(string name, string note, string page, string icon = "settings") => new("system", name, note, icon, () =>
     {
-        if (Model.Demo) { Toast("In der Demo passiert hier nichts"); return; }
+        if (Model.Demo) { Toast(T("In der Demo passiert hier nichts")); return; }
         Minimize?.Invoke();
         WindowsTools.OpenUrl(page);
     });
 
     private IReadOnlyList<Spot> Extras(AirState state, string what, Action on, string page) =>
     [
-        .. state == AirState.Off ? [new Spot("on", $"{what} einschalten", "Gerade ist es aus", "power", on)] : Array.Empty<Spot>(),
-        .. state == AirState.Locked ? [SystemSettings("Standort erlauben", "Windows zeigt Netze nur Apps, die den Standort sehen dürfen", "ms-settings:privacy-location", "globe") with { Key = "place" }] : Array.Empty<Spot>(),
-        .. OperatingSystem.IsWindows() || Model.Demo ? [SystemSettings("Windows-Einstellungen", "Öffnet sich auf dem Desktop", page)] : Array.Empty<Spot>()
+        .. state == AirState.Off ? [new Spot("on", T($"{what} einschalten"), T("Gerade ist es aus"), "power", on)] : Array.Empty<Spot>(),
+        .. state == AirState.Locked ? [SystemSettings(T("Standort erlauben"), T("Windows zeigt Netze nur Apps, die den Standort sehen dürfen"), "ms-settings:privacy-location", "globe") with { Key = "place" }] : Array.Empty<Spot>(),
+        .. OperatingSystem.IsWindows() || Model.Demo ? [SystemSettings(T("Windows-Einstellungen"), T("Öffnet sich auf dem Desktop"), page)] : Array.Empty<Spot>()
     ];
 
     // ---------- Bluetooth ----------
@@ -99,16 +99,16 @@ public sealed partial class MainView
     public async void ShowBluetooth()
     {
         if (OpenMacSettings("x-apple.systempreferences:com.apple.BluetoothSettings")) return;
-        if (Model.NewBluetooth() is not { } radio) { Toast("Dafür fehlt bluetoothctl. Es gehört zum Paket „bluez“."); return; }
+        if (Model.NewBluetooth() is not { } radio) { Toast(T("Dafür fehlt bluetoothctl. Es gehört zum Paket „bluez“.")); return; }
         BlueDevice? busy = null;
         var (started, closed) = (false, false);
         Action refresh = () => { };
-        Spot Of(BlueDevice d) => new("blue:" + d.Id, d.Name, d == busy || busy?.Id == d.Id ? "Einen Moment …" : d.Connected ? "Verbunden" : d.Paired ? "Gekoppelt" : KindName(d.Kind), IconOf(d.Kind), () => Pick(d), d.Connected);
+        Spot Of(BlueDevice d) => new("blue:" + d.Id, d.Name, d == busy || busy?.Id == d.Id ? T("Einen Moment …") : d.Connected ? T("Verbunden") : d.Paired ? T("Gekoppelt") : KindName(d.Kind), IconOf(d.Kind), () => Pick(d), d.Connected);
         Air Look()
         {
             var (state, all) = (started ? radio.State : AirState.Ready, radio.Devices);
-            var status = state switch { AirState.Missing => "Dieser PC hat kein Bluetooth. Ein kleiner USB-Stick rüstet es nach.", AirState.Off => "Bluetooth ist aus", _ => all.Count(d => d.Connected) switch { 0 => "Nichts verbunden", 1 => "1 Gerät verbunden", var n => $"{n} Geräte verbunden" } };
-            return new(status, state, [.. all.Where(d => d.Paired).Select(Of)], [.. all.Where(d => !d.Paired).Take(24).Select(Of)], Extras(state, "Bluetooth", async () => { if (!await radio.TurnOn()) Toast("Bluetooth ließ sich nicht einschalten"); refresh(); }, "ms-settings:bluetooth"));
+            var status = state switch { AirState.Missing => T("Dieser PC hat kein Bluetooth. Ein kleiner USB-Stick rüstet es nach."), AirState.Off => T("Bluetooth ist aus"), _ => all.Count(d => d.Connected) switch { 0 => T("Nichts verbunden"), 1 => T("1 Gerät verbunden"), var n => T($"{n} Geräte verbunden") } };
+            return new(status, state, [.. all.Where(d => d.Paired).Select(Of)], [.. all.Where(d => !d.Paired).Take(24).Select(Of)], Extras(state, "Bluetooth", async () => { if (!await radio.TurnOn()) Toast(T("Bluetooth ließ sich nicht einschalten")); refresh(); }, "ms-settings:bluetooth"));
         }
 
         void Pick(BlueDevice d)
@@ -116,11 +116,11 @@ public sealed partial class MainView
             if (busy is not null) return;
             if (!d.Paired) { Work(d, () => Pair(d)); return; }
             var options = new List<(string, string?, Action)>();
-            if (radio.CanConnect) options.Add(d.Connected ? ("Trennen", "close", () => Work(d, () => radio.Connect(d, false))) : ("Verbinden", "check", () => Work(d, () => radio.Connect(d, true))));
-            options.Add(("Entkoppeln", "trash", () => Ask($"{d.Name} entkoppeln?", d.Kind == BlueKind.Pad ? "Danach kannst du ihn hier nicht mehr benutzen, bis du ihn neu koppelst." : "Danach musst du es neu koppeln, um es wieder zu benutzen.",
-                ("Entkoppeln", () => Work(d, () => radio.Unpair(d))), ("Behalten", () => { }))));
-            options.Add(("Schließen", null, () => { }));
-            Menu(d.Name, d.Connected ? "Verbunden" : radio.CanConnect ? "Gekoppelt" : "Schalte das Gerät ein, dann verbindet es sich von selbst.", options);
+            if (radio.CanConnect) options.Add(d.Connected ? (T("Trennen"), "close", () => Work(d, () => radio.Connect(d, false))) : (T("Verbinden"), "check", () => Work(d, () => radio.Connect(d, true))));
+            options.Add((T("Entkoppeln"), "trash", () => Ask(T($"{d.Name} entkoppeln?"), d.Kind == BlueKind.Pad ? T("Danach kannst du ihn hier nicht mehr benutzen, bis du ihn neu koppelst.") : T("Danach musst du es neu koppeln, um es wieder zu benutzen."),
+                (T("Entkoppeln"), () => Work(d, () => radio.Unpair(d))), (T("Behalten"), () => { }))));
+            options.Add((T("Schließen"), null, () => { }));
+            Menu(d.Name, d.Connected ? T("Verbunden") : radio.CanConnect ? T("Gekoppelt") : T("Schalte das Gerät ein, dann verbindet es sich von selbst."), options);
         }
 
         async void Work(BlueDevice d, Func<Task<bool>> work)
@@ -130,7 +130,7 @@ public sealed partial class MainView
             var ok = await work();
             busy = null;
             if (closed) return;
-            if (!ok) Toast($"{d.Name}: Das hat nicht geklappt. Ist das Gerät noch bereit?");
+            if (!ok) Toast(T($"{d.Name}: Das hat nicht geklappt. Ist das Gerät noch bereit?"));
             refresh();
         }
 
@@ -140,16 +140,16 @@ public sealed partial class MainView
             var ok = await radio.Pair(d, (kind, code) => Dispatcher.UIThread.InvokeAsync(() =>
             {
                 var answer = new TaskCompletionSource<bool>();
-                if (kind == BlueAsk.Same) Ask($"Steht auf „{d.Name}“ auch {code}?", "Nur wenn beide Zahlen gleich sind, ist es wirklich dieses Gerät.", ("Ja, gleich", () => answer.TrySetResult(true)), ("Nein", () => answer.TrySetResult(false)));
+                if (kind == BlueAsk.Same) Ask(T($"Steht auf „{d.Name}“ auch {code}?"), T("Nur wenn beide Zahlen gleich sind, ist es wirklich dieses Gerät."), (T("Ja, gleich"), () => answer.TrySetResult(true)), (T("Nein"), () => answer.TrySetResult(false)));
                 else
                 {
-                    shown = ShowCode("Jetzt tippen", $"Tippe auf „{d.Name}“ diese Zahl und drücke dort Enter.", code, () => Remove(shown!), true);
+                    shown = ShowCode(T("Jetzt tippen"), T($"Tippe auf „{d.Name}“ diese Zahl und drücke dort Enter."), code, () => Remove(shown!), true);
                     answer.TrySetResult(true);
                 }
                 return answer.Task;
             }));
             if (shown is not null) Remove(shown);
-            if (ok && !closed) { Toast($"{d.Name} ist gekoppelt"); Sound(Sfx.Confirm); }
+            if (ok && !closed) { Toast(T($"{d.Name} ist gekoppelt")); Sound(Sfx.Confirm); }
             return ok;
         }
 
@@ -162,12 +162,12 @@ public sealed partial class MainView
     }
 
     private static string IconOf(BlueKind kind) => kind switch { BlueKind.Pad => "pad", BlueKind.Audio => "headphones", BlueKind.Keyboard => "keyboard", BlueKind.Mouse => "pointer", BlueKind.Phone => "phone", _ => "bluetooth" };
-    private static string KindName(BlueKind kind) => kind switch { BlueKind.Pad => "Controller", BlueKind.Audio => "Ton", BlueKind.Keyboard => "Tastatur", BlueKind.Mouse => "Maus", BlueKind.Phone => "Handy", _ => "Gerät" };
+    private static string KindName(BlueKind kind) => kind switch { BlueKind.Pad => "Controller", BlueKind.Audio => T("Ton"), BlueKind.Keyboard => T("Tastatur"), BlueKind.Mouse => T("Maus"), BlueKind.Phone => T("Handy"), _ => T("Gerät") };
 
     private bool OpenMacSettings(string page)
     {
         if (!OperatingSystem.IsMacOS() || Model.Demo) return false;
-        Toast("Auf dem Mac geht das nur in den Systemeinstellungen");
+        Toast(T("Auf dem Mac geht das nur in den Systemeinstellungen"));
         Minimize?.Invoke();
         WindowsTools.OpenUrl(page);
         return true;
@@ -191,17 +191,17 @@ public sealed partial class MainView
     public async void ShowWifi()
     {
         if (OpenMacSettings("x-apple.systempreferences:com.apple.wifi-settings-extension")) return;
-        if (Model.Wifi is not { } wifi) { Toast("Dafür fehlt nmcli. Es gehört zum NetworkManager."); return; }
+        if (Model.Wifi is not { } wifi) { Toast(T("Dafür fehlt nmcli. Es gehört zum NetworkManager.")); return; }
         var view = await Task.Run(() => wifi.Look(true));
         var (busy, closed) = ("", false);
         Action refresh = () => { };
-        Spot Of(WifiNet n) => new("wifi:" + n.Name, n.Name, busy == n.Name ? "Verbinde …" : n.Connected ? "Verbunden" : n.Lock switch { WifiLock.Company => "Mit Benutzername", WifiLock.Open => "Offen", _ => n.Known ? "Gespeichert" : "Mit Passwort" }, "wifi", () => Pick(n), n.Connected, n.Bars, n.Lock != WifiLock.Open);
+        Spot Of(WifiNet n) => new("wifi:" + n.Name, n.Name, busy == n.Name ? T("Verbinde …") : n.Connected ? T("Verbunden") : n.Lock switch { WifiLock.Company => T("Mit Benutzername"), WifiLock.Open => T("Offen"), _ => n.Known ? T("Gespeichert") : T("Mit Passwort") }, "wifi", () => Pick(n), n.Connected, n.Bars, n.Lock != WifiLock.Open);
         Air Look() => new(view.State switch
         {
-            AirState.Missing => "Dieser PC hat kein WLAN. Ist er mit einem Kabel verbunden, brauchst du es nicht.", AirState.Off => "WLAN ist aus", AirState.Locked => "Windows zeigt gerade keine Netze",
-            _ => view.Nets.FirstOrDefault(n => n.Connected) is { } now ? $"Verbunden mit {now.Name}" : "Nicht verbunden"
+            AirState.Missing => T("Dieser PC hat kein WLAN. Ist er mit einem Kabel verbunden, brauchst du es nicht."), AirState.Off => T("WLAN ist aus"), AirState.Locked => T("Windows zeigt gerade keine Netze"),
+            _ => view.Nets.FirstOrDefault(n => n.Connected) is { } now ? T($"Verbunden mit {now.Name}") : T("Nicht verbunden")
         }, view.State, [.. view.Nets.Where(n => n.Known || n.Connected).Select(Of)], [.. view.Nets.Where(n => !n.Known && !n.Connected).Take(30).Select(Of)],
-            Extras(view.State, "WLAN", () => Work("", () => wifi.TurnOn(), "WLAN ließ sich nicht einschalten"), "ms-settings:network-wifi"));
+            Extras(view.State, T("WLAN"), () => Work("", () => wifi.TurnOn(), T("WLAN ließ sich nicht einschalten")), "ms-settings:network-wifi"));
 
         async Task Update(bool search)
         {
@@ -224,11 +224,11 @@ public sealed partial class MainView
             await Update(false);
         }
 
-        void Join(WifiNet n, string? key) => Work(n.Name, () => wifi.Join(n, key), key is null ? $"„{n.Name}“ antwortet nicht" : $"Keine Verbindung mit „{n.Name}“. Stimmt das Passwort?");
-        void AskKey(WifiNet n) => ShowKeyboard($"Passwort für „{n.Name}“", "", key =>
+        void Join(WifiNet n, string? key) => Work(n.Name, () => wifi.Join(n, key), key is null ? T($"„{n.Name}“ antwortet nicht") : T($"Keine Verbindung mit „{n.Name}“. Stimmt das Passwort?"));
+        void AskKey(WifiNet n) => ShowKeyboard(T($"Passwort für „{n.Name}“"), "", key =>
         {
             if (WifiNet.IsKey(key)) Join(n, key);
-            else if (key.Length > 0) Toast("Ein WLAN-Passwort hat mindestens 8 Zeichen");
+            else if (key.Length > 0) Toast(T("Ein WLAN-Passwort hat mindestens 8 Zeichen"));
         });
 
         void Pick(WifiNet n)
@@ -236,16 +236,16 @@ public sealed partial class MainView
             if (busy.Length > 0) return;
             if (!n.Known && !n.Connected)
             {
-                if (n.Lock == WifiLock.Company) Ask(n.Name, "Dieses Netz verlangt einen Benutzernamen, zum Beispiel von einer Firma oder Uni. Das richtest du einmal in den Einstellungen des Systems ein.", ("OK", () => { }));
-                else if (n.Lock == WifiLock.Open) Ask($"Mit „{n.Name}“ verbinden?", "Das Netz ist offen. Andere können dort mitlesen, was nicht verschlüsselt ist.", ("Verbinden", () => Join(n, null)), ("Abbrechen", () => { }));
+                if (n.Lock == WifiLock.Company) Ask(n.Name, T("Dieses Netz verlangt einen Benutzernamen, zum Beispiel von einer Firma oder Uni. Das richtest du einmal in den Einstellungen des Systems ein."), ("OK", () => { }));
+                else if (n.Lock == WifiLock.Open) Ask(T($"Mit „{n.Name}“ verbinden?"), T("Das Netz ist offen. Andere können dort mitlesen, was nicht verschlüsselt ist."), (T("Verbinden"), () => Join(n, null)), (T("Abbrechen"), () => { }));
                 else AskKey(n);
                 return;
             }
-            var options = new List<(string, string?, Action)> { n.Connected ? ("Trennen", "close", () => Work("", wifi.Leave, "Das hat nicht geklappt")) : ("Verbinden", "check", () => Join(n, null)) };
-            if (n.Lock == WifiLock.Key && !n.Connected) options.Add(("Neues Passwort eingeben", "lock", () => AskKey(n)));
-            if (n.Known) options.Add(("Netz vergessen", "trash", () => Work("", () => wifi.Forget(n), "Das hat nicht geklappt")));
-            options.Add(("Schließen", null, () => { }));
-            Menu(n.Name, n.Connected ? "Verbunden" : "Gespeichert", options);
+            var options = new List<(string, string?, Action)> { n.Connected ? (T("Trennen"), "close", () => Work("", wifi.Leave, T("Das hat nicht geklappt"))) : (T("Verbinden"), "check", () => Join(n, null)) };
+            if (n.Lock == WifiLock.Key && !n.Connected) options.Add((T("Neues Passwort eingeben"), "lock", () => AskKey(n)));
+            if (n.Known) options.Add((T("Netz vergessen"), "trash", () => Work("", () => wifi.Forget(n), T("Das hat nicht geklappt"))));
+            options.Add((T("Schließen"), null, () => { }));
+            Menu(n.Name, n.Connected ? T("Verbunden") : T("Gespeichert"), options);
         }
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };

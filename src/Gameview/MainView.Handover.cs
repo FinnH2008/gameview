@@ -52,7 +52,7 @@ public sealed partial class MainView
             {
                 if (hinted || waited < Doubt || _launchStatus is null || LauncherOf(g) is not { } launcher) return;
                 hinted = true;
-                _launchStatus.Text = $"Das dauert. Vielleicht möchte {launcher} etwas von dir wissen?";
+                _launchStatus.Text = T($"Das dauert. Vielleicht möchte {launcher} etwas von dir wissen?");
                 return;
             }
             _looking = true;
@@ -119,7 +119,7 @@ public sealed partial class MainView
     /// <summary>Wer ungeduldig auf die Taste drückt, soll den Start nicht aus Versehen abbrechen.</summary>
     private void AskCancel(Game g, Action cancel)
     {
-        Ask($"Nicht mehr auf {g.Title} warten?", "Das Spiel startet trotzdem weiter. Gameview optimiert dann nur nicht und zählt keine Spielzeit.", ("Weiter warten", () => { }), ("Nicht mehr warten", cancel));
+        Ask(T($"Nicht mehr auf {g.Title} warten?"), T("Das Spiel startet trotzdem weiter. Gameview optimiert dann nur nicht und zählt keine Spielzeit."), (T("Weiter warten"), () => { }), (T("Nicht mehr warten"), cancel));
         _question = _overlays[^1];
     }
 
@@ -128,7 +128,7 @@ public sealed partial class MainView
     private void ShowLauncher(Game g)
     {
         StayInFront(false);
-        if (_launchStatus is not null) _launchStatus.Text = "Gameview wartet hier auf das Spiel.";
+        if (_launchStatus is not null) _launchStatus.Text = T("Gameview wartet hier auf das Spiel.");
         if (Model.Demo || LauncherOf(g) is not { } launcher || !WindowsTools.FocusLauncher(launcher)) Minimize?.Invoke();
     }
 }

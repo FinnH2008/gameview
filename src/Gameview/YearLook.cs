@@ -20,7 +20,7 @@ internal enum Part { Year, Hours, Games, Best, List, Months, Cups, Style }
 /// <param name="after">Etwas nach ein paar Sekunden tun, verfällt beim Umblättern.</param>
 internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<double> clock)
 {
-    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+    private static CultureInfo Culture => Lang.Culture;
     private static readonly string[] Fun = ["#D7263D", "#0A7A94", "#2C53E8", "#B85600", "#7A3FD0", "#00805E"];
     private readonly string _id = skin.Id;
     private static Color C(string s) => Color.Parse(s);
@@ -172,7 +172,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
                 Border Frame(double by, double o) => new Border { Width = 360 + by, Height = 540 + by, BorderBrush = B("#3ED13E", o), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(8) }.At(HorizontalAlignment.Center, VerticalAlignment.Center);
                 var art = Art(game, 360, 540, 6, 500);
                 art.BoxShadow = BoxShadows.Parse("0 0 130 20 #A03ED13E");
-                var label = new Border { Background = B("#107C10"), Padding = new Thickness(22, 8), CornerRadius = new CornerRadius(4), Child = Ui.Text("Platz 1", 28, Colors.White, FontWeight.Bold) };
+                var label = new Border { Background = B("#107C10"), Padding = new Thickness(22, 8), CornerRadius = new CornerRadius(4), Child = Ui.Text(T("Platz 1"), 28, Colors.White, FontWeight.Bold) };
                 return Top(new Panel { Children = { Frame(50, 0.75), Frame(104, 0.4), Frame(168, 0.18), art.At(HorizontalAlignment.Center, VerticalAlignment.Center), label.At(HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 60, 0, 0)) } }, 78);
             }
             case "ps4":
@@ -299,7 +299,7 @@ internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<dou
     public Control Months(IReadOnlyList<long> months)
     {
         var most = Math.Max(1, months.Max());
-        static string Name(int m) => De.DateTimeFormat.GetAbbreviatedMonthName(m + 1).TrimEnd('.')[..3];
+        static string Name(int m) => Culture.DateTimeFormat.GetAbbreviatedMonthName(m + 1).TrimEnd('.')[..3];
         string Value(int m) => YearShow.Hours(months[m]);
         double Share(int m) => (double)months[m] / most;
         bool Peak(int m) => months[m] == most;

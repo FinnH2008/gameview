@@ -8,13 +8,13 @@ namespace Gameview;
 /// </summary>
 public static class Triggers
 {
-    public static readonly (TriggerMode Mode, string Name, string Text)[] Choices =
+    public static (TriggerMode Mode, string Name, string Text)[] Choices =>
     [
-        (TriggerMode.Off, "Spiel entscheidet", "Für Spiele mit eigener DualSense-Technik"),
-        (TriggerMode.Pedals, "Pedale", "L2 schwer wie eine Bremse, R2 leicht wie ein Gaspedal"),
-        (TriggerMode.Pistol, "Abzug", "L2 zum Zielen, R2 mit Druckpunkt"),
-        (TriggerMode.MachineGun, "Dauerfeuer", "R2 rattert beim Durchdrücken"),
-        (TriggerMode.Bow, "Bogen", "R2 wird immer schwerer")
+        (TriggerMode.Off, T("Spiel entscheidet"), T("Für Spiele mit eigener DualSense-Technik")),
+        (TriggerMode.Pedals, T("Pedale"), T("L2 schwer wie eine Bremse, R2 leicht wie ein Gaspedal")),
+        (TriggerMode.Pistol, T("Abzug"), T("L2 zum Zielen, R2 mit Druckpunkt")),
+        (TriggerMode.MachineGun, T("Dauerfeuer"), T("R2 rattert beim Durchdrücken")),
+        (TriggerMode.Bow, T("Bogen"), T("R2 wird immer schwerer"))
     ];
 
     public static string Name(TriggerMode mode) => Choices.FirstOrDefault(c => c.Mode == mode).Name ?? "";

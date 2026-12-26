@@ -165,7 +165,7 @@ public sealed partial class RetroScanner(RetroPlaces places, IReadOnlyList<strin
             if (starter is not { } start) continue; // ohne passenden Emulator nicht startbar
             var list = group.Select(r => (Path: r.Key, Title: r.Value.Title is { Length: > 0 } t ? Clean(t) : Clean(Path.GetFileNameWithoutExtension(r.Key)), Raw: r.Value.Title ?? Path.GetFileNameWithoutExtension(r.Key)))
                 .Where(r => r.Title.Length > 0 && !Extra().IsMatch(r.Raw)).OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase).DistinctBy(r => r.Title, StringComparer.OrdinalIgnoreCase).ToList();
-            if (list.Count > Limit) Note = $"Bei {group.Key.Name} zeigt Gameview nur die ersten {Limit} von {list.Count} Spielen";
+            if (list.Count > Limit) Note = T($"Bei {group.Key.Name} zeigt Gameview nur die ersten {Limit} von {list.Count} Spielen");
             games.AddRange(list.Take(Limit).Select(r => Make(group.Key, r.Title, r.Raw, r.Path, start.Emulator, start.Exe, start.Args)));
         }
         if (emulators.FirstOrDefault(e => e.Key.Name == "RPCS3") is { Key: { } rpcs3 } p3)
