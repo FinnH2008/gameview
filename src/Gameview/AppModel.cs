@@ -471,11 +471,13 @@ internal static class DemoData
 
     public static readonly IReadOnlyList<Game> NotInstalled = new[] { ("Eisfeld", 12), ("Kartenkönig", 0), ("Sandsturm", 63), ("Waldhüter", 0), ("Zeitriss", 4) }.Select((d, i) => new Game
     {
-        Id = "steam:" + (900 + i), Store = "Steam", Title = d.Item1, Launch = LaunchKind.Uri, LaunchTarget = "", Installed = false, PlaySeconds = d.Item2 * 3600L
+        Id = "steam:" + (900 + i), Store = "Steam", Title = d.Item1, Launch = LaunchKind.Uri, LaunchTarget = "", Installed = false, PlaySeconds = d.Item2 * 3600L, Hero = Painting(d.Item1.ToLowerInvariant())
     }).ToList();
 
     /// <summary>Gemeinfreie Gemälde statt echter Spielebilder, siehe Assets/Demo/QUELLEN.md.</summary>
     private static readonly string[] Art = ["nordlicht", "kupferstadt", "sternenfracht", "moor", "asphalt", "muehle", "tiefenrausch", "papierkrieger", "hexenkessel", "inselreich", "funkstille", "orbit", "wolfsspur", "zahnrad", "glashaus", "quellcode"];
+
+    private static string? Painting(string name) => $"avares://Gameview/Assets/Demo/{name}.jpg" is var art && Avalonia.Platform.AssetLoader.Exists(new Uri(art)) ? art : null;
 
     public static IReadOnlyList<Game> Games(Config config)
     {
@@ -491,10 +493,9 @@ internal static class DemoData
         config.Favorites = ["demo:0", "demo:2", "demo:3", "demo:6"];
         return list.Select((d, i) =>
         {
-            var art = $"avares://Gameview/Assets/Demo/{Art[i]}.jpg";
             var g = new Game
             {
-                Hero = Avalonia.Platform.AssetLoader.Exists(new Uri(art)) ? art : null,
+                Hero = Painting(Art[i]),
                 Id = "demo:" + i, Store = d.Store, Title = d.Title, Launch = LaunchKind.Uri, LaunchTarget = "", Folders = [i % 3 == 1 ? @"C:\Demo" : @"D:\Demo"],
                 PlaySeconds = d.Hours * 3600L, LastPlayed = d.DaysAgo < 0 ? null : DateTime.UtcNow.AddDays(-d.DaysAgo)
             };

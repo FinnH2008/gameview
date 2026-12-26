@@ -248,7 +248,7 @@ public sealed class HomePage(MainView view) : Page(view)
         var (title, games) = _groups[_group];
         var band = new Band(640, 140);
         foreach (var g in games.Take(40))
-            band.Add(g, new NavItem { Key = title + g.Id, Confirm = () => View.Launch(g), OnFocus = () => { _places[title] = g.Id; Select(g); } });
+            band.Add(g, new NavItem { Key = title + g.Id, Tag = g, Confirm = () => View.Launch(g), OnFocus = () => { _places[title] = g.Id; Select(g); } });
         band.Scrolled += i => View.Nav.Focus(i);
         band.Begin(_places.TryGetValue(title, out var id) ? Math.Max(0, games.FindIndex(g => g.Id == id)) : 0, enter);
         _stage.Content = band;

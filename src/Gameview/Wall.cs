@@ -42,7 +42,9 @@ internal sealed class Wall : Panel, IWall
 
     public int Count => _cells.Count;
 
-    public void Add(Game game, NavItem item) => Add(new Pane(game), new Pane(game), item);
+    public void Add(Game game, NavItem item) { item.Tag = game; Add(new Pane(game), new Pane(game), item); }
+    /// <summary>Ob das Bild dieses Spiels gerade geladen ist.</summary>
+    internal bool Shows(Game game) => _cells.Any(c => c.Item.Tag == game && c.Pane.Small is not null);
 
     /// <summary>Ein Bild, das zu keinem Spiel gehört.</summary>
     public void Add(string file, NavItem item) => Add(new Pane(file), null, item);
@@ -123,6 +125,7 @@ internal sealed class Wall : Panel, IWall
             var near = y + RowHeight > from - 500 && y < to + 500;
             if (near) _cells[i].Pane.Want(false, false, _cells[i].Wide is null ? 640 : 320);
             else if (y + RowHeight < from - 1800 || y > to + 1800) _cells[i].Pane.Forget();
+            if (!near && i != _at) _cells[i].Wide?.Forget();
             if (enter && !Ui.Calm && y < to) _cells[i].Born = -(i % Columns * 0.022 + i / Columns * 0.06);
         }
         if (fresh != _seen || enter) _sheet.Wake();

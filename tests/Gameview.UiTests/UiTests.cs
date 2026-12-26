@@ -72,22 +72,33 @@ public sealed partial class UiTests
     [Theory, MemberData(nameof(Skins))]
     public Task Jeder_Skin_ist_vollstaendig_bedienbar(string skin) => Run(async (v, w) =>
     {
-        Assert.Equal("demo:0", (v.Nav.Current as GameTile)?.Game?.Id);
+        string? Chosen() => (v.Nav.Current as GameTile)?.Game?.Id ?? (v.Nav.Current?.Tag as Game)?.Id;
+        Assert.Equal("demo:0", Chosen());
         await Shot(w, skin + "-1-start");
         Press(v, PadAction.Right, PadAction.Right);
-        Assert.Equal("demo:2", (v.Nav.Current as GameTile)?.Game?.Id);
+        Assert.Equal("demo:2", Chosen());
         await Shot(w, skin + "-2-rechts");
         for (var i = 0; i < 40; i++) await Settle(15); // Animation abwarten
         var tiles = v.GetVisualDescendants().OfType<GameTile>().ToList();
         var size = v.Nav.Current!.Bounds.Size;
-        Assert.Equal(v.Skin.PortraitTiles ? 1.5 : 1, size.Height / size.Width, 2);
-        Assert.True(size.Height >= tiles.Max(t => t.Bounds.Height) - 0.5);
+        if (skin == "gameview")
+        {
+            // Das gewählte Spiel steht weit offen, alle anderen sind schmale Spalten
+            var slits = v.Nav.Items().Where(i => i.Group == "page" && i.Tag is Game && i != v.Nav.Current).ToList();
+            Assert.NotEmpty(slits);
+            Assert.All(slits, s => Assert.True(s.Bounds.Width * 4 < size.Width, $"{s.Key}: {s.Bounds.Width}"));
+        }
+        else
+        {
+            Assert.Equal(v.Skin.PortraitTiles ? 1.5 : 1, size.Height / size.Width, 2);
+            Assert.True(size.Height >= tiles.Max(t => t.Bounds.Height) - 0.5);
+        }
 
         // Von überall kommt man zur Navigation und zurück zur selben Kachel
         for (var i = 0; i < 4 && v.Nav.Current!.Group != "nav"; i++) Press(v, v.Skin.BottomNav ? PadAction.Down : PadAction.Up);
         Assert.Equal("nav:0", v.Nav.Current!.Key);
         Press(v, v.Skin.BottomNav ? PadAction.Up : PadAction.Down);
-        Assert.Equal("demo:2", (v.Nav.Current as GameTile)?.Game?.Id);
+        Assert.Equal("demo:2", Chosen());
 
         foreach (var (tab, name) in new[] { "bibliothek", "leistung", "einstellungen" }.Index())
         {
@@ -420,7 +431,7 @@ public sealed partial class UiTests
         Assert.Equal("friend:2", v.Nav.Current!.Key); // Jonas spielt, alphabetisch vorne
         await Shot(w, skin + "-8-freunde");
         // Je nach Skin liegt der nächste Freund darunter oder daneben
-        Press(v, skin is "xbox" or "ps4" ? PadAction.Down : PadAction.Right);
+        Press(v, skin is "xbox" or "ps4" or "gameview" ? PadAction.Down : PadAction.Right);
         Assert.Equal("friend:1", v.Nav.Current!.Key);
         Press(v, PadAction.Confirm);
         await Shot(w, skin + "-9-freund");
@@ -453,12 +464,14 @@ public sealed partial class UiTests
         {
             w.CaptureRenderedFrame()!.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
             var tile = (GameTile)v.Nav.Current!;
-            bool HasImage() => tile.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null);
-            Assert.False(HasImage());
+            object? Picture() => tile.GetVisualDescendants().OfType<Image>().Select(i => i.Source).FirstOrDefault(s => s is not null);
+            for (var i = 0; i < 60 && Picture() is null; i++) await Settle(50);
+            var before = Picture(); // das Gemälde der Demo
             v.Model.Games[0].FoundCover = v.Model.Games[0].FoundHero = file;
             v.Model.Games[0].NotifyArt();
-            for (var i = 0; i < 60 && !HasImage(); i++) await Settle(50);
-            Assert.True(HasImage());
+            for (var i = 0; i < 60 && (Picture() is null || Picture() == before); i++) await Settle(50);
+            Assert.NotNull(Picture());
+            Assert.NotSame(before, Picture());
             Assert.Same(tile, v.Nav.Current);
         }
         finally { File.Delete(file); }
@@ -820,6 +833,23 @@ public sealed partial class UiTests
         typeof(AppModel).GetProperty(nameof(AppModel.Games))!.GetSetMethod(true)!.Invoke(v.Model, [games]);
         v.Open(1);
         await Settle(200);
+        if (skin == "gameview")
+        {
+            var wall = v.GetVisualDescendants().OfType<Wall>().Single();
+            var slits = wall.Children.OfType<NavItem>().ToList();
+            Assert.Equal(316, slits.Count);
+            void Fits() => Assert.All(slits.Where(i => i.TranslatePoint(default, w) is { } p && p.Y > 300 && p.Y < 1000), i => Assert.True(wall.Shows((Game)i.Tag!), i.Key));
+            await Settle(100);
+            Fits();
+            Assert.True(slits.Count(i => wall.Shows((Game)i.Tag!)) < 90);
+            v.Nav.FocusKey(slits[^1].Key);
+            for (var i = 0; i < 12; i++) await Settle(50);
+            Fits();
+            Assert.True(wall.Shows((Game)slits[^1].Tag!));
+            Assert.True(slits.Count(i => wall.Shows((Game)i.Tag!)) < 90);
+            await Shot(w, skin + "-bibliothek-gross");
+            return;
+        }
         GameTile[] Tiles() => v.GetVisualDescendants().OfType<GameTile>().ToArray();
         bool Seen(GameTile t) => t.TranslatePoint(default, w) is { } p && p.Y > -t.Height && p.Y < 1080;
         void Check() => Assert.All(Tiles().Where(Seen), t => Assert.NotEmpty(t.Art!.Children));

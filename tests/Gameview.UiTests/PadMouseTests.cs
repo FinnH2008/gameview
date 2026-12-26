@@ -259,13 +259,13 @@ public sealed partial class UiTests
         v.Open(3);
         await Settle();
         double SizeOf(string text) => v.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text && t.IsEffectivelyVisible).FontSize;
-        var before = SizeOf("Regale mit Spielecovern");
+        var before = SizeOf("Jedes Spiel ein Spalt, der sich öffnet");
         v.Nav.FocusKey("Größere Schrift");
         Press(v, PadAction.Confirm);
         await Settle();
         Assert.True(v.Model.Config.LargeText);
         Assert.Equal("Größere Schrift", v.Nav.Current!.Key); // der Fokus bleibt
-        Assert.True(SizeOf("Regale mit Spielecovern") >= before * 1.2);
+        Assert.True(SizeOf("Jedes Spiel ein Spalt, der sich öffnet") >= before * 1.2);
         // Was vergrößert nicht passt, bleibt lieber klein als abgeschnitten
         w.Content = new StackPanel { Children = { Ui.Text("Ein ziemlich langer Name", 20, Colors.White, maxWidth: 235), Ui.Text("Kurz", 20, Colors.White, maxWidth: 235) } };
         w.UpdateLayout();
