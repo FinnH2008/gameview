@@ -8,7 +8,7 @@ using Gameview.Core.Library;
 
 namespace Gameview;
 
-// Speicherplatz: Kachelkarte, Ring im Glas, Balkenliste, Datenverwaltung oder ein Regal, in dem dicke Bücher viel Platz brauchen.
+// Speicherplatz: Kachelkarte, Ring im Glas, Balkenliste, Datenverwaltung oder Spalten, die so breit sind wie das Spiel groß.
 public sealed partial class MainView
 {
     /// <param name="Games">Spiele auf diesem Laufwerk, das größte zuerst.</param>
@@ -371,7 +371,4 @@ public sealed partial class MainView
         Grid.SetRow(below, 2);
         return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Margin = new Thickness(60, 44, 60, 84), ClipToBounds = true, Children = { head, top, below } }];
     }
-
-    // ---------- Gameview: ein Regal, dicke Bücher sind große Spiele ----------
-
 }

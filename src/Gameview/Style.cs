@@ -321,7 +321,7 @@ public static class Style
             ("ps4", _) => ("translate(70px,0px) scale(1)", 280, new CubicEaseOut()),
             ("switch", Entry.Toast) => ("translate(0px,40px) scale(0.8)", 320, new BackEaseOut()),
             ("switch", _) => ("translate(0px,0px) scale(0.9)", 300, new BackEaseOut()),
-            ("gameview", Entry.Dialog) => ("translate(0px,50px) scale(0.96)", 300, new QuarticEaseOut()),
+            ("gameview", Entry.Dialog) => ("translate(0px,0px)", 160, new CubicEaseOut()),
             ("gameview", Entry.Toast) => ("translate(0px,0px) scale(0.2,1)", 320, new QuinticEaseOut()),
             ("gameview", _) => ("translate(0px,0px) scale(1)", 260, new CubicEaseOut()),
             _ => ("translate(0px,28px) scale(1)", 260, new CubicEaseOut())

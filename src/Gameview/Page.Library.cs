@@ -161,9 +161,12 @@ public sealed class LibraryPage(MainView view) : Page(view)
         line.LayoutUpdated += (_, _) =>
         {
             var chosen = chips.FirstOrDefault(c => c.Focused) ?? chips.First(c => c.Key == "f:" + _filter);
-            var shift = Math.Clamp(chosen.Bounds.Center.X - line.Bounds.Width / 2, 0, Math.Max(0, words.Bounds.Width - line.Bounds.Width));
+            var room = line.Bounds.Width;
+            var shift = Math.Clamp(chosen.Bounds.Center.X - room / 2, 0, Math.Max(0, chips[^1].Bounds.Right - room));
             if (words.RenderTransform is not TranslateTransform t) words.RenderTransform = new TranslateTransform(-shift, 0);
             else if (Math.Abs(t.X + shift) > 0.5) t.X = -shift;
+            // Angeschnittene Wörter bleiben weg
+            foreach (var c in chips) c.Opacity = c.Bounds.X < shift - 1 || c.Bounds.Right > shift + room + 1 ? 0 : 1;
         };
         Grid.SetColumn(tools, 1);
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(Blick.Edge, 10, Blick.Edge - 16, 0), Children = { line, tools } };

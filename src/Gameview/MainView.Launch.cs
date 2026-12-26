@@ -18,7 +18,6 @@ public sealed partial class MainView
         // Gameview liegt über dem Launcher. Fragt der etwas, kommt man hier zu ihm
         if (LauncherOf(g) is { } launcher && Model.System.ShowsWindow([]) is not null) stop.Children.Add(Option($"{launcher} zeigen", "grid", () => ShowLauncher(g)));
         stop.HorizontalAlignment = HorizontalAlignment.Center;
-        var (tint, _, _) = GameArt.Colors(g);
         GameArt Cover(double w, double h) { var art = new GameArt(g, w, h, 600) { Named = false }; art.Show(true); return art; }
         Border Framed(double w, double h, double radius, string shadow) => new() { Width = w, Height = h, CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = Cover(w, h), BoxShadow = BoxShadows.Parse(shadow) };
         var coat = BootFx.Coat(Skin);
@@ -37,7 +36,7 @@ public sealed partial class MainView
                     Background = Ui.Brush(Skin.BgBottom), Children =
                     {
                         HeroLayer(g, 0.6, 0.95, 0.3), new Ambient(Skin),
-                        new Panel { Width = 1200, Height = 1100, Children = { new LaunchFx(Skin, tint), cover.At(HorizontalAlignment.Center, VerticalAlignment.Center), new FunkeSprite(t => new(0.52 * Math.Cos(t * 1.6), -0.42 + 0.06 * Math.Sin(t * 3.2), 0.62, Mood.Focus, t > 0.5), coat) } }.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 220)),
+                        new Panel { Width = 1200, Height = 1100, Children = { new LaunchFx(Skin), cover.At(HorizontalAlignment.Center, VerticalAlignment.Center), new FunkeSprite(t => new(0.52 * Math.Cos(t * 1.6), -0.42 + 0.06 * Math.Sin(t * 3.2), 0.62, Mood.Focus, t > 0.5), coat) } }.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 220)),
                         Ui.Column(8, name, status, stop.With(c => c.Margin = new Thickness(0, 22, 0, 0))).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 90))
                     }
                 };
@@ -52,7 +51,7 @@ public sealed partial class MainView
                     Background = Ui.Brush(Skin.BgBottom), Children =
                     {
                         HeroLayer(g, 0.8, 1, 0.15), new Ambient(Skin),
-                        new Panel { Width = 900, Height = 900, Children = { new LaunchFx(Skin, tint), cover.At(HorizontalAlignment.Center, VerticalAlignment.Center), new FunkeSprite(t => new(0.80 * Math.Cos(t * 1.5 + 0.08), 0.80 * Math.Sin(t * 1.5 + 0.08), 0.6, Mood.Happy, t > 0.4), coat) } }.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 200)),
+                        new Panel { Width = 900, Height = 900, Children = { new LaunchFx(Skin), cover.At(HorizontalAlignment.Center, VerticalAlignment.Center), new FunkeSprite(t => new(0.80 * Math.Cos(t * 1.5 + 0.08), 0.80 * Math.Sin(t * 1.5 + 0.08), 0.6, Mood.Happy, t > 0.4), coat) } }.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 200)),
                         Ui.Column(8, name, status, stop.With(c => c.Margin = new Thickness(0, 26, 0, 0))).At(HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 80))
                     }
                 };
@@ -69,7 +68,7 @@ public sealed partial class MainView
                 {
                     Background = Decor.Fade(Skin.BgTop, Skin.BgBottom), Children =
                     {
-                        HeroLayer(g, 0.35, 1, 0), new Ambient(Skin), new LaunchFx(Skin, tint) { Height = 200, VerticalAlignment = VerticalAlignment.Center },
+                        HeroLayer(g, 0.35, 1, 0), new Ambient(Skin), new LaunchFx(Skin) { Height = 200, VerticalAlignment = VerticalAlignment.Center },
                         cover.At(HorizontalAlignment.Left, VerticalAlignment.Center, new Thickness(200, 0, 0, 0)),
                         words.At(HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(730, 0, 0, 572)), stop.At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(730, 590, 0, 0)),
                         new FunkeSprite(t => new(-1.2 + 2.6 * ((t * 0.21 + 0.1) % 1), -0.10 - 0.05 * Math.Abs(Math.Sin(t * 5)), 0.6, Mood.Happy, (t * 0.21 + 0.1) % 1 is > 0.14 and < 0.9), coat)
@@ -86,7 +85,7 @@ public sealed partial class MainView
                 {
                     Background = Decor.Fade(Color.Parse("#FAFAFA"), Color.Parse("#E6E8EA")), Children =
                     {
-                        new Ambient(Skin), Ui.Column(12, cover, name.With(c => c.Margin = new Thickness(0, 22, 0, 0)), status, new LaunchFx(Skin, tint) { Width = 400, Height = 130 }, stop).At(HorizontalAlignment.Center, VerticalAlignment.Center),
+                        new Ambient(Skin), Ui.Column(12, cover, name.With(c => c.Margin = new Thickness(0, 22, 0, 0)), status, new LaunchFx(Skin) { Width = 400, Height = 130 }, stop).At(HorizontalAlignment.Center, VerticalAlignment.Center),
                         new FunkeSprite(t => new(0.52, -0.42 - 0.10 * Math.Abs(Math.Sin(t * 3.4)), 0.75, Mood.Happy, t > 0.5), new(255, 150, 40))
                     }
                 };
@@ -102,7 +101,7 @@ public sealed partial class MainView
                 {
                     Background = Ui.Brush(Blick.Ink), Children =
                     {
-                        view, new LaunchFx(Skin, tint) { Width = 560, Height = 40 }.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 806, Blick.Edge, 0)),
+                        view, new LaunchFx(Skin) { Width = 560, Height = 40 }.At(HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 806, Blick.Edge, 0)),
                         Ui.Column(4, Blick.Title(g.Title, 118, 1080).With(c => c.Margin = new Thickness(-6, 0, 0, 0)), status, stop).At(HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(Blick.Edge, 744, 0, 0))
                     }
                 };

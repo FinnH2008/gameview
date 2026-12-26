@@ -121,12 +121,6 @@ public static class Decor
         };
     }
 
-    /// <summary>Lichtkegel einer Lampe von oben.</summary>
-    public static Control Spot(double width, double height, Color color, double strength) => new Path
-    {
-        Width = width, Height = height, IsHitTestVisible = false, Stretch = Stretch.Fill, Data = Geometry.Parse("M38 0 H62 L100 100 H0 Z"), Fill = Fade(Alpha(color, strength), Alpha(color, 0))
-    };
-
     private static readonly string[] StickerShapes =
     [
         "M50 2 A48 48 0 1 1 49.9 2 Z", // rund

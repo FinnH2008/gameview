@@ -7,7 +7,7 @@ public enum Sfx { Move, Confirm, Back, Launch, Boot, Edge, Tab, Open, Notify }
 
 /// <summary>
 /// Selbst berechnete Bedientöne in Stereo mit Raumklang. Jeder Skin hat eine eigene Klangwelt:
-/// Energie (Xbox), Glas (PS5), warmes E-Piano (PS4), Holz (Switch) und gezupftes Metall (Gameview).
+/// Energie (Xbox), Glas (PS5), warmes E-Piano (PS4), Holz (Switch) und Filz und Luft (Gameview).
 /// </summary>
 public static class Sounds
 {

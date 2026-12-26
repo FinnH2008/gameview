@@ -3,14 +3,15 @@ using Avalonia.Media;
 
 namespace Gameview;
 
-/// <summary>Die Suche nach Funkgeräten: Radar, Lichtbahnen, Wellen, hüpfende Funkbögen oder die Skala eines alten Radios.</summary>
+/// <summary>Die Suche nach Funkgeräten: Radar, Lichtbahnen, Wellen, hüpfende Funkbögen oder ein Spektrum aus Spalten.</summary>
 public sealed class Finder(Skin skin) : Animated
 {
     protected override int Interval => 24;
     protected override double Rest => 2.2;
     protected override void Frame()
     {
-        if (Ui.Calm && _needle == Aim) return;
+        if (Ui.Calm && _drawn == Aim) return;
+        _drawn = Aim;
         InvalidateVisual();
     }
 
@@ -21,7 +22,7 @@ public sealed class Finder(Skin skin) : Animated
     public double Aim { get; set; } = 0.5;
     /// <summary>Nichts zu suchen, etwa weil Bluetooth aus ist.</summary>
     public bool Quiet { get; set; }
-    private double _needle = 0.5, _last;
+    private double _drawn = -1, _before;
 
     /// <summary>Platz eines Senders auf der Skala. Hängt am Namen, damit er beim Weitersuchen stehen bleibt.</summary>
     public static double Station(int index, int count) => count <= 1 ? 0.5 : 0.07 + 0.86 * index / (count - 1);
@@ -162,8 +163,8 @@ public sealed class Finder(Skin skin) : Animated
     private void Slits(DrawingContext g, double w, double h, double t)
     {
         const int bars = 41;
-        var dt = Math.Clamp(t - _last, 0, 0.1);
-        _last = t;
+        var dt = Math.Clamp(t - _before, 0, 0.1);
+        _before = t;
         if (_open.Length != bars) _open = new double[bars];
         var target = new double[bars];
         var station = new double[bars];

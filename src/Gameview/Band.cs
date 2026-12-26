@@ -64,9 +64,9 @@ internal sealed class Pane
         if (slit.Width < 0.5f || slit.Height < 0.5f || Small is not { } small) return;
         canvas.Save();
         canvas.ClipRect(slit, SKClipOperation.Intersect, true);
-        using var filter = Tone(open, light);
+        using var filter = open > 0.995f ? null : Tone(open, light);
         using var paint = new SKPaint { ColorFilter = filter };
-        One(small, 1);
+        if (Large is null || Sharp < 1) One(small, 1);
         if (Large is { } large && Sharp > 0) One(large, Sharp);
         canvas.Restore();
 
@@ -92,7 +92,7 @@ internal sealed class Pane
                 x = slit.MidX - image.Width * scale * Math.Clamp(center, Math.Min(0.5f, half), Math.Max(0.5f, 1 - half));
             }
             y = slit.Top - (image.Height * scale - size.Height) * 0.42f;
-            canvas.DrawImage(image, new SKRect(0, 0, image.Width, image.Height), new SKRect(x, y, x + image.Width * scale, y + image.Height * scale), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+            canvas.DrawImage(image, new SKRect(0, 0, image.Width, image.Height), new SKRect(x, y, x + image.Width * scale, y + image.Height * scale), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Nearest), paint);
         }
     }
 

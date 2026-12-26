@@ -86,23 +86,6 @@ internal static class Paint
     public static double Out(double t, double from, double to) => 1 - Math.Pow(1 - Clamp((t - from) / (to - from)), 3);
     /// <summary>Schwingt über das Ziel hinaus und federt zurück.</summary>
     public static double Spring(double t, double from, double speed = 9, double damp = 5) { var x = t - from; return x <= 0 ? 0 : 1 - Math.Exp(-damp * x) * Math.Cos(speed * x); }
-    /// <summary>Fällt und hüpft aus. 1 heißt oben, 0 unten.</summary>
-    public static double Bounce(double t, double from, double fall = 0.34)
-    {
-        var x = (t - from) / fall;
-        if (x < 0) return 1;
-        if (x < 1) return 1 - x * x;
-        var (height, length) = (0.16, 0.8);
-        x -= 1;
-        for (var i = 0; i < 3; i++)
-        {
-            if (x < length) { var u = x / length * 2 - 1; return height * (1 - u * u); }
-            x -= length;
-            (height, length) = (height * 0.25, length * 0.5);
-        }
-        return 0;
-    }
-
     public static void Glow(DrawingContext g, Color c, double x, double y, double rx, double ry, double strength = 1)
     {
         if (strength <= 0.004) return;
@@ -296,7 +279,7 @@ public sealed class BootFx(Skin skin) : Animated
 }
 
 /// <summary>Bewegtes Licht um das Cover, während ein Spiel startet.</summary>
-public sealed class LaunchFx(Skin skin, Color color) : Animated
+public sealed class LaunchFx(Skin skin) : Animated
 {
     protected override int Interval => 24;
     protected override double Rest => 1.3;

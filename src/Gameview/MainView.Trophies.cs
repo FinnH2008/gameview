@@ -13,7 +13,6 @@ namespace Gameview;
 public sealed partial class MainView
 {
     private static readonly Color Gold = Color.Parse("#E8B33C");
-    private Color GoldText => Skin.Light ? Color.Parse("#96690A") : Gold;
 
     /// <summary>Wie Erfolge in diesem Skin heißen.</summary>
     internal string TrophyWord => Skin.Id switch { "xbox" => "Erfolge", "switch" => "Sammelalbum", _ => "Trophäen" };
@@ -375,7 +374,4 @@ public sealed partial class MainView
         var album = new Panel { Width = 1680, Height = 890, Children = { new Grid { ColumnDefinitions = new ColumnDefinitions("600,*"), Children = { Book(left, new CornerRadius(26, 4, 4, 26)), right } }, rings } };
         return [new Panel { Background = Decor.Fade(Skin.BgTop, Skin.BgBottom) }, new Ambient(Skin), album.At(HorizontalAlignment.Center, VerticalAlignment.Center, new Thickness(0, 0, 0, 30)), OverlayHints((PadAction.Back, "Zurück"))];
     }
-
-    // ---------- Gameview: beleuchtete Vitrine ----------
-
 }

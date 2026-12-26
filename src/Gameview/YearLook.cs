@@ -14,8 +14,8 @@ namespace Gameview;
 internal enum Part { Year, Hours, Games, Best, List, Months, Cups, Style }
 
 /// <summary>
-/// „Dein Jahr“ in fünf Fassungen: grüne Energie mit Kacheln (Xbox), Seide und schwebende Cover (PS5), Nachtmeer mit Bändern (PS4),
-/// buntes Papier mit Stickern (Switch) und die Bibliothek mit Schildern, Polaroids und Büchern (Gameview).
+/// „Dein Jahr“ in vier Fassungen: grüne Energie mit Kacheln (Xbox), Seide und schwebende Cover (PS5), Nachtmeer mit Bändern (PS4)
+/// und buntes Papier mit Stickern (Switch). Die fünfte steht in <see cref="YearSlits"/>.
 /// </summary>
 /// <param name="after">Etwas nach ein paar Sekunden tun, verfällt beim Umblättern.</param>
 internal sealed class YearLook(Skin skin, Action<double, Action> after, Func<double> clock)
